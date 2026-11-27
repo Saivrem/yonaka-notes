@@ -52,7 +52,7 @@ class TiffReaderTest {
         assertTrue(ImageIO.write(indexed, "TIFF", file.toFile()));
 
         BufferedImage page = TiffReader.open(file).page();
-        InkPen.draw(page, new Point(1, 1), new Point(4, 1));
+        InkPen.draw(page, new Point(1, 1), new Point(4, 1), InkPen.DEFAULT_WIDTH);
         assertEquals(Color.BLACK.getRGB(), page.getRGB(2, 1));
         assertEquals(Color.RED.getRGB(), page.getRGB(0, 0));
     }

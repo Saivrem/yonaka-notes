@@ -1,6 +1,6 @@
 # Yonaka Notes
 
-Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The initial scaffold opens an empty Swing window.
+Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application opens with a blank white raster page. Choose **File → New Notebook** to start again with a fresh page.
 
 ## Run from source
 

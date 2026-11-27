@@ -15,6 +15,8 @@ import org.dustyroom.notes.be.services.InkPen;
 final class PageCanvas extends JComponent {
     private Notebook notebook;
     private Point previous;
+    private int penWidth = InkPen.DEFAULT_WIDTH;
+    private int strokeWidth;
 
     PageCanvas(Notebook notebook) {
         this.notebook = notebook;
@@ -22,6 +24,7 @@ final class PageCanvas extends JComponent {
             @Override
             public void mousePressed(MouseEvent event) {
                 if (SwingUtilities.isLeftMouseButton(event) && pageBounds().contains(event.getPoint())) {
+                    strokeWidth = penWidth;
                     previous = pagePoint(event);
                     drawTo(previous);
                 }
@@ -44,6 +47,10 @@ final class PageCanvas extends JComponent {
         };
         addMouseListener(pointer);
         addMouseMotionListener(pointer);
+    }
+
+    void setPenWidth(int width) {
+        penWidth = width;
     }
 
     void showNotebook(Notebook notebook) {
@@ -75,10 +82,13 @@ final class PageCanvas extends JComponent {
     }
 
     private void drawTo(Point next) {
-        InkPen.draw(page(), previous, next);
+        InkPen.draw(page(), previous, next, strokeWidth);
         Rectangle bounds = pageBounds();
-        repaint(bounds.x + Math.min(previous.x, next.x), bounds.y + Math.min(previous.y, next.y),
-                Math.abs(previous.x - next.x) + 1, Math.abs(previous.y - next.y) + 1);
+        Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
+        dirty.add(new Rectangle(next.x, next.y, 1, 1));
+        dirty.grow(strokeWidth / 2 + 1, strokeWidth / 2 + 1);
+        dirty.translate(bounds.x, bounds.y);
+        repaint(dirty);
         previous = next;
     }
 

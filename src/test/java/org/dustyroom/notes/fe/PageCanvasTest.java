@@ -3,6 +3,11 @@ package org.dustyroom.notes.fe;
 import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JRootPane;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.utils.RasterImages;
@@ -56,6 +61,33 @@ class PageCanvasTest {
             canvas.showNotebook(new Notebook(next));
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 5, 5);
             assertEquals(Color.WHITE.getRGB(), next.getRGB(3, 3));
+        });
+    }
+
+    @Test
+    void widthControlAffectsSubsequentStrokesOnly() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane root = new JRootPane();
+            NotebookWindow.installEditor(root);
+            JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
+            PageCanvas canvas = (PageCanvas) scroll.getViewport().getView();
+            canvas.setSize(canvas.getPreferredSize());
+            JPanel tools = (JPanel) root.getContentPane().getComponent(1);
+            JLabel label = (JLabel) tools.getComponent(0);
+            JSpinner width = (JSpinner) label.getLabelFor();
+            assertEquals(1, width.getValue());
+
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 10);
+            width.setValue(8);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 10);
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 30);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 30);
+            width.setValue(1);
+
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 10));
+            assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(20, 11));
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 33));
+            assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(20, 35));
         });
     }
 

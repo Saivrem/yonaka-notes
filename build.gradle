@@ -1,0 +1,17 @@
+plugins {
+    id 'application'
+}
+
+group = 'org.dustyroom'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+application {
+    mainClass = 'org.dustyroom.notes.YonakaNotes'
+    applicationName = 'yonaka-notes'
+}

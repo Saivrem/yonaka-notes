@@ -10,9 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.JMenu;
 import javax.swing.JMenuBar;
-import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
@@ -34,11 +32,11 @@ public final class NotebookWindow {
     }
 
     static void installEditor(JRootPane root) {
-        installEditor(root, () -> OpenNotebook.chooseFile(root),
-                message -> JOptionPane.showMessageDialog(root, message, "Open TIFF", JOptionPane.ERROR_MESSAGE));
+        installEditor(root, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
+                message -> JOptionPane.showMessageDialog(root, message, "Notebook file", JOptionPane.ERROR_MESSAGE));
     }
 
-    static void installEditor(JRootPane root, Supplier<Path> chooseFile, Consumer<String> showError) {
+    static void installEditor(JRootPane root, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
         root.getContentPane().add(new JScrollPane(page));
 
@@ -51,24 +49,8 @@ public final class NotebookWindow {
         tools.add(width);
         root.getContentPane().add(tools, BorderLayout.NORTH);
 
-        JMenuItem newNotebook = new JMenuItem("New Notebook");
-        newNotebook.addActionListener(event -> page.showNotebook(NotebookFactory.createBlank()));
-        JMenu file = new JMenu("File");
-        file.add(newNotebook);
-        JMenuItem open = new JMenuItem("Open…");
-        open.addActionListener(event -> {
-            Path path = chooseFile.get();
-            if (path == null) {
-                return;
-            }
-
-            file.setEnabled(false);
-            new OpenNotebook(path, page::showNotebook, showError, () -> file.setEnabled(true))
-                    .execute();
-        });
-        file.add(open);
         JMenuBar menu = new JMenuBar();
-        menu.add(file);
+        menu.add(new NotebookFiles(page, chooseOpen, chooseSave, showError));
         root.setJMenuBar(menu);
     }
 }

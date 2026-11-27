@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.io;
 
+import java.awt.image.BufferedImage;
+import java.awt.image.IndexColorModel;
 import java.io.IOException;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
@@ -18,7 +20,11 @@ public final class TiffReader {
                 throw new IOException("Unrecognized TIFF header");
             }
             reader.setInput(input, true, true);
-            return new Notebook(reader.read(0));
+            BufferedImage page = reader.read(0);
+            if (page.getColorModel() instanceof IndexColorModel palette) {
+                page = palette.convertToIntDiscrete(page.getRaster(), false);
+            }
+            return new Notebook(page);
         } finally {
             reader.dispose();
         }

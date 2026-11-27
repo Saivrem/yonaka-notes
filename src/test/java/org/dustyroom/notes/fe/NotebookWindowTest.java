@@ -7,8 +7,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
-import javax.swing.ImageIcon;
-import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JRootPane;
@@ -26,9 +24,7 @@ class NotebookWindowTest {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
             NotebookWindow.installEditor(root);
-            JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
-            JLabel page = (JLabel) scroll.getViewport().getView();
-            BufferedImage first = displayedImage(page);
+            BufferedImage first = currentPage(root);
             first.setRGB(0, 0, Color.BLACK.getRGB());
 
             JMenu file = root.getJMenuBar().getMenu(0);
@@ -37,7 +33,7 @@ class NotebookWindowTest {
             assertEquals("New Notebook", newNotebook.getText());
             newNotebook.doClick();
 
-            BufferedImage second = displayedImage(page);
+            BufferedImage second = currentPage(root);
             assertNotSame(first, second);
             assertEquals(Color.WHITE.getRGB(), second.getRGB(0, 0));
             assertEquals(Color.BLACK.getRGB(), first.getRGB(0, 0));
@@ -96,11 +92,6 @@ class NotebookWindowTest {
 
     private static BufferedImage currentPage(JRootPane root) {
         JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
-        return displayedImage((JLabel) scroll.getViewport().getView());
-    }
-
-    private static BufferedImage displayedImage(JLabel page) {
-        ImageIcon icon = (ImageIcon) page.getIcon();
-        return (BufferedImage) icon.getImage();
+        return ((PageCanvas) scroll.getViewport().getView()).page();
     }
 }

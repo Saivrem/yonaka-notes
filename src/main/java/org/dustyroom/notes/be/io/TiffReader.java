@@ -13,6 +13,16 @@ public final class TiffReader {
     private TiffReader() {
     }
 
+    static boolean hasAdditionalPages(Path path) throws IOException {
+        ImageReader reader = ImageIO.getImageReadersByFormatName("TIFF").next();
+        try (FileImageInputStream input = new FileImageInputStream(path.toFile())) {
+            reader.setInput(input);
+            return reader.getNumImages(true) > 1;
+        } finally {
+            reader.dispose();
+        }
+    }
+
     public static Notebook open(Path path) throws IOException {
         ImageReader reader = ImageIO.getImageReadersByFormatName("TIFF").next();
         try (FileImageInputStream input = new FileImageInputStream(path.toFile())) {

@@ -40,6 +40,10 @@ class TiffReaderTest {
         assertEquals(5, page.getWidth());
         assertEquals(2, page.getHeight());
         assertEquals(Color.RED.getRGB(), page.getRGB(4, 1));
+
+        byte[] original = Files.readAllBytes(file);
+        assertThrows(IOException.class, () -> TiffWriter.save(page, file));
+        assertArrayEquals(original, Files.readAllBytes(file));
     }
 
     @Test

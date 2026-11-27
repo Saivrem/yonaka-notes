@@ -4,7 +4,9 @@ Yonaka Notes is the working name for a desktop handwriting notebook built around
 
 Choose **File → Open…** to open a local `.tif` or `.tiff` file. The first page is displayed at its original pixel dimensions. If opening fails, the current page stays visible.
 
-Click the page to place a black dot, or hold the primary mouse button and drag to draw. Set **Pen width (px)** to a diameter from 1 to 64 page pixels before starting a stroke. The default is 1 px. Existing ink keeps its original width. A pen configured as a pointer uses the same gesture. Ink stays in memory until you replace the page or close the application.
+Click the page to place a black dot, or hold the primary mouse button and drag to draw. Set **Pen width (px)** to a diameter from 1 to 64 page pixels before starting a stroke. The default is 1 px. Existing ink keeps its original width. A pen configured as a pointer uses the same gesture.
+
+Choose **File → Save** to write the current page as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves. To save the displayed page of a multipage TIFF, choose a new filename with **Save As…**.
 
 ## Run from source
 

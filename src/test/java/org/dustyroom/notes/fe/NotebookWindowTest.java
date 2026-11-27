@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -12,6 +13,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.utils.RasterImages;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,9 +49,9 @@ class NotebookWindowTest {
         AtomicReference<Path> selection = new AtomicReference<>(file);
         AtomicReference<String> error = new AtomicReference<>();
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, selection::get, error::set));
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, selection::get, () -> null, error::set));
 
-        openAndWait(root);
+        clickAndWait(root, 1, "Open…");
         AtomicReference<BufferedImage> loaded = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             loaded.set(currentPage(root));
@@ -60,7 +62,7 @@ class NotebookWindowTest {
         });
 
         selection.set(directory.resolve("missing.tif"));
-        openAndWait(root);
+        clickAndWait(root, 1, "Open…");
         SwingUtilities.invokeAndWait(() -> {
             assertSame(loaded.get(), currentPage(root));
             assertTrue(error.get().contains("missing.tif"));
@@ -73,7 +75,42 @@ class NotebookWindowTest {
         });
     }
 
-    private static void openAndWait(JRootPane root) throws Exception {
+    @Test
+    void saveAndSaveAsTrackOnlySuccessfulDestinations(@TempDir Path directory) throws Exception {
+        Path first = directory.resolve("first.tif");
+        Path second = directory.resolve("second.tiff");
+        Path invalid = directory.resolve("missing/failed.tif");
+        AtomicReference<Path> selection = new AtomicReference<>(first);
+        AtomicReference<String> error = new AtomicReference<>();
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> {
+            NotebookWindow.installEditor(root, () -> second, selection::get, error::set);
+            currentPage(root).setRGB(5, 7, Color.BLACK.getRGB());
+        });
+        clickAndWait(root, 2, "Save");
+        byte[] original = Files.readAllBytes(first);
+        selection.set(second);
+        clickAndWait(root, 3, "Save As…");
+        SwingUtilities.invokeAndWait(() -> currentPage(root).setRGB(6, 7, Color.BLUE.getRGB()));
+
+        selection.set(invalid);
+        clickAndWait(root, 3, "Save As…");
+        assertTrue(error.get().contains("failed.tif"));
+        assertEquals(Color.WHITE.getRGB(), TiffReader.open(second).page().getRGB(6, 7));
+        clickAndWait(root, 2, "Save");
+        assertArrayEquals(original, Files.readAllBytes(first));
+
+        clickAndWait(root, 1, "Open…");
+        SwingUtilities.invokeAndWait(() -> {
+            BufferedImage reopened = currentPage(root);
+            assertEquals(480, reopened.getWidth());
+            assertEquals(640, reopened.getHeight());
+            assertEquals(Color.BLACK.getRGB(), reopened.getRGB(5, 7));
+            assertEquals(Color.BLUE.getRGB(), reopened.getRGB(6, 7));
+        });
+    }
+
+    private static void clickAndWait(JRootPane root, int index, String title) throws Exception {
         CountDownLatch finished = new CountDownLatch(1);
         SwingUtilities.invokeAndWait(() -> {
             JMenu file = root.getJMenuBar().getMenu(0);
@@ -82,9 +119,9 @@ class NotebookWindowTest {
                     finished.countDown();
                 }
             });
-            JMenuItem open = file.getItem(1);
-            assertEquals("Open…", open.getText());
-            open.doClick();
+            JMenuItem item = file.getItem(index);
+            assertEquals(title, item.getText());
+            item.doClick();
             assertFalse(file.isEnabled());
         });
         assertTrue(finished.await(5, TimeUnit.SECONDS));

@@ -1,6 +1,9 @@
 package org.dustyroom.notes.be.io;
 
 import java.awt.Color;
+import java.awt.Point;
+import java.awt.image.IndexColorModel;
+import org.dustyroom.notes.be.services.InkPen;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,6 +40,21 @@ class TiffReaderTest {
         assertEquals(5, page.getWidth());
         assertEquals(2, page.getHeight());
         assertEquals(Color.RED.getRGB(), page.getRGB(4, 1));
+    }
+
+    @Test
+    void acceptsBlackInkOnPagesWithNoBlackPaletteEntry() throws IOException {
+        byte[] bright = {(byte) 255, (byte) 255};
+        byte[] channel = {0, (byte) 255};
+        IndexColorModel palette = new IndexColorModel(1, 2, bright, channel, channel);
+        BufferedImage indexed = new BufferedImage(6, 3, BufferedImage.TYPE_BYTE_BINARY, palette);
+        Path file = directory.resolve("indexed.tif");
+        assertTrue(ImageIO.write(indexed, "TIFF", file.toFile()));
+
+        BufferedImage page = TiffReader.open(file).page();
+        InkPen.draw(page, new Point(1, 1), new Point(4, 1));
+        assertEquals(Color.BLACK.getRGB(), page.getRGB(2, 1));
+        assertEquals(Color.RED.getRGB(), page.getRGB(0, 0));
     }
 
     @Test

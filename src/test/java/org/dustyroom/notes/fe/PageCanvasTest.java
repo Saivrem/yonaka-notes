@@ -1,0 +1,66 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Color;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import javax.swing.SwingUtilities;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.utils.RasterImages;
+import org.junit.jupiter.api.Test;
+
+import static java.awt.event.MouseEvent.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PageCanvasTest {
+    @Test
+    void mapsCenteredPaperAndConnectsSparseEventsThroughRelease() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            BufferedImage page = RasterImages.filled(24, 8, Color.WHITE);
+            PageCanvas canvas = new PageCanvas(new Notebook(page));
+            canvas.setSize(44, 20);
+
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 11, 8);
+            pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 24, 8);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 8);
+            pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 32, 8);
+
+            for (int x = 1; x <= 20; x++) {
+                assertEquals(Color.BLACK.getRGB(), page.getRGB(x, 2));
+            }
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(21, 2));
+
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 15, 12);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 15, 12);
+            assertEquals(Color.BLACK.getRGB(), page.getRGB(5, 6));
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(5, 5));
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(6, 6));
+        });
+    }
+
+    @Test
+    void ignoresMarginAndSecondaryPressesAndResetsOnPageChange() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            BufferedImage page = RasterImages.filled(8, 8, Color.WHITE);
+            PageCanvas canvas = new PageCanvas(new Notebook(page));
+            canvas.setSize(12, 12);
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 0, 0);
+            pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 3, 3);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 3, 3);
+            pointer(canvas, MOUSE_PRESSED, BUTTON3, 3, 3);
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(1, 1));
+
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 5, 5);
+            pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 15, 5);
+            assertEquals(Color.BLACK.getRGB(), page.getRGB(7, 3));
+            BufferedImage next = RasterImages.filled(8, 8, Color.WHITE);
+            canvas.showNotebook(new Notebook(next));
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 5, 5);
+            assertEquals(Color.WHITE.getRGB(), next.getRGB(3, 3));
+        });
+    }
+
+    private static void pointer(PageCanvas canvas, int type, int button, int x, int y) {
+        int modifiers = type == MOUSE_DRAGGED ? BUTTON1_DOWN_MASK : 0;
+        canvas.dispatchEvent(new MouseEvent(canvas, type, 0, modifiers, x, y, 1, false, button));
+    }
+}

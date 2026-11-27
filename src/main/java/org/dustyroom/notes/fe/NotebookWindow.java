@@ -3,18 +3,14 @@ package org.dustyroom.notes.fe;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import javax.swing.ImageIcon;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
-import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
-import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 public final class NotebookWindow {
@@ -36,12 +32,11 @@ public final class NotebookWindow {
     }
 
     static void installEditor(JRootPane root, Supplier<Path> chooseFile, Consumer<String> showError) {
-        JLabel page = new JLabel();
-        page.setHorizontalAlignment(SwingConstants.CENTER);
+        PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
         root.getContentPane().add(new JScrollPane(page));
 
         JMenuItem newNotebook = new JMenuItem("New Notebook");
-        newNotebook.addActionListener(event -> openBlankNotebook(page));
+        newNotebook.addActionListener(event -> page.showNotebook(NotebookFactory.createBlank()));
         JMenu file = new JMenu("File");
         file.add(newNotebook);
         JMenuItem open = new JMenuItem("Open…");
@@ -52,22 +47,12 @@ public final class NotebookWindow {
             }
 
             file.setEnabled(false);
-            new OpenNotebook(path, notebook -> showPage(page, notebook), showError, () -> file.setEnabled(true))
+            new OpenNotebook(path, page::showNotebook, showError, () -> file.setEnabled(true))
                     .execute();
         });
         file.add(open);
         JMenuBar menu = new JMenuBar();
         menu.add(file);
         root.setJMenuBar(menu);
-
-        openBlankNotebook(page);
-    }
-
-    private static void openBlankNotebook(JLabel page) {
-        showPage(page, NotebookFactory.createBlank());
-    }
-
-    private static void showPage(JLabel page, Notebook notebook) {
-        page.setIcon(new ImageIcon(notebook.page()));
     }
 }

@@ -23,7 +23,7 @@ final class PageCanvas extends JComponent {
     private double previousWidth;
     private boolean nativeInput;
     private boolean eraserSelected;
-    private boolean erasing;
+    private InkPen stroke;
 
     void setEraser(boolean eraser) {
         eraserSelected = eraser;
@@ -62,6 +62,7 @@ final class PageCanvas extends JComponent {
     }
 
     void showNotebook(Notebook notebook) {
+        stroke = null;
         previous = null;
         this.notebook = notebook;
         firePropertyChange("page", false, true);
@@ -77,6 +78,7 @@ final class PageCanvas extends JComponent {
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         if (!enabled) {
+            stroke = null;
             previous = null;
         }
     }
@@ -99,13 +101,15 @@ final class PageCanvas extends JComponent {
 
     void setNativeInput(boolean enabled) {
         nativeInput = enabled;
+        stroke = null;
         previous = null;
     }
 
     void beginStroke(Point point, double pressure) {
+        stroke = null;
         previous = null;
         if (isEnabled() && pageBounds().contains(point)) {
-            erasing = eraserSelected;
+            stroke = new InkPen(eraserSelected);
             strokeWidth = penWidth;
             previous = pagePoint(point);
             previousWidth = InkPen.diameter(strokeWidth, pressure);
@@ -128,6 +132,7 @@ final class PageCanvas extends JComponent {
 
     void finishStroke() {
         if (previous != null) {
+            stroke = null;
             previous = null;
             firePropertyChange("ink", false, true);
         }
@@ -139,11 +144,7 @@ final class PageCanvas extends JComponent {
     }
 
     private void drawTo(Point next, double width) {
-        if (erasing) {
-            notebook.erase(previous, next, previousWidth, width);
-        } else {
-            notebook.draw(previous, next, previousWidth, width);
-        }
+        notebook.stroke(stroke, previous, next, previousWidth, width);
         Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));

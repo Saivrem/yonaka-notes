@@ -138,9 +138,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void draw(Point start, Point end, double startWidth, double endWidth) {
-        InkPen.draw(page, start, end, startWidth, endWidth);
-        dirty.add(current);
-        modified = true;
+        stroke(new InkPen(false), start, end, startWidth, endWidth);
     }
 
     public void erase(Point start, Point end, int width) {
@@ -148,11 +146,16 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void erase(Point start, Point end, double startWidth, double endWidth) {
-        if (!page.getColorModel().hasAlpha() || page.getColorModel().getTransparency() != java.awt.Transparency.TRANSLUCENT) {
+        stroke(new InkPen(true), start, end, startWidth, endWidth);
+    }
+
+    public void stroke(InkPen pen, Point start, Point end, double startWidth, double endWidth) {
+        if (page.getColorModel() instanceof java.awt.image.IndexColorModel
+                || (pen.isErasing() && page.getTransparency() != java.awt.Transparency.TRANSLUCENT)) {
             page = RasterImages.withAlpha(page);
             cache.put(current, page);
         }
-        InkPen.erase(page, start, end, startWidth, endWidth);
+        pen.stroke(page, start, end, startWidth, endWidth);
         dirty.add(current);
         modified = true;
     }

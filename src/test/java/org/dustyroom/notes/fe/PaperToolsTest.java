@@ -84,22 +84,21 @@ class PaperToolsTest {
                     canvas.continueStroke(new Point(144, 32), 0.5);
                     canvas.continueStroke(new Point(176, 32), 1);
                     canvas.endStroke(new Point(224, 32));
-                    int mark = erasing ? 0 : Color.BLACK.getRGB();
-                    assertEquals(1, markedHeight(canvas, 40, mark));
-                    int middle = markedHeight(canvas, 120, mark);
-                    assertTrue(Math.abs(middle - (1 + maxima[i]) / 2.0) <= 0.5);
-                    assertEquals(maxima[i], markedHeight(canvas, 200, mark));
+
+                    assertEquals(1, markedHeight(canvas, 40, erasing), 0.01);
+                    double middle = markedHeight(canvas, 120, erasing);
+                    assertTrue(Math.abs(middle - (1 + maxima[i]) / 2.0) <= 0.01);
+                    assertEquals(maxima[i], markedHeight(canvas, 200, erasing), 0.01);
                 }
             }
         });
     }
 
-    private static int markedHeight(PageCanvas canvas, int x, int mark) {
-        int height = 0;
+    private static double markedHeight(PageCanvas canvas, int x, boolean erasing) {
+        double height = 0;
         for (int y = 0; y < 64; y++) {
-            if (canvas.page().getRGB(x, y) == mark) {
-                height++;
-            }
+            int pixel = canvas.page().getRGB(x, y);
+            height += 1 - (erasing ? pixel >>> 24 : pixel & 255) / 255.0;
         }
         return height;
     }

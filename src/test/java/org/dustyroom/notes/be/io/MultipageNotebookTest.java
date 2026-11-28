@@ -29,7 +29,7 @@ class MultipageNotebookTest {
         try (Notebook notebook = TiffReader.open(file)) {
             assertEquals(3, notebook.pageCount());
             notebook.select(1);
-            notebook.draw(mark, mark, 1);
+            notebook.draw(mark, mark, 2);
             notebook.append();
             assertEquals(3, notebook.currentIndex());
             assertEquals(31, notebook.page().getWidth());
@@ -71,7 +71,7 @@ class MultipageNotebookTest {
         Path staged;
         try (Notebook notebook = TiffReader.open(file)) {
             Point mark = new Point(1, 1);
-            notebook.draw(mark, mark, 1);
+            notebook.draw(mark, mark, 2);
             notebook.select(2);
             staged = notebook.storedPage(0).file();
             assertTrue(Files.exists(staged));

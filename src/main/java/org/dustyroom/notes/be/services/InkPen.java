@@ -5,11 +5,26 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class InkPen {
     public static final int MAX_WIDTH = 64;
 
-    private InkPen() {
+    private static final int GRID = 8;
+    private static final double HALF_DIAGONAL = Math.sqrt(0.5);
+    private final boolean erasing;
+    private final Map<Long, Edge> edges = new HashMap<>();
+
+    private record Edge(long mask, Object original) {
+    }
+
+    public InkPen(boolean erasing) {
+        this.erasing = erasing;
+    }
+
+    public boolean isErasing() {
+        return erasing;
     }
 
     public static void draw(BufferedImage page, Point start, Point end, int width) {
@@ -24,22 +39,20 @@ public final class InkPen {
     }
 
     public static void draw(BufferedImage page, Point start, Point end, double startWidth, double width) {
-        stroke(page, start, end, startWidth, width, AlphaComposite.SrcOver);
+        new InkPen(false).stroke(page, start, end, startWidth, width);
     }
 
     public static void erase(BufferedImage page, Point start, Point end, double startWidth, double endWidth) {
-        stroke(page, start, end, startWidth, endWidth, AlphaComposite.Clear);
+        new InkPen(true).stroke(page, start, end, startWidth, endWidth);
     }
 
-    private static void stroke(BufferedImage page, Point start, Point end, double startWidth, double width,
-                               AlphaComposite composite) {
+    public void stroke(BufferedImage page, Point start, Point end, double startWidth, double width) {
         if (!(startWidth >= 1 && startWidth <= MAX_WIDTH && width >= 1 && width <= MAX_WIDTH)) {
             throw new IllegalArgumentException("Pen width must be between 1 and " + MAX_WIDTH);
         }
 
         Graphics2D ink = page.createGraphics();
         try {
-            ink.setComposite(composite);
             ink.setColor(Color.BLACK);
             paintSegment(ink, page, start, end, startWidth, width);
         } finally {
@@ -47,17 +60,13 @@ public final class InkPen {
         }
     }
 
-    private static void paintSegment(Graphics2D ink, BufferedImage page, Point start, Point end,
-                                     double startWidth, double endWidth) {
-        double startOffset = centerOffset(startWidth);
-        double endOffset = centerOffset(endWidth);
-        double offsetChange = endOffset - startOffset;
-        boolean vertical = Math.abs((double) end.y - start.y + offsetChange)
-                > Math.abs((double) end.x - start.x + offsetChange);
-        double u0 = (vertical ? start.y : start.x) + startOffset;
-        double v0 = (vertical ? start.x : start.y) + startOffset;
-        double u1 = (vertical ? end.y : end.x) + endOffset;
-        double v1 = (vertical ? end.x : end.y) + endOffset;
+    private void paintSegment(Graphics2D ink, BufferedImage page, Point start, Point end,
+                              double startWidth, double endWidth) {
+        boolean vertical = Math.abs((double) end.y - start.y) > Math.abs((double) end.x - start.x);
+        double u0 = vertical ? start.y : start.x;
+        double v0 = vertical ? start.x : start.y;
+        double u1 = vertical ? end.y : end.x;
+        double v1 = vertical ? end.x : end.y;
         double du = u1 - u0;
         double dv = v1 - v0;
         double radius = startWidth / 2;
@@ -65,8 +74,8 @@ public final class InkPen {
         double largest = Math.max(startWidth, endWidth) / 2;
         int uLimit = vertical ? page.getHeight() : page.getWidth();
         int vLimit = vertical ? page.getWidth() : page.getHeight();
-        int first = Math.max(0, (int) Math.ceil(Math.min(u0, u1) - largest));
-        int last = Math.min(uLimit - 1, (int) Math.floor(Math.max(u0, u1) + largest));
+        int first = Math.max(0, (int) Math.ceil(Math.min(u0, u1) - largest - 0.5));
+        int last = Math.min(uLimit - 1, (int) Math.floor(Math.max(u0, u1) + largest + 0.5));
 
         // The stroke is the union of disks between the samples. Scan its long axis
         // so a transposed stroke evaluates exactly the same pixel-center distances.
@@ -79,22 +88,60 @@ public final class InkPen {
             double center = v0 + along * dv;
             int low = Math.max(0, (int) Math.ceil(center - reach - 1));
             int high = Math.min(vLimit - 1, (int) Math.floor(center + reach + 1));
-            int begin = low;
-            while (begin <= high && !covered(u - u0, begin - v0, du, dv, radius, dr, curvature)) {
-                begin++;
-            }
-            while (high >= begin && !covered(u - u0, high - v0, du, dv, radius, dr, curvature)) {
-                high--;
-            }
-            if (high >= begin) {
-                int length = high - begin + 1;
-                if (vertical) {
-                    ink.fillRect(begin, u, length, 1);
-                } else {
-                    ink.fillRect(u, begin, 1, length);
+            for (int v = low; v <= high; v++) {
+                long mask = coverageMask(u - u0, v - v0, vertical, du, dv, radius, dr, curvature);
+                if (mask != 0) {
+                    paintPixel(ink, page, vertical ? v : u, vertical ? u : v, mask);
                 }
             }
         }
+    }
+
+    private static long coverageMask(double u, double v, boolean vertical, double du, double dv,
+                                     double radius, double dr, double curvature) {
+        // Test the whole pixel first. Only boundary pixels need subpixel sampling.
+        if (!covered(u, v, du, dv, radius + HALF_DIAGONAL, dr, curvature)) {
+            return 0;
+        }
+        if (Math.min(radius, radius + dr) >= HALF_DIAGONAL
+                && covered(u, v, du, dv, radius - HALF_DIAGONAL, dr, curvature)) {
+            return -1L;
+        }
+        long mask = 0;
+        for (int sy = 0; sy < GRID; sy++) {
+            double y = (sy + 0.5) / GRID - 0.5;
+            for (int sx = 0; sx < GRID; sx++) {
+                double x = (sx + 0.5) / GRID - 0.5;
+                double sampleU = u + (vertical ? y : x);
+                double sampleV = v + (vertical ? x : y);
+                if (covered(sampleU, sampleV, du, dv, radius, dr, curvature)) {
+                    mask |= 1L << (sy * GRID + sx);
+                }
+            }
+        }
+        return mask;
+    }
+
+    private void paintPixel(Graphics2D ink, BufferedImage page, int x, int y, long mask) {
+        long key = (long) y * page.getWidth() + x;
+        Edge previous = edges.get(key);
+        if (previous != null) {
+            mask |= previous.mask();
+            if (mask == previous.mask()) {
+                return;
+            }
+            page.getRaster().setDataElements(x, y, previous.original());
+        }
+        // Composite the union of samples against the pixel as it was at pen-down.
+        if (mask == -1L) {
+            edges.remove(key);
+        } else {
+            Object original = previous == null ? page.getRaster().getDataElements(x, y, null) : previous.original();
+            edges.put(key, new Edge(mask, original));
+        }
+        float coverage = (float) Long.bitCount(mask) / (GRID * GRID);
+        ink.setComposite(AlphaComposite.getInstance(erasing ? AlphaComposite.DST_OUT : AlphaComposite.SRC_OVER, coverage));
+        ink.fillRect(x, y, 1, 1);
     }
 
     private static boolean covered(double u, double v, double du, double dv, double radius, double dr,
@@ -111,10 +158,5 @@ public final class InkPen {
         double y = v - t * dv;
         double r = radius + t * dr;
         return x * x + y * y <= r * r;
-    }
-
-    private static double centerOffset(double width) {
-        // Pixel centers use integer coordinates here. Center even diameters between pixels.
-        return width == Math.rint(width) && (int) width % 2 == 0 ? -0.5 : 0;
     }
 }

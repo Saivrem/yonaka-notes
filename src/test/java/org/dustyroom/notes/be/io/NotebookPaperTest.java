@@ -72,6 +72,7 @@ class NotebookPaperTest {
     void renameHashImportThenSaveAsKeepsIndependentPaperAndPortableInk() throws Exception {
         Path file = directory.resolve("source.tif");
         Path renamed = directory.resolve("renamed.tif");
+        int edge;
         Path copy = directory.resolve("copy.tif");
         Path database = directory.resolve("config/settings.sqlite3");
         ImageIO.write(RasterImages.filled(60, 40, Color.BLUE), "TIFF", file.toFile());
@@ -91,6 +92,8 @@ class NotebookPaperTest {
             notebook.setPaper(1, Paper.GRID);
             Point mark = new Point(24, 24);
             notebook.draw(mark, mark, 5);
+            edge = notebook.page().getRGB(26, 25);
+            assertTrue((edge >>> 24) > 0 && (edge >>> 24) < 255);
             notebook.append();
             NotebookDocuments.save(notebook, renamed, false);
             assertEquals(originalId, notebook.id());
@@ -110,6 +113,7 @@ class NotebookPaperTest {
                 int guide = notebook.cachedBackground(1).getRGB(24, 24);
                 assertNotEquals(Color.WHITE.getRGB(), guide);
                 assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(24, 24));
+                assertEquals(edge, notebook.page().getRGB(26, 25));
                 Point mark = new Point(24, 24);
                 notebook.erase(mark, mark, 9);
                 assertEquals(0, notebook.page().getRGB(24, 24));

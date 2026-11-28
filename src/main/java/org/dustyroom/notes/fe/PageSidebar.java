@@ -54,7 +54,18 @@ final class PageSidebar extends JPanel {
         append.getAccessibleContext().setAccessibleName("Append a blank page");
         append.setBorder(BorderFactory.createDashedBorder(UIManager.getColor("Label.foreground")));
         append.addActionListener(event -> files.appendPage());
-        add(append, BorderLayout.SOUTH);
+        JPanel addPage = new JPanel(new BorderLayout());
+        addPage.add(append);
+        JButton options = new JButton("▾");
+        options.setToolTipText("Add page options");
+        options.getAccessibleContext().setAccessibleName("Add page options");
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem image = new JMenuItem("Новая страница из изображения…");
+        image.addActionListener(event -> files.appendImage(NotebookFiles.chooseImage(this)));
+        menu.add(image);
+        options.addActionListener(event -> menu.show(options, 0, -menu.getPreferredSize().height));
+        addPage.add(options, BorderLayout.EAST);
+        add(addPage, BorderLayout.SOUTH);
         canvas.addPropertyChangeListener("page", event -> refresh());
         canvas.addPropertyChangeListener("notebookPaper", event -> {
             previews.clear();
@@ -64,6 +75,7 @@ final class PageSidebar extends JPanel {
         files.addPropertyChangeListener("enabled", event -> {
             pages.setEnabled(files.isEnabled());
             append.setEnabled(files.isEnabled());
+            options.setEnabled(files.isEnabled());
             if (files.isEnabled()) {
                 SwingUtilities.invokeLater(this::refresh);
             }

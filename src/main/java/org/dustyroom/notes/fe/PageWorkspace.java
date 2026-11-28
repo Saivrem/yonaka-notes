@@ -50,16 +50,17 @@ final class PageWorkspace extends JPanel implements Scrollable {
     }
 
     private Dimension sheetSize(Dimension available) {
-        Dimension nativeSize = page.getPreferredSize();
-        double scale = percent / 100.0;
+        int rasterWidth = page.page().getWidth();
+        int rasterHeight = page.page().getHeight();
+        double scale = percent / (100.0 * page.density());
         if (mode != Mode.MANUAL) {
-            scale = (double) Math.max(1, available.width - 2 * MARGIN) / nativeSize.width;
+            scale = (double) Math.max(1, available.width - 2 * MARGIN) / rasterWidth;
             if (mode == Mode.FIT_WINDOW) {
-                scale = Math.min(scale, (double) Math.max(1, available.height - 2 * MARGIN) / nativeSize.height);
+                scale = Math.min(scale, (double) Math.max(1, available.height - 2 * MARGIN) / rasterHeight);
             }
         }
-        int width = Math.max(1, (int) Math.round(nativeSize.width * scale));
-        int height = Math.max(1, (int) Math.round(nativeSize.height * scale));
+        int width = Math.max(1, (int) Math.round(rasterWidth * scale));
+        int height = Math.max(1, (int) Math.round(rasterHeight * scale));
         return new Dimension(width, height);
     }
 

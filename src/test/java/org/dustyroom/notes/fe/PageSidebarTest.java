@@ -1,6 +1,13 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import javax.imageio.ImageIO;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.junit.jupiter.api.io.TempDir;
 import org.dustyroom.notes.be.models.Paper;
 import java.awt.Component;
 import java.awt.event.MouseEvent;
@@ -27,11 +34,8 @@ class PageSidebarTest {
             canvas.setSize(canvas.getPreferredSize());
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
             list = EditorComponents.find(sidebar, JList.class);
-            for (Component child : sidebar.getComponents()) {
-                if (child instanceof JButton button) {
-                    append = button;
-                }
-            }
+            JPanel actions = (JPanel) ((java.awt.BorderLayout) sidebar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
+            append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
             assertEquals(0, list.getSelectedIndex());
         });
@@ -82,6 +86,63 @@ class PageSidebarTest {
             assertEquals(Paper.PLAIN, canvas.notebook().paper(1));
             assertEquals(Paper.GRID, canvas.notebook().paper(2));
         });
+    }
+
+    @Test
+    void imagePageKeepsOriginalPixelsAndHalfUnitDimensions(@TempDir Path directory) throws Exception {
+        Path source = directory.resolve("stamp.png");
+        BufferedImage stamp = new BufferedImage(7, 3, BufferedImage.TYPE_INT_ARGB);
+        stamp.setRGB(6, 2, Color.BLUE.getRGB());
+        ImageIO.write(stamp, "PNG", source.toFile());
+        Path damaged = Files.writeString(directory.resolve("damaged.png"), "invalid");
+        Path target = directory.resolve("notebook.tif");
+        JRootPane root = new JRootPane();
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            files = NotebookWindow.installEditor(root, () -> null, () -> target, errors::add,
+                    () -> NotebookFiles.Decision.CANCEL, () -> {});
+            canvas = EditorComponents.find(root, PageCanvas.class);
+            files.appendImage(null);
+            assertFalse(canvas.notebook().isModified());
+        });
+        navigate(() -> files.appendImage(damaged));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(1, errors.size());
+            assertEquals(1, canvas.notebook().pageCount());
+            assertFalse(canvas.notebook().isModified());
+        });
+        navigate(() -> files.appendImage(source));
+        SwingUtilities.invokeAndWait(() -> {
+            Notebook notebook = canvas.notebook();
+            assertEquals(1, notebook.currentIndex());
+            assertEquals(2, notebook.pageCount());
+            assertEquals(Paper.IMAGE, notebook.paper(1));
+            assertEquals(Paper.PLAIN, notebook.defaultPaper());
+            assertEquals(0, canvas.page().getRGB(6, 2));
+            assertEquals(Color.BLUE.getRGB(), notebook.cachedBackground(1).getRGB(6, 2));
+            assertEquals(Color.WHITE.getRGB(), notebook.cachedBackground(1).getRGB(0, 0));
+            PageWorkspace workspace = EditorComponents.find(root, PageWorkspace.class);
+            workspace.setZoom(PageWorkspace.Mode.MANUAL, 200);
+            workspace.setSize(100, 100);
+            workspace.doLayout();
+            assertEquals(7, canvas.getWidth());
+            assertEquals(3, canvas.getHeight());
+        });
+        navigate(files::appendPage);
+        Files.delete(source);
+        NotebookDocuments.save(canvas.notebook(), target, false);
+        try (Notebook reopened = TiffReader.open(target)) {
+            assertEquals(3, reopened.pageCount());
+            reopened.select(1);
+            assertEquals(2, reopened.density(1));
+            assertEquals(7, reopened.page().getWidth());
+            assertEquals(3, reopened.page().getHeight());
+            assertEquals(Color.BLUE.getRGB(), reopened.cachedBackground(1).getRGB(6, 2));
+            reopened.select(2);
+            assertEquals(Paper.PLAIN, reopened.paper(2));
+            assertEquals(7, reopened.page().getWidth());
+            assertEquals(3, reopened.page().getHeight());
+        }
     }
 
     private <T> ImageIcon preview(JList<T> pages) {

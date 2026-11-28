@@ -44,9 +44,6 @@ public final class TiffLayers {
                     if (fields.length != 2) {
                         throw new IOException("Invalid Yonaka page description");
                     }
-                    if (dir.width() % dir.density() != 0 || dir.height() % dir.density() != 0) {
-                        throw new IOException("Page dimensions do not match the Yonaka raster density");
-                    }
                     in.seek(dir.childrenField());
                     long paper = in.readUnsignedInt();
                     long ink = in.readUnsignedInt();

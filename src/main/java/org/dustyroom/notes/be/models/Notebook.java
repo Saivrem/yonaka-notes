@@ -237,7 +237,16 @@ public final class Notebook implements AutoCloseable {
         if ((long) page.getWidth() * page.getHeight() > Integer.MAX_VALUE / (factor * factor)) {
             throw new IOException("Page is too large for a double-resolution raster");
         }
-        BufferedImage blank = RasterImages.blank(page.getWidth() * factor, page.getHeight() * factor);
+        appendBlank(page.getWidth() * factor, page.getHeight() * factor);
+    }
+
+    public void appendImage(BufferedImage paper) throws IOException {
+        appendBlank(paper.getWidth(), paper.getHeight());
+        setImagePaper(paper);
+    }
+
+    private void appendBlank(int width, int height) throws IOException {
+        BufferedImage blank = RasterImages.blank(width, height);
         activate(count, blank);
         densePages.add(current);
         count++;

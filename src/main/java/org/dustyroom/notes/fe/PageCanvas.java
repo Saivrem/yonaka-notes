@@ -90,7 +90,8 @@ final class PageCanvas extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(page().getWidth() / density(), page().getHeight() / density());
+        int density = density();
+        return new Dimension(Math.ceilDiv(page().getWidth(), density), Math.ceilDiv(page().getHeight(), density));
     }
 
     int density() {

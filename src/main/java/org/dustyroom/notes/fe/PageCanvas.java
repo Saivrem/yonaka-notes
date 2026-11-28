@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.util.EnumMap;
 import org.dustyroom.notes.be.models.DrawingTool;
@@ -39,6 +40,11 @@ final class PageCanvas extends JComponent {
     private final EnumMap<DrawingTool, Integer> opacities = new EnumMap<>(DrawingTool.class);
     private double previousPressure;
     private InkPen stroke;
+    private BufferedImage inkSource;
+    private BufferedImage inkDisplay;
+    private BufferedImage paperSource;
+    private BufferedImage paperDisplay;
+
     private final InkSelection selection = new InkSelection();
     private boolean selecting;
 
@@ -68,6 +74,7 @@ final class PageCanvas extends JComponent {
                 if (isEnabled()) {
                     selection.reset();
                     edit.run();
+                    inkDisplay = null;
                     repaint();
                     PageCanvas.this.firePropertyChange("ink", false, true);
                 }
@@ -155,6 +162,10 @@ final class PageCanvas extends JComponent {
         finishStroke();
         selection.reset();
         this.notebook = notebook;
+        paperSource = null;
+        paperDisplay = null;
+        inkSource = null;
+        inkDisplay = null;
         firePropertyChange("page", false, true);
         revalidate();
         repaint();
@@ -236,6 +247,7 @@ final class PageCanvas extends JComponent {
         if (selection.dragging()) {
             selection.drag(pagePoint(point), page().getRaster().getBounds());
             if (selection.release(notebook)) {
+                inkDisplay = null;
                 firePropertyChange("ink", false, true);
             }
             updateHistory();
@@ -273,6 +285,9 @@ final class PageCanvas extends JComponent {
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
         int margin = (int) Math.ceil(Math.max(previousWidth, width) / 2) + 1;
         dirty.grow(margin, margin);
+        if (inkDisplay != null && inkSource == page()) {
+            updateDisplay(inkSource, inkDisplay, dirty);
+        }
         double scale = scale();
         int left = (int) Math.floor(dirty.x * scale);
         int top = (int) Math.floor(dirty.y * verticalScale());
@@ -283,15 +298,49 @@ final class PageCanvas extends JComponent {
         previousPressure = pressure;
     }
 
+    private static void updateDisplay(BufferedImage source, BufferedImage display, Rectangle region) {
+        Rectangle area = region.intersection(source.getRaster().getBounds());
+        if (area.isEmpty()) {
+            return;
+        }
+        Graphics2D graphics = display.createGraphics();
+        try {
+            graphics.setComposite(AlphaComposite.Src);
+            graphics.drawImage(source.getSubimage(area.x, area.y, area.width, area.height), area.x, area.y, null);
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    private static BufferedImage displayCopy(BufferedImage source) {
+        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
+        BufferedImage copy = new BufferedImage(source.getWidth(), source.getHeight(), type);
+        updateDisplay(source, copy, source.getRaster().getBounds());
+        return copy;
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         Graphics2D sheet = (Graphics2D) graphics.create();
         try {
             sheet.scale(scale(), verticalScale());
-            PaperRenderer.paintBackground(sheet, notebook.cachedBackground(notebook.currentIndex()),
+            BufferedImage background = notebook.cachedBackground(notebook.currentIndex());
+            if (paperSource != background) {
+                paperSource = background;
+                paperDisplay = background == null ? null : displayCopy(background);
+            }
+            PaperRenderer.paintBackground(sheet, paperDisplay,
                     notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight(), density());
-            selection.paintInk(sheet, page());
+            if (selecting) {
+                selection.paintInk(sheet, page());
+            } else {
+                if (inkDisplay == null || inkSource != page()) {
+                    inkSource = page();
+                    inkDisplay = displayCopy(inkSource);
+                }
+                sheet.drawImage(inkDisplay, 0, 0, null);
+            }
         } finally {
             sheet.dispose();
         }

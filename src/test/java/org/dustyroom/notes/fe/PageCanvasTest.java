@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -9,7 +10,9 @@ import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JComboBox;
+import org.dustyroom.notes.be.models.DrawingTool;
 import org.dustyroom.notes.be.models.StrokeSize;
+import org.dustyroom.notes.be.services.PaperRenderer;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.utils.RasterImages;
@@ -117,6 +120,57 @@ class PageCanvasTest {
             assertEquals(Color.WHITE.getRGB(), page.getRGB(65, 25));
             assertEquals(Color.WHITE.getRGB(), page.getRGB(85, 20));
         });
+    }
+
+    @Test
+    void paintsCurrentInkDuringDrawingAndAfterEraseUndoAndRedo() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Notebook notebook = Notebook.blank(64, 32);
+            PageCanvas canvas = new PageCanvas(notebook);
+            canvas.setSize(64, 32);
+            assertCanvasMatchesPage(canvas);
+
+            canvas.selectTool(DrawingTool.HIGHLIGHTER);
+            canvas.beginStroke(new Point(2, 12), 1);
+            canvas.continueStroke(new Point(40, 12), 1);
+            assertCanvasMatchesPage(canvas);
+            canvas.endStroke(new Point(70, 14));
+            assertCanvasMatchesPage(canvas);
+
+            canvas.selectTool(DrawingTool.ERASER);
+            canvas.beginStroke(new Point(24, 8), 1);
+            canvas.endStroke(new Point(24, 16));
+            assertCanvasMatchesPage(canvas);
+            canvas.undo.actionPerformed(null);
+            assertCanvasMatchesPage(canvas);
+            canvas.redo.actionPerformed(null);
+            assertCanvasMatchesPage(canvas);
+        });
+    }
+
+    private static void assertCanvasMatchesPage(PageCanvas canvas) {
+        Notebook notebook = canvas.notebook();
+        int width = canvas.getWidth();
+        int height = canvas.getHeight();
+        BufferedImage expected = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D sheet = expected.createGraphics();
+        try {
+            sheet.scale((double) width / canvas.page().getWidth(), (double) height / canvas.page().getHeight());
+            PaperRenderer.paint(sheet, canvas.page(), notebook.cachedBackground(notebook.currentIndex()),
+                    notebook.paper(notebook.currentIndex()), canvas.page().getWidth(), canvas.page().getHeight(), canvas.density());
+        } finally {
+            sheet.dispose();
+        }
+
+        BufferedImage actual = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D screen = actual.createGraphics();
+        try {
+            canvas.paint(screen);
+        } finally {
+            screen.dispose();
+        }
+        assertArrayEquals(expected.getRGB(0, 0, width, height, null, 0, width),
+                actual.getRGB(0, 0, width, height, null, 0, width));
     }
 
     private static void pointer(PageCanvas canvas, int type, int button, int x, int y) {

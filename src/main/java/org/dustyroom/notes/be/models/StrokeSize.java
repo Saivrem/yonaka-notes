@@ -3,6 +3,8 @@ package org.dustyroom.notes.be.models;
 public enum StrokeSize {
     THIN("Thin", 3), MEDIUM("Medium", 8), THICK("Thick", 16);
 
+    public static final StrokeSize DEFAULT = THIN;
+
     private final String label;
     private final int maximum;
 

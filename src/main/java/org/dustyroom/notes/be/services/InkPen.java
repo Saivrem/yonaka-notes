@@ -1,14 +1,9 @@
 package org.dustyroom.notes.be.services;
 
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Point;
-import java.awt.RenderingHints;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 
 public final class InkPen {
@@ -46,49 +41,80 @@ public final class InkPen {
         try {
             ink.setComposite(composite);
             ink.setColor(Color.BLACK);
-            ink.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            double offset = pixelCenter(width);
-            if (startWidth != width) {
-                drawTaper(ink, start, end, startWidth, width);
-                return;
-            }
-            if (start.equals(end)) {
-                double radius = width / 2.0;
-                ink.fill(new Ellipse2D.Double(start.x + offset - radius, start.y + offset - radius, width, width));
-            } else {
-                ink.setStroke(new BasicStroke((float) width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                ink.draw(new Line2D.Double(start.x + offset, start.y + offset, end.x + offset, end.y + offset));
-            }
+            paintSegment(ink, page, start, end, startWidth, width);
         } finally {
             ink.dispose();
         }
     }
 
-    private static double pixelCenter(double width) {
-        return width == Math.rint(width) && (int) width % 2 == 0 ? 0.0 : 0.5;
+    private static void paintSegment(Graphics2D ink, BufferedImage page, Point start, Point end,
+                                     double startWidth, double endWidth) {
+        double startOffset = centerOffset(startWidth);
+        double endOffset = centerOffset(endWidth);
+        double offsetChange = endOffset - startOffset;
+        boolean vertical = Math.abs((double) end.y - start.y + offsetChange)
+                > Math.abs((double) end.x - start.x + offsetChange);
+        double u0 = (vertical ? start.y : start.x) + startOffset;
+        double v0 = (vertical ? start.x : start.y) + startOffset;
+        double u1 = (vertical ? end.y : end.x) + endOffset;
+        double v1 = (vertical ? end.x : end.y) + endOffset;
+        double du = u1 - u0;
+        double dv = v1 - v0;
+        double radius = startWidth / 2;
+        double dr = (endWidth - startWidth) / 2;
+        double largest = Math.max(startWidth, endWidth) / 2;
+        int uLimit = vertical ? page.getHeight() : page.getWidth();
+        int vLimit = vertical ? page.getWidth() : page.getHeight();
+        int first = Math.max(0, (int) Math.ceil(Math.min(u0, u1) - largest));
+        int last = Math.min(uLimit - 1, (int) Math.floor(Math.max(u0, u1) + largest));
+
+        // The stroke is the union of disks between the samples. Scan its long axis
+        // so a transposed stroke evaluates exactly the same pixel-center distances.
+        double curvature = du * du + dv * dv - dr * dr;
+        // Along the major axis the centerline slope is at most one. A disk reaching
+        // a slice may move one radius sideways and cover another radius from there.
+        double reach = 2 * largest;
+        for (int u = first; u <= last; u++) {
+            double along = du == 0 ? 0 : Math.clamp((u - u0) / du, 0, 1);
+            double center = v0 + along * dv;
+            int low = Math.max(0, (int) Math.ceil(center - reach - 1));
+            int high = Math.min(vLimit - 1, (int) Math.floor(center + reach + 1));
+            int begin = low;
+            while (begin <= high && !covered(u - u0, begin - v0, du, dv, radius, dr, curvature)) {
+                begin++;
+            }
+            while (high >= begin && !covered(u - u0, high - v0, du, dv, radius, dr, curvature)) {
+                high--;
+            }
+            if (high >= begin) {
+                int length = high - begin + 1;
+                if (vertical) {
+                    ink.fillRect(begin, u, length, 1);
+                } else {
+                    ink.fillRect(u, begin, 1, length);
+                }
+            }
+        }
     }
 
-    private static void drawTaper(Graphics2D ink, Point start, Point end, double from, double to) {
-        double x0 = start.x + pixelCenter(from);
-        double y0 = start.y + pixelCenter(from);
-        double x1 = end.x + pixelCenter(to);
-        double y1 = end.y + pixelCenter(to);
-        double r0 = from / 2;
-        double r1 = to / 2;
-        double length = Math.hypot(x1 - x0, y1 - y0);
-
-        ink.fill(new Ellipse2D.Double(x0 - r0, y0 - r0, from, from));
-        ink.fill(new Ellipse2D.Double(x1 - r1, y1 - r1, to, to));
-        if (length > 0) {
-            double nx = (y0 - y1) / length;
-            double ny = (x1 - x0) / length;
-            Path2D band = new Path2D.Double();
-            band.moveTo(x0 + nx * r0, y0 + ny * r0);
-            band.lineTo(x1 + nx * r1, y1 + ny * r1);
-            band.lineTo(x1 - nx * r1, y1 - ny * r1);
-            band.lineTo(x0 - nx * r0, y0 - ny * r0);
-            band.closePath();
-            ink.fill(band);
+    private static boolean covered(double u, double v, double du, double dv, double radius, double dr,
+                                   double curvature) {
+        // Minimize squared distance to the disk center minus squared radius over [0, 1].
+        // When one endpoint disk contains the other, only the larger disk matters.
+        double t;
+        if (curvature > 0) {
+            t = Math.clamp((u * du + v * dv + radius * dr) / curvature, 0, 1);
+        } else {
+            t = dr > 0 ? 1 : 0;
         }
+        double x = u - t * du;
+        double y = v - t * dv;
+        double r = radius + t * dr;
+        return x * x + y * y <= r * r;
+    }
+
+    private static double centerOffset(double width) {
+        // Pixel centers use integer coordinates here. Center even diameters between pixels.
+        return width == Math.rint(width) && (int) width % 2 == 0 ? -0.5 : 0;
     }
 }

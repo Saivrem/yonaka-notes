@@ -76,7 +76,7 @@ class PageCanvasTest {
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
             JComboBox<?> width = EditorComponents.find(root, JComboBox.class);
-            assertEquals(StrokeSize.MEDIUM, width.getSelectedItem());
+            assertEquals(StrokeSize.THIN, width.getSelectedItem());
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 10);
             width.setSelectedItem(StrokeSize.THICK);
@@ -86,7 +86,8 @@ class PageCanvasTest {
             width.setSelectedItem(StrokeSize.THIN);
 
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 10));
-            assertEquals(0, canvas.page().getRGB(20, 14));
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 11));
+            assertEquals(0, canvas.page().getRGB(20, 12));
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 37));
             assertEquals(0, canvas.page().getRGB(20, 38));
         });

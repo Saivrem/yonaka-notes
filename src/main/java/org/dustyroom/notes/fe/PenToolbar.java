@@ -18,7 +18,7 @@ final class PenToolbar extends JPanel {
         tools.add(pen);
 
         JComboBox<StrokeSize> size = new JComboBox<>(StrokeSize.values());
-        size.setSelectedItem(StrokeSize.MEDIUM);
+        size.setSelectedItem(StrokeSize.DEFAULT);
         size.addActionListener(event -> page.setPenWidth(((StrokeSize) size.getSelectedItem()).maximum()));
         JLabel label = new JLabel("Size");
         label.setLabelFor(size);

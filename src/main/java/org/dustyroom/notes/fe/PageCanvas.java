@@ -17,7 +17,7 @@ import org.dustyroom.notes.be.services.InkPen;
 final class PageCanvas extends JComponent {
     private Notebook notebook;
     private Point previous;
-    private int penWidth = StrokeSize.MEDIUM.maximum();
+    private int penWidth = StrokeSize.DEFAULT.maximum();
     private int strokeWidth;
     private double previousWidth;
     private boolean nativeInput;

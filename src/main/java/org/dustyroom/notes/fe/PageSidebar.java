@@ -136,7 +136,26 @@ final class PageSidebar extends JPanel {
         } finally {
             graphics.dispose();
         }
-        return new ImageIcon(thumb);
+        return new ImageIcon(thumb) {
+            private BufferedImage dark;
+            private Color lastPaper;
+
+            @Override
+            public void paintIcon(Component component, Graphics graphics, int x, int y) {
+                Color paperColor = UIManager.getColor("Notes.darkPaper");
+                if (paperColor == null) {
+                    super.paintIcon(component, graphics, x, y);
+                    return;
+                }
+                if (!paperColor.equals(lastPaper)) {
+                    dark = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                    dark.setRGB(0, 0, width, height, thumb.getRGB(0, 0, width, height, null, 0, width), 0, width);
+                    SheetDisplay.tint(dark, paperColor);
+                    lastPaper = paperColor;
+                }
+                graphics.drawImage(dark, x, y, null);
+            }
+        };
     }
 
     private void loadVisible() {

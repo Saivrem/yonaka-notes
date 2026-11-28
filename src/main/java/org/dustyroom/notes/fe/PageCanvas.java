@@ -397,6 +397,25 @@ final class PageCanvas extends JComponent {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
+        SheetDisplay.paint((Graphics2D) graphics, getWidth(), getHeight(), this::paintDocument);
+        Rectangle cursor = cursorBounds();
+        if (cursor != null) {
+            graphics.setColor(Color.WHITE);
+            graphics.fillOval(cursor.x, cursor.y, cursor.width, cursor.height);
+            graphics.setColor(Color.DARK_GRAY);
+            graphics.fillOval(cursor.x + 1, cursor.y + 1, cursor.width - 2, cursor.height - 2);
+        }
+        if (selecting) {
+            Graphics2D overlay = (Graphics2D) graphics.create();
+            try {
+                selection.paintFrame(overlay, scale(), verticalScale());
+            } finally {
+                overlay.dispose();
+            }
+        }
+    }
+
+    private void paintDocument(Graphics2D graphics) {
         Graphics2D sheet = (Graphics2D) graphics.create();
         try {
             sheet.scale(scale(), verticalScale());
@@ -419,20 +438,6 @@ final class PageCanvas extends JComponent {
         } finally {
             sheet.dispose();
         }
-        Rectangle cursor = cursorBounds();
-        if (cursor != null) {
-            graphics.setColor(Color.WHITE);
-            graphics.fillOval(cursor.x, cursor.y, cursor.width, cursor.height);
-            graphics.setColor(Color.DARK_GRAY);
-            graphics.fillOval(cursor.x + 1, cursor.y + 1, cursor.width - 2, cursor.height - 2);
-        }
-        if (selecting) {
-            Graphics2D overlay = (Graphics2D) graphics.create();
-            try {
-                selection.paintFrame(overlay, scale(), verticalScale());
-            } finally {
-                overlay.dispose();
-            }
-        }
     }
+
 }

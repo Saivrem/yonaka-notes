@@ -36,7 +36,7 @@ Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for compl
 
 Use **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. If the edit exceeds the undo budget the sheet stays as it was.
 
-Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. The theme affects the editor chrome. Paper and ink retain their document colors.
+Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.
 
 ## Run from source
 

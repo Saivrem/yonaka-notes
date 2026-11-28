@@ -24,7 +24,9 @@ Choose **File → Save** to write all pages in order as a lossless TIFF. A new n
 
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
-The toolbar shows the active black pen and current zoom. Marker, undo, redo, and additional ink colors are placeholders.
+The toolbar shows the active black pen and current zoom. Marker and additional ink colors are placeholders.
+
+Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for completed pen and eraser gestures on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit.
 
 ## Run from source
 

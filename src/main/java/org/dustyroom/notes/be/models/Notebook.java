@@ -37,6 +37,10 @@ public final class Notebook implements AutoCloseable {
     private int current;
     private volatile BufferedImage page;
     private boolean modified;
+    static final long HISTORY_LIMIT = 32L * 1024 * 1024;
+    private final Map<Integer, InkHistory> histories = new HashMap<>();
+    private long sequence;
+    private InkHistory.Edit gesture;
     private final Map<Integer, BufferedImage> cache = new HashMap<>();
     private final Map<Integer, StoredPage> staged = new HashMap<>();
     private final Set<Integer> dirty = new HashSet<>();
@@ -233,7 +237,9 @@ public final class Notebook implements AutoCloseable {
     }
 
     public boolean isModified() {
-        return modified;
+        return modified || gesture != null || histories.values()
+                .stream()
+                .anyMatch(history -> history.revision != history.saved);
     }
 
     public void draw(Point start, Point end, int width) {
@@ -258,9 +264,83 @@ public final class Notebook implements AutoCloseable {
             page = RasterImages.withAlpha(page);
             cache.put(current, page);
         }
-        pen.stroke(page, start, end, startWidth, endWidth);
+        boolean standalone = gesture == null;
+        if (standalone) {
+            beginGesture();
+        }
+        try {
+            pen.stroke(page, start, end, startWidth, endWidth, (x, y) -> gesture.capture(page, x, y));
+        } finally {
+            if (standalone) {
+                finishGesture();
+            }
+        }
+    }
+
+    public void beginGesture() {
+        finishGesture();
+        InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
+        gesture = new InkHistory.Edit(history.revision, ++sequence);
+    }
+
+    public void finishGesture() {
+        if (gesture == null) {
+            return;
+        }
+        if (gesture.finish(page)) {
+            histories.get(current).commit(gesture);
+            dirty.add(current);
+            while (historyBytes() > HISTORY_LIMIT) {
+                histories.values()
+                         .stream()
+                         .max(java.util.Comparator.comparingLong(history -> history.bytes))
+                         .orElseThrow()
+                         .trim();
+            }
+        }
+        gesture = null;
+    }
+
+    long historyBytes() {
+        return histories.values()
+                        .stream()
+                        .mapToLong(history -> history.bytes)
+                        .sum();
+    }
+
+    public boolean canUndo() {
+        InkHistory history = histories.get(current);
+        return history != null && !history.undo.isEmpty();
+    }
+
+    public boolean canRedo() {
+        InkHistory history = histories.get(current);
+        return history != null && !history.redo.isEmpty();
+    }
+
+    public void undo() {
+        finishGesture();
+        if (canUndo()) {
+            InkHistory history = histories.get(current);
+            InkHistory.Edit edit = history.undo.removeLast();
+            edit.apply(page, false);
+            history.redo.addLast(edit);
+            history.revision = edit.before;
+            dirty.add(current);
+        }
+    }
+
+    public void redo() {
+        finishGesture();
+        if (!canRedo()) {
+            return;
+        }
+        InkHistory history = histories.get(current);
+        InkHistory.Edit edit = history.redo.removeLast();
+        edit.apply(page, true);
+        history.undo.addLast(edit);
+        history.revision = edit.after;
         dirty.add(current);
-        modified = true;
     }
 
     public BufferedImage readPage(int index) throws IOException {
@@ -364,6 +444,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     private void activate(int index, BufferedImage next) throws IOException {
+        finishGesture();
         for (int cached : Set.copyOf(cache.keySet())) {
             if (Math.abs(cached - index) <= 1) {
                 continue;
@@ -420,6 +501,8 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void savedTo(Path target, List<TiffLayers.Page> pages) {
+        finishGesture();
+        histories.values().forEach(history -> history.saved = history.revision);
         source = target;
         attachLayers(pages);
         dirty.clear();

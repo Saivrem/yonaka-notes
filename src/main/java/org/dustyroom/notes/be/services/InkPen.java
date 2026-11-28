@@ -47,6 +47,15 @@ public final class InkPen {
     }
 
     public void stroke(BufferedImage page, Point start, Point end, double startWidth, double width) {
+        stroke(page, start, end, startWidth, width, (x, y) -> {});
+    }
+
+    @FunctionalInterface
+    public interface PixelCapture {
+        void beforePaint(int x, int y);
+    }
+
+    public void stroke(BufferedImage page, Point start, Point end, double startWidth, double width, PixelCapture capture) {
         if (!(startWidth >= 1 && startWidth <= MAX_WIDTH && width >= 1 && width <= MAX_WIDTH)) {
             throw new IllegalArgumentException("Pen width must be between 1 and " + MAX_WIDTH);
         }
@@ -54,14 +63,14 @@ public final class InkPen {
         Graphics2D ink = page.createGraphics();
         try {
             ink.setColor(Color.BLACK);
-            paintSegment(ink, page, start, end, startWidth, width);
+            paintSegment(ink, page, start, end, startWidth, width, capture);
         } finally {
             ink.dispose();
         }
     }
 
     private void paintSegment(Graphics2D ink, BufferedImage page, Point start, Point end,
-                              double startWidth, double endWidth) {
+                              double startWidth, double endWidth, PixelCapture capture) {
         boolean vertical = Math.abs((double) end.y - start.y) > Math.abs((double) end.x - start.x);
         double u0 = vertical ? start.y : start.x;
         double v0 = vertical ? start.x : start.y;
@@ -91,7 +100,10 @@ public final class InkPen {
             for (int v = low; v <= high; v++) {
                 long mask = coverageMask(u - u0, v - v0, vertical, du, dv, radius, dr, curvature);
                 if (mask != 0) {
-                    paintPixel(ink, page, vertical ? v : u, vertical ? u : v, mask);
+                    int x = vertical ? v : u;
+                    int y = vertical ? u : v;
+                    capture.beforePaint(x, y);
+                    paintPixel(ink, page, x, y, mask);
                 }
             }
         }

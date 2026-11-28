@@ -299,19 +299,36 @@ public final class Notebook implements AutoCloseable {
             return;
         }
         finishGesture();
-        BufferedImage target = page;
-        if (page.getTransparency() != java.awt.Transparency.TRANSLUCENT
-                || page.getColorModel() instanceof java.awt.image.IndexColorModel) {
-            target = RasterImages.withAlpha(page);
-        }
+        BufferedImage target = editableInk();
         InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
         InkHistory.Edit move = new InkHistory.Edit(history.revision, ++sequence);
         move.prepareMove(target, source, dx, dy);
-        if (!move.tiles.isEmpty()) {
-            move.apply(target, true);
+        applyPreparedEdit(target, move);
+    }
+
+    public void clearInk() {
+        finishGesture();
+        BufferedImage target = editableInk();
+        InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
+        InkHistory.Edit clear = new InkHistory.Edit(history.revision, ++sequence);
+        clear.prepareClear(target);
+        applyPreparedEdit(target, clear);
+    }
+
+    private BufferedImage editableInk() {
+        if (page.getTransparency() != java.awt.Transparency.TRANSLUCENT
+                || page.getColorModel() instanceof java.awt.image.IndexColorModel) {
+            return RasterImages.withAlpha(page);
+        }
+        return page;
+    }
+
+    private void applyPreparedEdit(BufferedImage target, InkHistory.Edit edit) {
+        if (!edit.tiles.isEmpty()) {
+            edit.apply(target, true);
             page = target;
             cache.put(current, target);
-            commitEdit(move);
+            commitEdit(edit);
         }
     }
 

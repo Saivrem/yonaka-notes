@@ -24,12 +24,26 @@ public final class NotebookWindow {
     }
 
     public static void open() {
+        boolean mac = com.formdev.flatlaf.util.SystemInfo.isMacOS;
+        if (mac) {
+            System.setProperty("apple.laf.useScreenMenuBar", "true");
+        }
+        Appearance appearance = new Appearance();
+        appearance.start();
         JFrame window = new JFrame("Yonaka Notes");
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         NotebookFiles files = installEditor(window.getRootPane());
+        if (mac && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
+            Desktop.getDesktop().setPreferencesHandler(event -> SwingUtilities.invokeLater(() -> appearance.choose(window)));
+        } else {
+            JMenu edit = window.getJMenuBar().getMenu(1);
+            edit.addSeparator();
+            edit.add("Settings…").addActionListener(event -> appearance.choose(window));
+        }
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
+                appearance.close();
                 SwingUtilities.invokeLater(() -> System.exit(0));
             }
 
@@ -75,10 +89,12 @@ public final class NotebookWindow {
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);
         editor.add(new JScrollPane(workspace));
-        PenToolbar toolbar = new PenToolbar(page, files, () -> NotebookFiles.chooseImage(root));
-        toolbar.add(new ZoomControl(workspace), BorderLayout.EAST);
+        PenToolbar toolbar = new PenToolbar(page);
+        JPanel status = new JPanel(new BorderLayout());
+        status.add(position, BorderLayout.WEST);
+        status.add(new ZoomControl(workspace), BorderLayout.EAST);
         editor.add(toolbar, BorderLayout.NORTH);
-        editor.add(position, BorderLayout.SOUTH);
+        editor.add(status, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
         if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
             TabletInput tablet = new TabletInput(window, page);
@@ -92,7 +108,16 @@ public final class NotebookWindow {
         JMenu edit = new JMenu("Edit");
         edit.add(page.undo);
         edit.add(page.redo);
+        edit.addSeparator();
+        edit.add(toolbar.select);
+        edit.add(toolbar.ink);
         menu.add(edit);
+        menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root), showError));
+        JMenu view = new JMenu("View");
+        view.add("Fit Window").addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
+        view.add("Fit Width").addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
+        view.add("Actual size").addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.MANUAL, 100));
+        menu.add(view);
         root.setJMenuBar(menu);
         return files;
     }

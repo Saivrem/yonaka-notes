@@ -68,6 +68,40 @@ final class InkHistory {
             return !tiles.isEmpty();
         }
 
+        void prepareClear(BufferedImage page) {
+            WritableRaster alpha = page.getAlphaRaster();
+            double[] row = new double[TILE];
+            for (int y = 0; y < page.getHeight(); y += TILE) {
+                for (int x = 0; x < page.getWidth(); x += TILE) {
+                    int width = Math.min(TILE, page.getWidth() - x);
+                    int height = Math.min(TILE, page.getHeight() - y);
+                    if (!hasInk(alpha, x, y, width, height, row)) {
+                        continue;
+                    }
+                    Tile tile = new Tile(page, x, y);
+                    bytes += tile.bytes() * 2;
+                    if (bytes > Notebook.HISTORY_LIMIT) {
+                        throw new IllegalStateException("This page has too much ink to clear with Undo.");
+                    }
+                    WritableRaster blank = page.getColorModel().createCompatibleWritableRaster(width, height);
+                    tile.after = new BufferedImage(page.getColorModel(), blank, page.isAlphaPremultiplied(), null);
+                    tiles.put((long) y * page.getWidth() + x, tile);
+                }
+            }
+        }
+
+        private static boolean hasInk(WritableRaster alpha, int x, int y, int width, int height, double[] row) {
+            for (int dy = 0; dy < height; dy++) {
+                alpha.getSamples(x, y + dy, width, 1, 0, row);
+                for (int i = 0; i < width; i++) {
+                    if (row[i] != 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         // Prepare against the unchanged page so overlapping moves always read the original ink.
         void prepareMove(BufferedImage page, Rectangle source, int dx, int dy) {
             Rectangle destination = new Rectangle(source);

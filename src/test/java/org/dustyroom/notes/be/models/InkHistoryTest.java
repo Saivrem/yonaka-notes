@@ -62,6 +62,30 @@ class InkHistoryTest {
     }
 
     @Test
+    void clearingAnOpaqueImportedPageRestoresExactSamplesWithUndo() {
+        BufferedImage gray = new BufferedImage(37, 39, BufferedImage.TYPE_USHORT_GRAY);
+        gray.getRaster().setSample(36, 38, 0, 12345);
+        try (Notebook notebook = new Notebook(gray)) {
+            notebook.clearInk();
+            assertEquals(0, notebook.page().getRGB(36, 38) >>> 24);
+            notebook.undo();
+            assertEquals(12345, notebook.page().getRaster().getSample(36, 38, 0));
+            assertFalse(notebook.isModified());
+        }
+    }
+
+    @Test
+    void oversizedClearPreservesPixelsAndRevision() {
+        BufferedImage opaque = new BufferedImage(2100, 2100, BufferedImage.TYPE_INT_RGB);
+        try (Notebook notebook = new Notebook(opaque)) {
+            assertThrows(IllegalStateException.class, notebook::clearInk);
+            assertSame(opaque, notebook.page());
+            assertFalse(notebook.isModified());
+            assertFalse(notebook.canUndo());
+        }
+    }
+
+    @Test
     void trimmingKeepsRecentStepsAndDoesNotMistakeAnEvictedRevisionForTheSavePoint() {
         try (Notebook notebook = Notebook.blank(480, 640)) {
             Point end = new Point(850, 1170);

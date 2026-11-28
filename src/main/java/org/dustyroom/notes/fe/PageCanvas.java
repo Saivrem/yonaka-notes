@@ -24,14 +24,14 @@ import javax.swing.KeyStroke;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
 
 final class PageCanvas extends JComponent {
     private Notebook notebook;
     private Point previous;
-    private int penWidth = StrokeSize.DEFAULT.maximum();
+    static final int DEFAULT_WIDTH = 2;
+    private int penWidth = DEFAULT_WIDTH;
     private int strokeWidth;
     private double previousWidth;
     private boolean nativeInput;
@@ -48,7 +48,52 @@ final class PageCanvas extends JComponent {
     private final InkSelection selection = new InkSelection();
     private boolean selecting;
 
+    DrawingTool tool() {
+        return tool;
+    }
+
+    boolean selecting() {
+        return selecting;
+    }
+
+    double previewWidth() {
+        return InkPen.width(tool, penWidth, 1);
+    }
+
+    private Point hover;
+    private java.awt.Cursor hiddenCursor;
+
+    void pointerAt(Point2D point) {
+        Rectangle old = cursorBounds();
+        hover = point == null ? null : new Point((int) Math.round(point.getX()), (int) Math.round(point.getY()));
+        Rectangle next = cursorBounds();
+        if (!GraphicsEnvironment.isHeadless()) {
+            if (next != null && hiddenCursor == null) {
+                hiddenCursor = Toolkit.getDefaultToolkit().createCustomCursor(
+                        new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), new Point(), "Ink");
+            }
+            setCursor(next == null ? null : hiddenCursor);
+        }
+        if (old != null) {
+            repaint(old);
+        }
+        if (next != null) {
+            repaint(next);
+        }
+    }
+
+    private Rectangle cursorBounds() {
+        if (hover == null || selecting || !isEnabled() || !contains(hover)) {
+            return null;
+        }
+        double width = previous == null ? previewWidth() * density() : previousWidth;
+        int w = Math.max(1, (int) Math.round(width * scale()));
+        int h = Math.max(1, (int) Math.round(width * verticalScale()));
+        return new Rectangle(hover.x - w / 2 - 1, hover.y - h / 2 - 1, w + 2, h + 2);
+    }
+
     void selectInk() {
+        pointerAt(null);
         finishStroke();
         selecting = true;
     }
@@ -96,6 +141,7 @@ final class PageCanvas extends JComponent {
     }
 
     void selectTool(DrawingTool selected) {
+        pointerAt(null);
         selecting = false;
         selection.reset();
         updateHistory();
@@ -116,6 +162,16 @@ final class PageCanvas extends JComponent {
         addPropertyChangeListener("enabled", event -> updateHistory());
         updateHistory();
         MouseAdapter pointer = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent event) {
+                pointerAt(event.getPoint());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                pointerAt(null);
+            }
+
             @Override
             public void mousePressed(MouseEvent event) {
                 if (!nativeInput && SwingUtilities.isLeftMouseButton(event)) {
@@ -156,9 +212,11 @@ final class PageCanvas extends JComponent {
 
     void setPenWidth(int width) {
         penWidth = width;
+        repaint();
     }
 
     void showNotebook(Notebook notebook) {
+        pointerAt(null);
         finishStroke();
         selection.reset();
         this.notebook = notebook;
@@ -171,12 +229,22 @@ final class PageCanvas extends JComponent {
         repaint();
     }
 
+    void clearInk() {
+        finishStroke();
+        notebook.clearInk();
+        selection.reset();
+        inkDisplay = null;
+        firePropertyChange("ink", false, true);
+        repaint();
+    }
+
     Notebook notebook() {
         return notebook;
     }
 
     @Override
     public void setEnabled(boolean enabled) {
+        pointerAt(null);
         super.setEnabled(enabled);
         if (!enabled) {
             finishStroke();
@@ -231,6 +299,7 @@ final class PageCanvas extends JComponent {
             previousPressure = pressure;
             previousWidth = stroke.width(strokeWidth, pressure) * density();
             drawTo(previous, pressure);
+            pointerAt(point);
         }
     }
 
@@ -239,7 +308,12 @@ final class PageCanvas extends JComponent {
             selection.drag(pagePoint(point), page().getRaster().getBounds());
             repaint();
         } else if (previous != null) {
+            Rectangle old = cursorBounds();
+            if (old != null) {
+                repaint(old);
+            }
             drawTo(pagePoint(point), pressure);
+            pointerAt(point);
         }
     }
 
@@ -255,6 +329,7 @@ final class PageCanvas extends JComponent {
         } else if (previous != null) {
             drawTo(pagePoint(point), previousPressure);
             finishStroke();
+            pointerAt(point);
         }
     }
 
@@ -343,6 +418,13 @@ final class PageCanvas extends JComponent {
             }
         } finally {
             sheet.dispose();
+        }
+        Rectangle cursor = cursorBounds();
+        if (cursor != null) {
+            graphics.setColor(Color.WHITE);
+            graphics.fillOval(cursor.x, cursor.y, cursor.width, cursor.height);
+            graphics.setColor(Color.DARK_GRAY);
+            graphics.fillOval(cursor.x + 1, cursor.y + 1, cursor.width - 2, cursor.height - 2);
         }
         if (selecting) {
             Graphics2D overlay = (Graphics2D) graphics.create();

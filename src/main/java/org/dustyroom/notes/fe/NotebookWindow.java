@@ -73,7 +73,7 @@ public final class NotebookWindow {
         position.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 10));
         JPanel editor = new JPanel(new BorderLayout());
         editor.add(new JScrollPane(page));
-        editor.add(new PenToolbar(page), BorderLayout.NORTH);
+        editor.add(new PenToolbar(page, files), BorderLayout.NORTH);
         editor.add(position, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
         if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {

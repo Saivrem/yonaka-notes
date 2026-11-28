@@ -8,7 +8,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
+import javax.swing.JComboBox;
+import org.dustyroom.notes.be.models.StrokeSize;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.utils.RasterImages;
@@ -24,20 +25,23 @@ class PageCanvasTest {
             BufferedImage page = RasterImages.filled(24, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
             canvas.setSize(44, 20);
+            canvas.setPenWidth(1);
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 11, 8);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 24, 8);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 8);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 32, 8);
 
-            for (int x = 1; x <= 20; x++) {
+            for (int x = 2; x < 20; x++) {
                 assertEquals(Color.BLACK.getRGB(), page.getRGB(x, 2));
             }
+            assertEquals(page.getRGB(1, 2), page.getRGB(20, 2));
+            assertTrue((page.getRGB(20, 2) & 255) < 64);
             assertEquals(Color.WHITE.getRGB(), page.getRGB(21, 2));
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 15, 12);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 15, 12);
-            assertEquals(Color.BLACK.getRGB(), page.getRGB(5, 6));
+            assertEquals(255 * (1 - Math.PI / 4), page.getRGB(5, 6) & 255, 10);
             assertEquals(Color.WHITE.getRGB(), page.getRGB(5, 5));
             assertEquals(Color.WHITE.getRGB(), page.getRGB(6, 6));
         });
@@ -49,6 +53,7 @@ class PageCanvasTest {
             BufferedImage page = RasterImages.filled(8, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
             canvas.setSize(12, 12);
+            canvas.setPenWidth(1);
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 0, 0);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 3, 3);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 3, 3);
@@ -72,20 +77,21 @@ class PageCanvasTest {
             NotebookWindow.installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
-            JSpinner width = EditorComponents.find(root, JSpinner.class);
-            assertEquals(1, width.getValue());
+            JComboBox<?> width = EditorComponents.find(root, JComboBox.class);
+            assertEquals(StrokeSize.THIN, width.getSelectedItem());
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 10);
-            width.setValue(8);
+            width.setSelectedItem(StrokeSize.THICK);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 10);
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 30);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 30);
-            width.setValue(1);
+            width.setSelectedItem(StrokeSize.THIN);
 
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 10));
-            assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(20, 11));
-            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 33));
-            assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(20, 35));
+            assertEquals(128, canvas.page().getRGB(20, 9) >>> 24, 1);
+            assertEquals(128, canvas.page().getRGB(20, 11) >>> 24, 1);
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 32));
+            assertEquals(0, canvas.page().getRGB(20, 33));
         });
     }
 

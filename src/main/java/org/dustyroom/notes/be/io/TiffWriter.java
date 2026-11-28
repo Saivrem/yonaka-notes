@@ -4,6 +4,13 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
+import java.util.List;
+import java.awt.Graphics2D;
+import javax.imageio.plugins.tiff.*;
+import org.dustyroom.notes.be.services.PaperRenderer;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriter;
@@ -26,17 +33,24 @@ public final class TiffWriter {
     }
 
     public static void save(Notebook notebook, Path destination) throws IOException {
+        save(notebook, destination, notebook.id());
+    }
+
+    public static List<TiffLayers.Page> save(Notebook notebook, Path destination, UUID id) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
-            encode(notebook, staging);
+            encode(notebook, staging, id);
+            TiffLayers.link(staging, notebook.pageCount());
+            List<TiffLayers.Page> layout = TiffLayers.read(staging);
             Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+            return layout;
         } finally {
             Files.deleteIfExists(staging);
         }
     }
 
-    private static void encode(Notebook notebook, Path staging) throws IOException {
+    private static void encode(Notebook notebook, Path staging, UUID id) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(staging.toFile())) {
             writer.setOutput(output);
@@ -45,12 +59,58 @@ public final class TiffWriter {
             parameters.setCompressionType("Deflate");
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
-                BufferedImage page = notebook.readPage(index);
-                writer.writeToSequence(new IIOImage(page, null, null), parameters);
+                BufferedImage ink = notebook.readPage(index);
+                BufferedImage paper = notebook.readBackground(index);
+                if (paper == null) {
+                    paper = PaperRenderer.render(notebook.paper(index), ink.getWidth(), ink.getHeight());
+                }
+                BufferedImage composite = new BufferedImage(ink.getWidth(), ink.getHeight(), BufferedImage.TYPE_INT_RGB);
+                Graphics2D graphics = composite.createGraphics();
+                try {
+                    graphics.drawImage(paper, 0, 0, null);
+                    graphics.drawImage(ink, 0, 0, null);
+                } finally {
+                    graphics.dispose();
+                }
+                String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.defaultPaper().name();
+                writeImage(writer, parameters, composite, description, true, index == 0 ? id : null);
+                writeImage(writer, parameters, paper, TiffLayers.PAPER, false, null);
+                writeImage(writer, parameters, ink, TiffLayers.INK, false, null);
             }
             writer.endWriteSequence();
         } finally {
             writer.dispose();
+        }
+    }
+
+    private static void writeImage(ImageWriter writer, ImageWriteParam params, BufferedImage image,
+                                   String description, boolean composite, UUID id) throws IOException {
+        IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), params);
+        TIFFDirectory directory = TIFFDirectory.createFromMetadata(metadata);
+        TIFFTag name = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_IMAGE_DESCRIPTION);
+        directory.addTIFFField(new TIFFField(name, TIFFTag.TIFF_ASCII, 1, new String[]{description}));
+        if (composite) {
+            TIFFTag children = new TIFFTag("SubIFDs", TiffLayers.SUB_IFDS, 1 << TIFFTag.TIFF_LONG);
+            directory.addTIFFField(new TIFFField(children, TIFFTag.TIFF_LONG, 2, new long[2]));
+        }
+        metadata = directory.getAsMetadata();
+        if (id != null) {
+            metadata = NotebookXmp.write(metadata, id);
+        }
+        writer.writeToSequence(new IIOImage(image, null, metadata), params);
+    }
+
+    public static long stageInk(BufferedImage ink, Path target) throws IOException {
+        Path temporary = Files.createTempFile(target.getParent(), "yonaka-stage-", ".tif");
+        try {
+            if (!ImageIO.write(ink, "TIFF", temporary.toFile())) {
+                throw new IOException("No TIFF writer available");
+            }
+            long offset = TiffLayers.read(temporary).getFirst().image();
+            Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING);
+            return offset;
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 }

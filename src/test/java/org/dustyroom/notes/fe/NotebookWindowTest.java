@@ -37,7 +37,7 @@ class NotebookWindowTest {
 
             BufferedImage second = currentPage(root);
             assertNotSame(first, second);
-            assertEquals(Color.WHITE.getRGB(), second.getRGB(0, 0));
+            assertEquals(0, second.getRGB(0, 0));
             assertEquals(Color.BLACK.getRGB(), first.getRGB(0, 0));
         });
     }
@@ -98,7 +98,7 @@ class NotebookWindowTest {
         selection.set(invalid);
         clickAndWait(root, 3, "Save As…");
         assertTrue(error.get().contains("failed.tif"));
-        assertEquals(Color.WHITE.getRGB(), TiffReader.open(second).page().getRGB(6, 7));
+        assertEquals(0, TiffReader.open(second).page().getRGB(6, 7));
         clickAndWait(root, 2, "Save");
         assertArrayEquals(original, Files.readAllBytes(first));
 

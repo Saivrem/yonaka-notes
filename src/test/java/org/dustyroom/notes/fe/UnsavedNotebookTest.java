@@ -62,7 +62,7 @@ class UnsavedNotebookTest {
             decision = NotebookFiles.Decision.DISCARD;
             files.getItem(0).doClick();
             assertFalse(page.notebook().isModified());
-            assertEquals(Color.WHITE.getRGB(), page.page().getRGB(3, 4));
+            assertEquals(0, page.page().getRGB(3, 4));
             files.requestQuit();
             assertEquals(5, prompts);
         });

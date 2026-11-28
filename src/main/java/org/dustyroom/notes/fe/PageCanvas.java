@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
@@ -10,15 +11,23 @@ import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.InkPen;
+import org.dustyroom.notes.be.services.PaperRenderer;
 
 final class PageCanvas extends JComponent {
     private Notebook notebook;
     private Point previous;
-    private int penWidth = InkPen.DEFAULT_WIDTH;
+    private int penWidth = StrokeSize.DEFAULT.maximum();
     private int strokeWidth;
     private double previousWidth;
     private boolean nativeInput;
+    private boolean eraserSelected;
+    private InkPen stroke;
+
+    void setEraser(boolean eraser) {
+        eraserSelected = eraser;
+    }
 
     PageCanvas(Notebook notebook) {
         this.notebook = notebook;
@@ -53,6 +62,7 @@ final class PageCanvas extends JComponent {
     }
 
     void showNotebook(Notebook notebook) {
+        stroke = null;
         previous = null;
         this.notebook = notebook;
         firePropertyChange("page", false, true);
@@ -68,6 +78,7 @@ final class PageCanvas extends JComponent {
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         if (!enabled) {
+            stroke = null;
             previous = null;
         }
     }
@@ -90,12 +101,15 @@ final class PageCanvas extends JComponent {
 
     void setNativeInput(boolean enabled) {
         nativeInput = enabled;
+        stroke = null;
         previous = null;
     }
 
     void beginStroke(Point point, double pressure) {
+        stroke = null;
         previous = null;
         if (isEnabled() && pageBounds().contains(point)) {
+            stroke = new InkPen(eraserSelected);
             strokeWidth = penWidth;
             previous = pagePoint(point);
             previousWidth = InkPen.diameter(strokeWidth, pressure);
@@ -118,6 +132,7 @@ final class PageCanvas extends JComponent {
 
     void finishStroke() {
         if (previous != null) {
+            stroke = null;
             previous = null;
             firePropertyChange("ink", false, true);
         }
@@ -129,7 +144,7 @@ final class PageCanvas extends JComponent {
     }
 
     private void drawTo(Point next, double width) {
-        notebook.draw(previous, next, previousWidth, width);
+        notebook.stroke(stroke, previous, next, previousWidth, width);
         Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
@@ -144,6 +159,11 @@ final class PageCanvas extends JComponent {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         Rectangle bounds = pageBounds();
-        graphics.drawImage(page(), bounds.x, bounds.y, this);
+        Graphics2D sheet = (Graphics2D) graphics.create(bounds.x, bounds.y, bounds.width, bounds.height);
+        try {
+            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), bounds.width, bounds.height);
+        } finally {
+            sheet.dispose();
+        }
     }
 }

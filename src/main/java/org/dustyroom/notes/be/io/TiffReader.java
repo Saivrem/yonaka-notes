@@ -4,9 +4,23 @@ import java.awt.image.BufferedImage;
 import java.awt.image.IndexColorModel;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.UUID;
+import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.NotebookPaper;
+import javax.imageio.plugins.tiff.TIFFImageReadParam;
+import org.dustyroom.notes.be.persistence.PaperStore;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
-import javax.imageio.ImageReadParam;
 import javax.imageio.stream.FileImageInputStream;
 import org.dustyroom.notes.be.models.Notebook;
 
@@ -15,23 +29,66 @@ public final class TiffReader {
     }
 
     public static Notebook open(Path path) throws IOException {
-        try (Source source = new Source(path)) {
-            int count = source.reader.getNumImages(true);
-            Notebook notebook = new Notebook(path, count, source.read(0, 0));
-            notebook.warmNeighbors();
-            return notebook;
+        return open(path, null);
+    }
+
+    public static Notebook open(Path path, PaperStore store) throws IOException {
+        List<TiffLayers.Page> layout = TiffLayers.read(path);
+        TiffLayers.Page first = layout.getFirst();
+        Notebook notebook = new Notebook(path, layout.size(), readDirectory(path, first.ink(), 0).image());
+        try (Source source = new Source(path, first.image(), false)) {
+            // Read only metadata from the primary IFD. XMP tag 700 is an extension tag.
+            UUID id = source.documentId();
+            if (id != null) {
+                notebook.setId(id);
+            }
+            if (first.layered()) {
+                Map<Integer, Paper> overrides = new HashMap<>();
+                for (int i = 0; i < layout.size(); i++) {
+                    Paper paper = layout.get(i).preset();
+                    if (paper != first.notebookDefault()) {
+                        overrides.put(i, paper);
+                    }
+                }
+                notebook.loadPapers(new NotebookPaper(first.notebookDefault(), overrides));
+            } else if (store != null && store.exists()) {
+                UUID legacy = id == null ? store.findImport(hash(path)) : id;
+                if (legacy != null) {
+                    notebook.setId(legacy);
+                    notebook.loadPapers(store.loadLegacy(legacy));
+                }
+            }
+        }
+        notebook.attachLayers(layout);
+        notebook.select(0);
+        return notebook;
+    }
+
+    private static String hash(Path path) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream input = new DigestInputStream(Files.newInputStream(path), digest)) {
+                input.transferTo(OutputStream.nullOutputStream());
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
         }
     }
 
     static int pageCount(Path path) throws IOException {
-        try (Source source = new Source(path)) {
-            return source.reader.getNumImages(true);
-        }
+        return TiffLayers.read(path).size();
     }
 
     public static BufferedImage read(Path path, int index, int previewSize) throws IOException {
-        try (Source source = new Source(path)) {
-            return source.read(index, previewSize);
+        return readDirectory(path, TiffLayers.read(path).get(index).ink(), previewSize).image();
+    }
+
+    public record Preview(BufferedImage image, int width, int height) { }
+
+    public static Preview readDirectory(Path path, long offset, int size) throws IOException {
+        try (Source source = new Source(path, offset, true)) {
+            return new Preview(source.read(size), source.reader.getWidth(0), source.reader.getHeight(0));
         }
     }
 
@@ -39,29 +96,37 @@ public final class TiffReader {
         private final FileImageInputStream input;
         private final ImageReader reader;
 
-        Source(Path path) throws IOException {
-            input = new FileImageInputStream(path.toFile());
+        Source(Path path, long offset, boolean ignoreMetadata) throws IOException {
+            input = new DirectoryInput(path, offset);
             reader = ImageIO.getImageReadersByFormatName("TIFF").next();
             try {
                 if (!reader.getOriginatingProvider().canDecodeInput(input)) {
                     throw new IOException("Unrecognized TIFF header");
                 }
-                reader.setInput(input, false, true);
+                reader.setInput(input, false, ignoreMetadata);
             } catch (IOException | RuntimeException failure) {
                 close();
                 throw failure;
             }
         }
 
-        BufferedImage read(int index, int previewSize) throws IOException {
-            ImageReadParam params = reader.getDefaultReadParam();
+        UUID documentId() throws IOException {
+            TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
+            params.setReadUnknownTags(true);
+            params.setSourceRegion(new java.awt.Rectangle(0, 0, 1, 1));
+            reader.read(0, params);
+            return NotebookXmp.read(reader.getImageMetadata(0));
+        }
+
+        BufferedImage read(int previewSize) throws IOException {
+            TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
             if (previewSize > 0) {
-                int longest = Math.max(reader.getWidth(index), reader.getHeight(index));
+                int longest = Math.max(reader.getWidth(0), reader.getHeight(0));
                 int step = Math.max(1, Math.ceilDiv(longest, previewSize));
                 params.setSourceSubsampling(step, step, 0, 0);
             }
 
-            BufferedImage image = reader.read(index, params);
+            BufferedImage image = reader.read(0, params);
             if (image.getColorModel() instanceof IndexColorModel palette) {
                 return palette.convertToIntDiscrete(image.getRaster(), false);
             }

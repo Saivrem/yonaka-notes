@@ -4,13 +4,19 @@ Yonaka Notes is the working name for a desktop handwriting notebook built around
 
 Choose **File → Open…** to open a local `.tif` or `.tiff` file. Select a numbered thumbnail on the left to open a page at its original pixel dimensions. With the list focused, use Up and Down to navigate. The lower-right counter shows the current page and total. Choose **+** below the list to append a blank page the size of the active one and start writing on it. If opening fails, the current page stays visible.
 
-Click the page to place a black dot, or hold the primary mouse button and drag to draw. Set **Pen width (px)** to a diameter from 1 to 64 page pixels before starting a stroke. The default is 1 px. Existing ink keeps its original width. With a pressure-sensitive pen, the selected width is the maximum. During contact the diameter increases linearly from 1 px to that maximum. For example, at a width of 9 px, half pressure produces a 5 px stroke. Choose a width above 1 px to see the effect. A mouse draws at the selected width.
+Click the page to place a black dot, or hold the primary mouse button and drag to draw. Choose **Thin** (default), **Medium**, or **Thick** under **Size**. Both the pen and eraser respond linearly to pressure from 1 page pixel up to 2, 3, or 5 respectively. The editor captures the tool and size at the start of each stroke. A mouse uses the full preset width. Both tools use antialiased edges, including in saved TIFF files.
+
+Choose **Paper** above the canvas to display plain, grid, ruled, or dotted paper on the active sheet. Use **Apply to notebook** beside **Paper** to apply that choice to every sheet and set it as the default for newly appended sheets. You can then override individual sheets, including choosing Plain. Thumbnails use the same guides. The **Eraser** clears ink and reveals the paper underneath. Imported opaque pixels, including white, are editable content. Newly created sheets have transparent ink layers.
+
+Paper choices are part of the notebook. Save and Save As write one opaque composite per page for Preview and other ordinary TIFF viewers. Each page also embeds a protected paper raster and a separate ink raster. Yonaka restores these and the default paper for new sheets from the file alone. Changing paper marks the notebook as modified.
+
+An older ink-only notebook can recover its previous paper choices from an existing local settings database. Save it once to embed the paper in the TIFF. Without the old settings, select the desired paper before saving. A third-party editor that flattens the TIFF can discard its editable layers; keep the original for further editing.
 
 Choose **File → Save** to write all pages in order as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves.
 
-Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have drawn on the page. Cancelling a file picker or a failed save leaves the notebook open.
+Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
-The toolbar shows the active black pen and current zoom. Marker, eraser, undo, redo, and additional ink colors are placeholders.
+The toolbar shows the active black pen and current zoom. Marker, undo, redo, and additional ink colors are placeholders.
 
 ## Run from source
 

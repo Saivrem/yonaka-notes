@@ -7,6 +7,9 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.services.PaperRenderer;
 
 final class PageSidebar extends JPanel {
     private static final int SIZE = 84;
@@ -53,6 +56,10 @@ final class PageSidebar extends JPanel {
         append.addActionListener(event -> files.appendPage());
         add(append, BorderLayout.SOUTH);
         canvas.addPropertyChangeListener("page", event -> refresh());
+        canvas.addPropertyChangeListener("notebookPaper", event -> {
+            previews.clear();
+            generation++;
+        });
         canvas.addPropertyChangeListener("ink", event -> updateActivePreview());
         files.addPropertyChangeListener("enabled", event -> {
             pages.setEnabled(files.isEnabled());
@@ -94,19 +101,20 @@ final class PageSidebar extends JPanel {
     }
 
     private void updateActivePreview() {
-        previews.put(notebook.currentIndex(), icon(notebook.page()));
+        previews.put(notebook.currentIndex(), icon(notebook.page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), notebook.page().getWidth(), notebook.page().getHeight()));
         pages.repaint();
     }
 
-    private static ImageIcon icon(BufferedImage page) {
-        double scale = Math.min((double) SIZE / page.getWidth(), (double) SIZE / page.getHeight());
-        int width = Math.max(1, (int) Math.round(page.getWidth() * scale));
-        int height = Math.max(1, (int) Math.round(page.getHeight() * scale));
+    private static ImageIcon icon(BufferedImage page, BufferedImage background, Paper paper, int pageWidth, int pageHeight) {
+        double scale = Math.min((double) SIZE / pageWidth, (double) SIZE / pageHeight);
+        int width = Math.max(1, (int) Math.round(pageWidth * scale));
+        int height = Math.max(1, (int) Math.round(pageHeight * scale));
         BufferedImage thumb = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = thumb.createGraphics();
         try {
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.drawImage(page, 0, 0, width, height, null);
+            graphics.scale((double) width / pageWidth, (double) height / pageHeight);
+            PaperRenderer.paint(graphics, page, background, paper, pageWidth, pageHeight);
         } finally {
             graphics.dispose();
         }
@@ -121,6 +129,12 @@ final class PageSidebar extends JPanel {
         int last = pages.getLastVisibleIndex();
         for (int index = first; index >= 0 && index <= last; index++) {
             if (!previews.containsKey(index)) {
+                BufferedImage cached = notebook.cachedPage(index);
+                if (cached != null) {
+                    previews.put(index, icon(cached, notebook.cachedBackground(index), notebook.paper(index), cached.getWidth(), cached.getHeight()));
+                    pages.repaint();
+                    continue;
+                }
                 loadPreview(index);
                 return;
             }
@@ -130,10 +144,13 @@ final class PageSidebar extends JPanel {
     private void loadPreview(int index) {
         int requested = generation;
         Notebook.StoredPage source = notebook.storedPage(index);
+        Notebook.StoredPage background = notebook.storedBackground(index);
+        Paper paper = notebook.paper(index);
         loading = true;
         new SwingWorker<ImageIcon, Void>() {
             protected ImageIcon doInBackground() throws Exception {
-                return icon(source.read(SIZE));
+                TiffReader.Preview preview = source.preview(SIZE);
+                return icon(preview.image(), background == null ? null : background.read(SIZE), paper, preview.width(), preview.height());
             }
             protected void done() {
                 try {

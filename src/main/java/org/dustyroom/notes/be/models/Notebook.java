@@ -1,6 +1,8 @@
 package org.dustyroom.notes.be.models;
 
 import java.util.UUID;
+import java.util.List;
+import org.dustyroom.notes.be.io.TiffLayers;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -20,13 +22,16 @@ public final class Notebook implements AutoCloseable {
     private UUID id = UUID.randomUUID();
     private final Map<Integer, Paper> papers = new HashMap<>();
     private Paper defaultPaper = Paper.PLAIN;
+    private List<TiffLayers.Page> layout = List.of();
+    private final Map<Integer, StoredPage> backgrounds = new HashMap<>();
+    private final Map<Integer, BufferedImage> backgroundCache = new HashMap<>();
     private Path source;
     private int count;
     private int current;
     private volatile BufferedImage page;
     private boolean modified;
     private final Map<Integer, BufferedImage> cache = new HashMap<>();
-    private final Map<Integer, Path> staged = new HashMap<>();
+    private final Map<Integer, StoredPage> staged = new HashMap<>();
     private final Set<Integer> dirty = new HashSet<>();
 
     public Notebook(BufferedImage page) {
@@ -59,8 +64,53 @@ public final class Notebook implements AutoCloseable {
         return papers.getOrDefault(index, defaultPaper);
     }
 
+    public void attachLayers(List<TiffLayers.Page> pages) {
+        layout = pages;
+        backgrounds.clear();
+        for (int i = 0; i < pages.size(); i++) {
+            long offset = pages.get(i).background();
+            if (offset != 0) {
+                backgrounds.put(i, new StoredPage(source, i, offset));
+            }
+        }
+    }
+
+    public Paper defaultPaper() {
+        return defaultPaper;
+    }
+
+    public StoredPage storedBackground(int index) {
+        return backgrounds.get(index);
+    }
+
+    public BufferedImage cachedBackground(int index) {
+        return backgroundCache.get(index);
+    }
+
+    public BufferedImage readBackground(int index) throws IOException {
+        BufferedImage image = cachedBackground(index);
+        StoredPage stored = storedBackground(index);
+        return image == null && stored != null ? stored.read(0) : image;
+    }
+
+    public void applyPaper(Paper preset) {
+        boolean changed = defaultPaper != preset || papers.values().stream().anyMatch(paper -> paper != preset);
+        if (changed) {
+            defaultPaper = preset;
+            papers.clear();
+            backgrounds.clear();
+            backgroundCache.clear();
+            modified = true;
+        }
+    }
+
     public void setPaper(int index, Paper preset) {
-        papers.put(index, preset);
+        if (paper(index) != preset) {
+            papers.put(index, preset);
+            backgrounds.remove(index);
+            backgroundCache.remove(index);
+            modified = true;
+        }
     }
 
     public BufferedImage cachedPage(int index) {
@@ -116,23 +166,31 @@ public final class Notebook implements AutoCloseable {
         return storedPage(index).read(0);
     }
 
-    public record StoredPage(Path file, int index) {
+    public record StoredPage(Path file, int index, long offset) {
         public BufferedImage read(int previewSize) throws IOException {
-            return TiffReader.read(file, index, previewSize);
+            return preview(previewSize).image();
+        }
+
+        public TiffReader.Preview preview(int size) throws IOException {
+            return TiffReader.readDirectory(file, offset, size);
         }
     }
 
     public StoredPage storedPage(int index) {
-        Path temporary = staged.get(index);
+        StoredPage temporary = staged.get(index);
         if (temporary != null) {
-            return new StoredPage(temporary, 0);
+            return temporary;
         }
-        return new StoredPage(source, index);
+        return new StoredPage(source, index, layout.get(index).ink());
     }
 
     public void select(int index) throws IOException {
         BufferedImage next = readPage(index);
+        BufferedImage background = readBackground(index);
         activate(index, next);
+        if (background != null) {
+            backgroundCache.put(index, background);
+        }
         warmNeighbors();
     }
 
@@ -153,6 +211,7 @@ public final class Notebook implements AutoCloseable {
                 stage(cached);
             }
         }
+        backgroundCache.keySet().removeIf(cached -> Math.abs(cached - index) > 1);
         cache.keySet().removeIf(cached -> Math.abs(cached - index) > 1);
         cache.put(index, next);
         current = index;
@@ -163,7 +222,12 @@ public final class Notebook implements AutoCloseable {
         for (int neighbor : new int[]{current - 1, current + 1}) {
             if (neighbor >= 0 && neighbor < count && !cache.containsKey(neighbor)) {
                 try {
-                    cache.put(neighbor, readPage(neighbor));
+                    BufferedImage image = readPage(neighbor);
+                    BufferedImage background = readBackground(neighbor);
+                    cache.put(neighbor, image);
+                    if (background != null) {
+                        backgroundCache.put(neighbor, background);
+                    }
                 } catch (IOException ignored) {
                     // An unreadable neighbor is reported if the user selects it.
                 }
@@ -172,31 +236,35 @@ public final class Notebook implements AutoCloseable {
     }
 
     private void stage(int index) throws IOException {
-        Path file = staged.get(index);
-        if (file == null) {
-            file = Files.createTempFile("yonaka-page-", ".tif");
-            try {
-                TiffWriter.save(new Notebook(cache.get(index)), file);
-            } catch (IOException | RuntimeException failure) {
+        StoredPage previous = staged.get(index);
+        Path file = previous == null ? Files.createTempFile("yonaka-page-", ".tif") : previous.file();
+        try {
+            long offset = TiffWriter.stageInk(cache.get(index), file);
+            staged.put(index, new StoredPage(file, 0, offset));
+        } catch (IOException | RuntimeException failure) {
+            if (previous == null) {
                 Files.deleteIfExists(file);
-                throw failure;
             }
-            staged.put(index, file);
-        } else {
-            TiffWriter.save(new Notebook(cache.get(index)), file);
+            throw failure;
         }
         dirty.remove(index);
     }
 
-    public void savedTo(Path target) {
+    public void savedTo(Path target) throws IOException {
+        savedTo(target, TiffLayers.read(target));
+    }
+
+    public void savedTo(Path target, List<TiffLayers.Page> pages) {
         source = target;
+        attachLayers(pages);
         dirty.clear();
         modified = false;
         clearStaging();
     }
 
     private void clearStaging() {
-        for (Path file : staged.values()) {
+        for (StoredPage entry : staged.values()) {
+            Path file = entry.file();
             try {
                 Files.deleteIfExists(file);
             } catch (IOException failure) {

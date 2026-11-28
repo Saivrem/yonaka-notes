@@ -8,11 +8,13 @@ Click the page to place a black dot, or hold the primary mouse button and drag t
 
 Choose **Paper** above the canvas to display plain, grid, ruled, or dotted paper on the active sheet. Use **Apply to notebook** beside **Paper** to apply that choice to every sheet and set it as the default for newly appended sheets. You can then override individual sheets, including choosing Plain. Thumbnails use the same guides. The **Eraser** clears ink and reveals the paper underneath. Imported opaque pixels, including white, are editable content. Newly created sheets have transparent ink layers.
 
-Paper choices are stored per sheet in the local SQLite database `~/.yonaka-notes/settings.sqlite3`. TIFF contains the ink pages in order and an XMP document UUID on its first page. Moving a notebook keeps its local presets. Opening an untagged TIFF identifies it by its SHA-256 digest until the first save adds the UUID. Save As creates an independent UUID and copies the presets. A filesystem copy keeps the original UUID. On another computer the ink opens normally and paper defaults to Plain unless the settings database is also available.
+Paper choices are part of the notebook. Save and Save As write one opaque composite per page for Preview and other ordinary TIFF viewers. Each page also embeds a protected paper raster and a separate ink raster. Yonaka restores these and the default paper for new sheets from the file alone. Changing paper marks the notebook as modified.
+
+An older ink-only notebook can recover its previous paper choices from an existing local settings database. Save it once to embed the paper in the TIFF. Without the old settings, select the desired paper before saving. A third-party editor that flattens the TIFF can discard its editable layers; keep the original for further editing.
 
 Choose **File → Save** to write all pages in order as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves.
 
-Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have drawn on the page. Cancelling a file picker or a failed save leaves the notebook open.
+Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
 The toolbar shows the active black pen and current zoom. Marker, undo, redo, and additional ink colors are placeholders.
 

@@ -63,6 +63,20 @@ public final class PaperStore {
         }
     }
 
+    public boolean exists() {
+        return Files.isRegularFile(database);
+    }
+
+    public UUID findImport(String hash) throws IOException {
+        try (Connection connection = SqliteUtils.connectReadOnly(database);
+             PreparedStatement query = SqliteUtils.prepare(connection, "SELECT document FROM imports WHERE sha256=?", hash);
+             ResultSet row = query.executeQuery()) {
+            return row.next() ? UUID.fromString(row.getString(1)) : null;
+        } catch (SQLException failure) {
+            throw new IOException("Could not read legacy import identity", failure);
+        }
+    }
+
     public UUID identify(String hash) throws IOException {
         try (Connection connection = connect()) {
             SqliteUtils.update(connection, "INSERT INTO imports VALUES (?, ?) ON CONFLICT DO NOTHING",
@@ -80,28 +94,44 @@ public final class PaperStore {
     }
 
     public NotebookPaper load(UUID id) throws IOException {
-        Paper defaultPaper = Paper.PLAIN;
-        Map<Integer, Paper> pages = new HashMap<>();
-        try (Connection connection = connect();
-             PreparedStatement query = SqliteUtils.prepare(connection, """
-                     SELECT NULL AS page, preset FROM notebook_paper WHERE document=?
-                     UNION ALL
-                     SELECT page, preset FROM paper WHERE document=?
-                     """, id.toString(), id.toString());
-             ResultSet rows = query.executeQuery()) {
-            while (rows.next()) {
-                Paper preset = Paper.valueOf(rows.getString(2));
-                int page = rows.getInt(1);
-                if (rows.wasNull()) {
-                    defaultPaper = preset;
-                } else {
-                    pages.put(page, preset);
-                }
-            }
-            return new NotebookPaper(defaultPaper, pages);
+        try (Connection connection = connect()) {
+            return readPaper(connection, id, true);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException("Could not read notebook paper", failure);
         }
+    }
+
+    public NotebookPaper loadLegacy(UUID id) throws IOException {
+        try (Connection connection = SqliteUtils.connectReadOnly(database);
+             Statement schema = connection.createStatement();
+             ResultSet version = schema.executeQuery("PRAGMA user_version")) {
+            version.next();
+            return readPaper(connection, id, version.getInt(1) == 2);
+        } catch (SQLException | IllegalArgumentException failure) {
+            throw new IOException("Could not read legacy notebook paper", failure);
+        }
+    }
+
+    private static NotebookPaper readPaper(Connection connection, UUID id, boolean hasDefault) throws SQLException {
+        Paper defaultPaper = Paper.PLAIN;
+        if (hasDefault) {
+            try (PreparedStatement query = SqliteUtils.prepare(connection,
+                    "SELECT preset FROM notebook_paper WHERE document=?", id.toString());
+                 ResultSet row = query.executeQuery()) {
+                if (row.next()) {
+                    defaultPaper = Paper.valueOf(row.getString(1));
+                }
+            }
+        }
+        Map<Integer, Paper> pages = new HashMap<>();
+        try (PreparedStatement query = SqliteUtils.prepare(connection,
+                "SELECT page, preset FROM paper WHERE document=?", id.toString());
+             ResultSet rows = query.executeQuery()) {
+            while (rows.next()) {
+                pages.put(rows.getInt(1), Paper.valueOf(rows.getString(2)));
+            }
+        }
+        return new NotebookPaper(defaultPaper, pages);
     }
 
     public void set(UUID id, int page, Paper preset) throws IOException {

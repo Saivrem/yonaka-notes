@@ -1,17 +1,37 @@
-package org.dustyroom.notes.fe;
+package org.dustyroom.notes.be.services;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import org.dustyroom.notes.be.models.Paper;
 
-final class PaperRenderer {
+public final class PaperRenderer {
     private static final int SPACING = 24;
     private static final Color GUIDE = new Color(170, 190, 208);
 
     private PaperRenderer() {
     }
 
-    static void paint(Graphics2D graphics, BufferedImage ink, Paper paper, int width, int height) {
+    public static void paint(Graphics2D graphics, BufferedImage ink, BufferedImage background, Paper paper, int width, int height) {
+        if (background == null) {
+            paintPaper(graphics, paper, width, height);
+        } else {
+            graphics.drawImage(background, 0, 0, width, height, null);
+        }
+        graphics.drawImage(ink, 0, 0, width, height, null);
+    }
+
+    public static BufferedImage render(Paper paper, int width, int height) {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            paintPaper(graphics, paper, width, height);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private static void paintPaper(Graphics2D graphics, Paper paper, int width, int height) {
         graphics.setColor(Color.WHITE);
         graphics.fillRect(0, 0, width, height);
         graphics.setColor(GUIDE);
@@ -37,6 +57,5 @@ final class PaperRenderer {
                 }
             }
         }
-        graphics.drawImage(ink, 0, 0, width, height, null);
     }
 }

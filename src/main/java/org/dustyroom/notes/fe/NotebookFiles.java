@@ -2,8 +2,6 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Component;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.NotebookPaper;
-import java.util.Map;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.services.NotebookDocuments;
@@ -170,29 +168,17 @@ final class NotebookFiles extends JMenu {
         if (!isEnabled() || preset == notebook.paper(index)) {
             return;
         }
-        run("set paper for", currentPath, () -> {
-            papers.set(notebook.id(), index, preset);
-            return preset;
-        }, selected -> {
-            notebook.setPaper(index, selected);
-            page.showNotebook(notebook);
-        });
+        notebook.setPaper(index, preset);
+        page.showNotebook(notebook);
     }
 
     void applyPaperToNotebook() {
-        if (!isEnabled()) {
-            return;
-        }
-        Notebook notebook = page.notebook();
-        Paper preset = notebook.paper(notebook.currentIndex());
-        run("apply paper to", currentPath, () -> {
-            papers.applyToNotebook(notebook.id(), preset);
-            return new NotebookPaper(preset, Map.of());
-        }, settings -> {
-            notebook.loadPapers(settings);
+        if (isEnabled()) {
+            Notebook notebook = page.notebook();
+            notebook.applyPaper(notebook.paper(notebook.currentIndex()));
             page.firePropertyChange("notebookPaper", false, true);
             page.showNotebook(notebook);
-        });
+        }
     }
 
     private void save(Path current, Runnable afterSave) {
@@ -207,7 +193,7 @@ final class NotebookFiles extends JMenu {
 
         Notebook notebook = page.notebook();
         run("save", target, () -> {
-            NotebookDocuments.save(notebook, target, papers, copy);
+            NotebookDocuments.save(notebook, target, copy);
             return target;
         }, path -> {
             currentPath = path;

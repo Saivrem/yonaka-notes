@@ -13,6 +13,7 @@ import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.InkPen;
+import org.dustyroom.notes.be.services.PaperRenderer;
 
 final class PageCanvas extends JComponent {
     private Notebook notebook;
@@ -159,7 +160,7 @@ final class PageCanvas extends JComponent {
         Rectangle bounds = pageBounds();
         Graphics2D sheet = (Graphics2D) graphics.create(bounds.x, bounds.y, bounds.width, bounds.height);
         try {
-            PaperRenderer.paint(sheet, page(), notebook.paper(notebook.currentIndex()), bounds.width, bounds.height);
+            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), bounds.width, bounds.height);
         } finally {
             sheet.dispose();
         }

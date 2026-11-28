@@ -4,7 +4,6 @@ import java.awt.Color;
 import java.awt.Point;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.Notebook;
@@ -40,6 +39,36 @@ class NotebookPaperTest {
     }
 
     @Test
+    void paperOnlyChangesNeedSavingAndSurviveEviction(@TempDir Path clean) throws Exception {
+        Path target = clean.resolve("notebook.tif");
+        try (Notebook notebook = org.dustyroom.notes.be.services.NotebookFactory.createBlank()) {
+            NotebookDocuments.save(notebook, target, false);
+            assertFalse(notebook.isModified());
+            notebook.applyPaper(Paper.DOTS);
+            assertTrue(notebook.isModified());
+            notebook.append();
+            notebook.append();
+            NotebookDocuments.save(notebook, target, false);
+            notebook.select(0);
+            notebook.setPaper(0, Paper.GRID);
+            assertTrue(notebook.isModified());
+            notebook.select(2);
+            NotebookDocuments.save(notebook, target, false);
+        }
+        try (Notebook reopened = TiffReader.open(target)) {
+            assertEquals(Paper.DOTS, reopened.defaultPaper());
+            assertEquals(Paper.GRID, reopened.paper(0));
+            int guide = reopened.cachedBackground(0).getRGB(24, 13);
+            assertNotEquals(Color.WHITE.getRGB(), guide);
+            reopened.select(2);
+            reopened.select(0);
+            assertEquals(guide, reopened.cachedBackground(0).getRGB(24, 13));
+            assertEquals(0, reopened.page().getRGB(24, 13));
+            assertFalse(reopened.isModified());
+        }
+    }
+
+    @Test
     void renameHashImportThenSaveAsKeepsIndependentPaperAndPortableInk() throws Exception {
         Path file = directory.resolve("source.tif");
         Path renamed = directory.resolve("renamed.tif");
@@ -47,52 +76,60 @@ class NotebookPaperTest {
         Path database = directory.resolve("config/settings.sqlite3");
         ImageIO.write(RasterImages.filled(60, 40, Color.BLUE), "TIFF", file.toFile());
         byte[] original = Files.readAllBytes(file);
-        PaperStore papers = new PaperStore(database);
-        UUID originalId;
-        try (Notebook imported = TiffReader.open(file, papers)) {
-            originalId = imported.id();
-            papers.set(originalId, 0, Paper.GRID);
-            assertFalse(imported.isModified());
-        }
+        PaperStore legacy = new PaperStore(database);
+        String hash = java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256").digest(original));
+        UUID originalId = legacy.identify(hash);
+        legacy.set(originalId, 0, Paper.GRID);
         Files.move(file, renamed);
-        assertArrayEquals(original, Files.readAllBytes(renamed));
-        PaperStore reopened = new PaperStore(database);
-        try (Notebook notebook = TiffReader.open(renamed, reopened)) {
+        try (Notebook notebook = TiffReader.open(renamed, legacy)) {
+            assertArrayEquals(original, Files.readAllBytes(renamed));
             assertEquals(originalId, notebook.id());
             assertEquals(Paper.GRID, notebook.paper(0));
-            Point mark = new Point(12, 12);
-            notebook.erase(mark, mark, 3);
             notebook.append();
-            papers.set(originalId, 1, Paper.DOTS);
+            notebook.applyPaper(Paper.RULED);
+            notebook.setPaper(1, Paper.GRID);
+            Point mark = new Point(24, 24);
             notebook.draw(mark, mark, 5);
             notebook.append();
-            papers.set(originalId, 2, Paper.RULED);
-            notebook.select(0);
-            assertEquals(0, notebook.page().getRGB(12, 12));
-            assertEquals(Color.BLUE.getRGB(), notebook.page().getRGB(0, 0));
-            NotebookDocuments.save(notebook, renamed, papers, false);
-            assertEquals(originalId, TiffReader.open(renamed).id());
-            assertThrows(java.io.IOException.class, () ->
-                    NotebookDocuments.save(notebook, directory.resolve("missing/file.tif"), papers, true));
+            NotebookDocuments.save(notebook, renamed, false);
             assertEquals(originalId, notebook.id());
-            NotebookDocuments.save(notebook, copy, papers, true);
+            assertThrows(java.io.IOException.class, () ->
+                    NotebookDocuments.save(notebook, directory.resolve("missing/file.tif"), true));
+            assertEquals(originalId, notebook.id());
+            NotebookDocuments.save(notebook, copy, true);
             assertNotEquals(originalId, notebook.id());
-            assertEquals(papers.load(originalId), papers.load(notebook.id()));
-            papers.set(notebook.id(), 0, Paper.PLAIN);
         }
-        try (Notebook notebook = TiffReader.open(copy, reopened)) {
-            assertEquals(3, notebook.pageCount());
-            assertEquals(Paper.PLAIN, notebook.paper(0));
-            assertEquals(Color.BLUE.getRGB(), notebook.page().getRGB(0, 0));
-            assertEquals(0, notebook.page().getRGB(12, 12));
-            notebook.select(1);
-            assertEquals(Paper.DOTS, notebook.paper(1));
-            assertEquals(0, notebook.page().getRGB(0, 0));
-            assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(12, 12));
-            notebook.select(2);
-            assertEquals(Paper.RULED, notebook.paper(2));
-            assertEquals(0, notebook.page().getRGB(0, 0));
+        Path missing = directory.resolve("no-database/config.sqlite3");
+        for (Path saved : java.util.List.of(renamed, copy)) {
+            try (Notebook notebook = TiffReader.open(saved, new PaperStore(missing))) {
+                assertEquals(3, notebook.pageCount());
+                assertEquals(Paper.RULED, notebook.defaultPaper());
+                notebook.select(1);
+                assertEquals(Paper.GRID, notebook.paper(1));
+                int guide = notebook.cachedBackground(1).getRGB(24, 24);
+                assertNotEquals(Color.WHITE.getRGB(), guide);
+                assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(24, 24));
+                Point mark = new Point(24, 24);
+                notebook.erase(mark, mark, 9);
+                assertEquals(0, notebook.page().getRGB(24, 24));
+                assertEquals(guide, notebook.cachedBackground(1).getRGB(24, 24));
+                notebook.append();
+                assertEquals(Paper.RULED, notebook.paper(3));
+                NotebookDocuments.save(notebook, saved, false);
+                try (javax.imageio.stream.ImageInputStream stream = ImageIO.createImageInputStream(saved.toFile())) {
+                    javax.imageio.ImageReader viewer = ImageIO.getImageReaders(stream).next();
+                    try {
+                        viewer.setInput(stream);
+                        assertEquals(4, viewer.getNumImages(true));
+                        assertEquals(guide, viewer.read(1).getRGB(24, 24));
+                        assertEquals(Color.WHITE.getRGB(), viewer.read(3).getRGB(5, 5));
+                    } finally {
+                        viewer.dispose();
+                    }
+                }
+            }
         }
-        assertEquals(Map.of(0, Paper.GRID, 1, Paper.DOTS, 2, Paper.RULED), reopened.load(originalId).overrides());
+        assertFalse(Files.exists(missing));
     }
 }

@@ -63,8 +63,8 @@ class PageSidebarTest {
             canvas = EditorComponents.find(root, PageCanvas.class);
         });
         navigate(files::appendPage);
-        navigate(() -> files.changePaper(Paper.GRID));
-        navigate(() -> {
+        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
+        SwingUtilities.invokeAndWait(() -> {
             PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
             JPanel row = (JPanel) ((java.awt.BorderLayout) toolbar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
             for (Component control : row.getComponents()) {
@@ -75,7 +75,7 @@ class PageSidebarTest {
             }
             fail("Missing Apply to notebook button");
         });
-        navigate(() -> files.changePaper(Paper.PLAIN));
+        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.PLAIN));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(Paper.GRID, canvas.notebook().paper(0));

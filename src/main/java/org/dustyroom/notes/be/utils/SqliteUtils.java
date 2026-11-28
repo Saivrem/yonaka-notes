@@ -14,6 +14,10 @@ public final class SqliteUtils {
         return DriverManager.getConnection("jdbc:sqlite:" + database);
     }
 
+    public static Connection connectReadOnly(Path database) throws SQLException {
+        return DriverManager.getConnection("jdbc:sqlite:" + database.toUri().toASCIIString() + "?mode=ro");
+    }
+
     @FunctionalInterface
     public interface Transaction {
         void run() throws SQLException;

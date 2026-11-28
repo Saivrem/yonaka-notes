@@ -22,7 +22,7 @@ class InkSelectionTest {
                     page.page().setRGB(x, y, Color.RED.getRGB());
                 }
             }
-            InkColorControlsTest.button(root, "Выделение").doClick();
+            InkColorControlsTest.button(root, "Selection").doClick();
             drag(page, new Point(10, 10), new Point(25, 25));
             assertFalse(page.notebook().isModified());
             Point inside = new Point(17, 17);

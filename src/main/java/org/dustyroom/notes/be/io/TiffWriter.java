@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.io;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.awt.color.ICC_ColorSpace;
 import java.io.IOException;
@@ -31,7 +32,7 @@ public final class TiffWriter {
 
     public static void save(BufferedImage page, Path destination) throws IOException {
         if (Files.exists(destination) && TiffReader.pageCount(destination) > 1) {
-            throw new IOException("A single raster cannot replace a multipage notebook.");
+            throw new IOException(I18n.text("error.singleRaster"));
         }
         save(new Notebook(page), destination);
     }

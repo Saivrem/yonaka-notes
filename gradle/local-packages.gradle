@@ -1,0 +1,178 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+interface MacProcessServices {
+    @Inject ExecOperations getExecOperations()
+}
+def processes = objects.newInstance(MacProcessServices).execOperations
+
+// Local artifacts contain the native Stylus binary selected by the host build.
+def appName = 'Yonaka Notes'
+def versionText = project.version.toString()
+def jdk = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+def root = layout.buildDirectory.dir('packages')
+def architecture = ['aarch64': 'arm64', 'amd64': 'x64', 'x86_64': 'x64'].get(System.getProperty('os.arch'), System.getProperty('os.arch'))
+def fat = tasks.register('fatJar', Jar) {
+    group = 'distribution'
+    description = 'Build an executable JAR with the native libraries for this host.'
+    archiveClassifier = 'all'
+    manifest.attributes('Main-Class': application.mainClass.get(), 'Multi-Release': 'true', 'Enable-Native-Access': 'ALL-UNNAMED')
+    from(sourceSets.main.output)
+    from('src/main/dist/licenses') { into 'META-INF/licenses/notes' }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    configurations.runtimeClasspath.each { dependency ->
+        from(zipTree(dependency)) {
+            exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA',
+                    'module-info.class', 'META-INF/versions/*/module-info.class'
+            filesMatching(['**/LICENSE*', '**/NOTICE*', '**/COPYING*', 'META-INF/licenses/**']) {
+                path = "META-INF/licenses/${dependency.name}/${path}"
+            }
+        }
+    }
+}
+tasks.named('assemble') { dependsOn fat }
+def input = tasks.register('preparePackageInput', Sync) {
+    from(fat)
+    into(root.map { it.dir('input') })
+}
+def smoke = tasks.register('compilePackageSmoke', JavaCompile) {
+    source = files('packaging/PackageSmoke.java')
+    classpath = files(fat)
+    destinationDirectory = root.map { it.dir('smoke-classes') }
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+    options.release = 25
+}
+tasks.register('packagedStoreSmoke', JavaExec) {
+    group = 'verification'
+    dependsOn smoke
+    classpath = files(fat, smoke.flatMap { it.destinationDirectory })
+    mainClass = 'PackageSmoke'
+    args root.get().dir('jar-smoke').asFile.absolutePath, includesStylusNative.toString()
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true'
+}
+tasks.named('check') { dependsOn 'packagedStoreSmoke' }
+['Mac', 'Windows', 'Linux'].each { platform ->
+    def mac = platform == 'Mac'
+    def win = platform == 'Windows'
+    def folder = root.map { it.dir(platform.toLowerCase(Locale.ROOT)) }
+    def image = folder.map { it.dir("image/${appName}" + (mac ? '.app' : '')) }
+    def jpackage = { jdk.get().metadata.installationPath.file(win ? 'bin/jpackage.exe' : 'bin/jpackage').asFile }
+    def imageTask = tasks.register(mac ? "createMacAppImage" : "package${platform}App", Exec) {
+        group = 'distribution'
+        dependsOn input
+        doFirst {
+            if (!System.getProperty('os.name').toLowerCase(Locale.ROOT).startsWith(platform.toLowerCase(Locale.ROOT))) {
+                throw new GradleException("Build ${platform} packages on a ${platform} host.")
+            }
+            def destination = folder.get().dir('image').asFile
+            delete(destination)
+            def parts = versionText.tokenize('.')
+            def buildVersion = mac ? "${parts[0].toInteger() + 1}.${parts[1]}.${parts[2]}" : versionText
+            def args = [jpackage(), '--type', 'app-image', '--dest', destination, '--name', appName,
+                        '--vendor', 'Dustyroom', '--app-version', buildVersion, '--description', 'TIFF handwriting notebook',
+                        '--input', input.get().destinationDir, '--main-jar', fat.get().archiveFileName.get(),
+                        '--main-class', application.mainClass.get(), '--java-options', '--enable-native-access=ALL-UNNAMED',
+                        '--add-modules', 'java.se,jdk.unsupported,jdk.crypto.ec,jdk.charsets,jdk.localedata',
+                        '--jlink-options', '--strip-debug --no-man-pages --no-header-files']
+            if (mac) args += ['--mac-package-identifier', 'org.dustyroom.yonakanotes', '--mac-package-name', appName]
+            commandLine args
+        }
+    }
+    def verify = tasks.register("verify${platform}App", Exec) {
+        group = 'verification'
+        dependsOn imageTask, smoke
+        doFirst {
+            def app = image.get()
+            def javaPath = mac ? 'Contents/runtime/Contents/Home/bin/java' : (win ? 'runtime/bin/java.exe' : 'lib/runtime/bin/java')
+            def jarDir = mac ? 'Contents/app' : (win ? 'app' : 'lib/app')
+            def cp = files(app.file("${jarDir}/${fat.get().archiveFileName.get()}"), smoke.get().destinationDirectory)
+            commandLine app.file(javaPath).asFile, '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true',
+                    '-cp', cp.asPath, 'PackageSmoke', folder.get().dir('smoke').asFile, includesStylusNative.toString()
+        }
+    }
+    if (mac) {
+        def marketingVersion = tasks.register('setMacDisplayVersion', Exec) {
+            dependsOn imageTask
+            doFirst { commandLine 'plutil', '-replace', 'CFBundleShortVersionString', '-string', versionText, image.get().file('Contents/Info.plist').asFile }
+        }
+        def sign = tasks.register('packageMacApp', Exec) {
+            group = 'distribution'
+            dependsOn marketingVersion
+            doFirst { commandLine 'codesign', '--force', '--deep', '--sign', '-', image.get().asFile }
+        }
+        verify.configure { dependsOn sign }
+    }
+    if (!mac) {
+        def format = win ? 'msi' : 'deb'
+        tasks.register(win ? 'packageMsi' : 'packageDeb', Exec) {
+            group = 'distribution'
+            dependsOn verify
+            doFirst {
+                def dest = folder.get().dir(format).asFile
+                delete(dest)
+                def args = [jpackage(), '--type', format, '--name', appName, '--app-version', versionText,
+                            '--vendor', 'Dustyroom', '--app-image', image.get().asFile, '--dest', dest]
+                args += win ? ['--win-per-user-install', '--win-menu', '--win-shortcut',
+                               '--win-upgrade-uuid','8b5619ee-4522-42a6-a043-af93995b7b31'] :
+                              ['--linux-package-name','yonaka-notes','--linux-shortcut','--linux-menu-group','Graphics']
+                commandLine args
+            }
+        }
+        if (win) {
+            tasks.register('packageWindowsZip', Zip) {
+                group = 'distribution'
+                dependsOn verify
+                from(image) { into appName }
+                destinationDirectory = folder.map { it.dir('portable') }
+                archiveFileName = "YonakaNotes-${versionText}-windows-${architecture}.zip"
+            }
+        } else {
+            tasks.register('packageLinuxTar', Exec) {
+                group = 'distribution'
+                dependsOn verify
+                doFirst {
+                    def tar = folder.get().file("YonakaNotes-${versionText}-linux-${architecture}.tar.gz").asFile
+                    commandLine 'tar', '-czf', tar, '-C', image.get().asFile.parentFile, appName
+                }
+            }
+        }
+    }
+}
+
+tasks.register('packageDmg', Exec) {
+    group = 'distribution'
+    description = 'Create a drag-to-Applications DMG (no installer or background services).'
+    dependsOn tasks.named('verifyMacApp')
+    doFirst {
+        def destination = root.get().dir('mac').dir('dmg').asFile
+        def staging = root.get().dir('mac').dir('dmg-staging').asFile
+        delete(destination, staging)
+        destination.mkdirs()
+        staging.mkdirs()
+        // Preserve bundle symlinks and signatures; do not rely on Finder AppleScript aliases.
+        processes.exec { commandLine 'ditto', root.get().dir("mac/image/${appName}.app").asFile.absolutePath, new File(staging, "${appName}.app").absolutePath }
+        java.nio.file.Files.createSymbolicLink(new File(staging, 'Applications').toPath(), java.nio.file.Path.of('/Applications'))
+        def architectureOutput = new ByteArrayOutputStream()
+        processes.exec {
+            commandLine 'lipo', '-archs', root.get().dir("mac/image/${appName}.app").file("Contents/MacOS/${appName}").asFile.absolutePath
+            standardOutput = architectureOutput
+        }
+        def macArch = architectureOutput.toString('UTF-8').trim().replace(' ', '-')
+        def target = new File(destination, "YonakaNotes-${versionText}-macos-${macArch}.dmg")
+        def help = new ByteArrayOutputStream()
+        processes.exec {
+            commandLine 'diskutil', 'image', 'create', 'from', '--help'
+            standardOutput = help
+            errorOutput = help
+            ignoreExitValue = true
+        }
+        if (help.toString('UTF-8').contains('--volumeName')) {
+            commandLine 'diskutil', 'image', 'create', 'from', '--volumeName', appName,
+                    '--format', 'UDZO', staging.absolutePath, target.absolutePath
+        } else {
+            // Older macOS runners do not provide diskutil image yet.
+            commandLine 'hdiutil', 'create', '-volname', appName, '-srcfolder', staging.absolutePath,
+                    '-format', 'UDZO', '-fs', 'HFS+', '-ov', target.absolutePath
+        }
+    }
+}

@@ -1,13 +1,15 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
 import java.util.EnumMap;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.DrawingTool;
 
 final class PenToolbar extends JPanel {
-    final JMenu ink = new JMenu("Ink");
-    final JMenuItem select = new JMenuItem("Выделение");
+    final JMenu ink = UiText.menu("ink.menu");
+    final JMenuItem select = UiText.item("ink.select");
 
     PenToolbar(PageCanvas page) {
         super(new BorderLayout());
@@ -26,18 +28,18 @@ final class PenToolbar extends JPanel {
         historyButton(history, "↶", page.undo);
         historyButton(history, "↷", page.redo);
 
-        addColor(page, "Black", Color.BLACK);
-        addColor(page, "Red", new Color(159, 66, 58));
-        addColor(page, "Blue", new Color(65, 102, 151));
-        ink.add("Другой цвет…").addActionListener(event -> {
-            Color selected = JColorChooser.showDialog(this, "Другой цвет", page.penColor(), false);
+        addColor(page, "ink.black", Color.BLACK);
+        addColor(page, "ink.red", new Color(159, 66, 58));
+        addColor(page, "ink.blue", new Color(65, 102, 151));
+        ink.add(UiText.item("ink.custom")).addActionListener(event -> {
+            Color selected = JColorChooser.showDialog(this, I18n.text("ink.custom"), page.penColor(), false);
             if (selected != null) {
                 page.setPenColor(selected);
             }
         });
-        ink.add("Непрозрачность…").addActionListener(event -> {
+        ink.add(UiText.item("ink.opacity")).addActionListener(event -> {
             JSpinner value = new JSpinner(new SpinnerNumberModel(page.opacity(), 0, page.tool().maximumOpacity, 1));
-            if (JOptionPane.showConfirmDialog(this, value, "Непрозрачность, %", JOptionPane.OK_CANCEL_OPTION)
+            if (JOptionPane.showConfirmDialog(this, value, I18n.text("ink.percent"), JOptionPane.OK_CANCEL_OPTION)
                     == JOptionPane.OK_OPTION) {
                 page.setOpacity((int) value.getValue());
             }
@@ -47,8 +49,12 @@ final class PenToolbar extends JPanel {
         Runnable refresh = () -> {
             DrawingTool tool = page.tool();
             picker.setIcon(new ToolIcon(tool));
-            picker.setToolTipText("Drawing tool: " + tool);
-            picker.getAccessibleContext().setAccessibleName(picker.getToolTipText());
+            String toolKey = "tool." + tool.name().toLowerCase(java.util.Locale.ROOT);
+            UiText.bind(picker, "description", button -> {
+                String text = I18n.text("ink.tool", I18n.text(toolKey));
+                button.setToolTipText(text);
+                button.getAccessibleContext().setAccessibleName(text);
+            });
             width.setEnabled(!page.selecting() && page.isEnabled());
             width.repaint();
             ink.setEnabled(width.isEnabled() && tool != DrawingTool.ERASER);
@@ -57,13 +63,13 @@ final class PenToolbar extends JPanel {
             choices.forEach((choice, item) -> item.setSelected(!page.selecting() && choice == tool));
         };
         for (DrawingTool tool : DrawingTool.values()) {
-            String name = tool.name().charAt(0) + tool.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+            String name = "tool." + tool.name().toLowerCase(java.util.Locale.ROOT);
             JMenuItem item = new JMenuItem(new ToolIcon(tool));
             item.setHorizontalAlignment(SwingConstants.CENTER);
             item.setMargin(new Insets(2, 2, 2, 2));
             item.setPreferredSize(new Dimension(44, 44));
-            item.setToolTipText(name);
-            item.getAccessibleContext().setAccessibleName(name);
+            UiText.tooltip(item, name);
+            UiText.accessible(item, name);
             item.addActionListener(event -> {
                 page.selectTool(tool);
                 refresh.run();
@@ -80,13 +86,15 @@ final class PenToolbar extends JPanel {
     }
 
     private void addColor(PageCanvas page, String name, Color color) {
-        ink.add(name).addActionListener(event -> page.setPenColor(color));
+        ink.add(UiText.item(name)).addActionListener(event -> page.setPenColor(color));
     }
 
     private static void historyButton(JPanel panel, String glyph, Action action) {
         JButton button = new JButton(action);
+        button.setHideActionText(true);
         button.setText(glyph);
-        button.getAccessibleContext().setAccessibleName((String) action.getValue(Action.NAME));
+        UiText.bind(button, "accessible", target ->
+                target.getAccessibleContext().setAccessibleName((String) target.getAction().getValue(Action.NAME)));
         panel.add(button);
     }
 }

@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
@@ -30,7 +31,7 @@ final class PageSidebar extends JPanel {
         pages.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         pages.setFixedCellHeight(112);
         pages.setFixedCellWidth(110);
-        pages.getAccessibleContext().setAccessibleName("Notebook pages");
+        UiText.accessible(pages, "page.pages");
         pages.setCellRenderer((list, number, index, selected, focus) -> {
             JLabel cell = new JLabel(number.toString(), previews.get(index), SwingConstants.CENTER);
             cell.setHorizontalTextPosition(SwingConstants.CENTER);
@@ -50,23 +51,23 @@ final class PageSidebar extends JPanel {
         strip.setPreferredSize(new Dimension(136, 220));
         strip.getViewport().addChangeListener(event -> loadVisible());
         add(strip);
-        append.setToolTipText("Append a blank page");
-        append.getAccessibleContext().setAccessibleName("Append a blank page");
+        UiText.tooltip(append, "page.blank");
+        UiText.accessible(append, "page.blank");
         append.setBorder(BorderFactory.createDashedBorder(UIManager.getColor("Label.foreground")));
         append.addActionListener(event -> files.appendPage());
         JPanel addPage = new JPanel(new BorderLayout());
         addPage.add(append);
         JButton options = new JButton("▾");
-        options.setToolTipText("Add page options");
-        options.getAccessibleContext().setAccessibleName("Add page options");
+        UiText.tooltip(options, "page.options");
+        UiText.accessible(options, "page.options");
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem image = new JMenuItem("Новая страница из изображения…");
+        JMenuItem image = UiText.item("page.image");
         image.addActionListener(event -> files.appendImage(NotebookFiles.chooseImage(this)));
         menu.add(image);
-        JMenuItem samePaper = new JMenuItem("Новая страница с такой же подложкой");
+        JMenuItem samePaper = UiText.item("page.same");
         samePaper.addActionListener(event -> files.appendPage(true));
         menu.add(samePaper);
-        JMenuItem sized = new JMenuItem("Новая страница по размеру…");
+        JMenuItem sized = UiText.item("page.size");
         sized.addActionListener(event -> files.appendSizedPage(SheetSizeDialog.choose(this)));
         menu.add(sized);
         options.addActionListener(event -> menu.show(options, 0, -menu.getPreferredSize().height));
@@ -110,7 +111,7 @@ final class PageSidebar extends JPanel {
             int index = notebook.currentIndex();
             pages.setSelectedIndex(index);
             pages.ensureIndexIsVisible(index);
-            position.setText("Page %d / %d".formatted(index + 1, count));
+            UiText.text(position, "page.position", index + 1, count);
             updateActivePreview();
         } finally {
             updating = false;

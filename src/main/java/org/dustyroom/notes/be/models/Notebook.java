@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.models;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.util.UUID;
 import org.dustyroom.notes.be.services.PaperRenderer;
 import java.util.List;
@@ -460,7 +461,7 @@ public final class Notebook implements AutoCloseable {
                 placement = new ImagePlacement(Math.multiplyExact(placement.x(), factor),
                         Math.multiplyExact(placement.y(), factor), placement.scale(), placement.opacity());
             } catch (ArithmeticException failure) {
-                throw new IOException("Background offset exceeds the new page coordinates", failure);
+                throw new IOException(I18n.text("error.backgroundOffset"), failure);
             }
         }
         BufferedImage original = readOriginal(current);
@@ -488,7 +489,7 @@ public final class Notebook implements AutoCloseable {
     private int appendFactor() throws IOException {
         int factor = resolution(current) == null ? NEW_PAGE_DENSITY / density(current) : 1;
         if ((long) page.getWidth() * page.getHeight() > Integer.MAX_VALUE / (factor * factor)) {
-            throw new IOException("Page is too large for a double-resolution raster");
+            throw new IOException(I18n.text("error.resolutionLimit"));
         }
         return factor;
     }

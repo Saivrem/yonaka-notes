@@ -8,6 +8,7 @@ public final class YonakaNotes {
     }
 
     public static void main(String[] args) {
+        org.dustyroom.notes.fe.Appearance.loadLanguage();
         SwingUtilities.invokeLater(NotebookWindow::open);
     }
 }

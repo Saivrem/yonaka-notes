@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.Component;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -40,22 +42,22 @@ final class NotebookFiles extends JMenu {
 
     NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                   Supplier<Decision> confirm, Runnable quit) {
-        super("File");
+        UiText.text(this, "menu.file");
         this.page = page;
         this.chooseSave = chooseSave;
         this.showError = showError;
         this.confirm = confirm;
         this.quit = quit;
 
-        addItem("New Notebook", () -> leave(() -> {
+        addItem("file.new", () -> leave(() -> {
             replace(NotebookFactory.createBlank());
             currentPath = null;
         }));
-        addItem("Open…", () -> open(chooseOpen.get()));
-        addItem("Save", () -> save(currentPath, null));
-        addItem("Save As…", () -> save(null, null, true));
+        addItem("file.open", () -> open(chooseOpen.get()));
+        addItem("file.save", () -> save(currentPath, null));
+        addItem("file.saveAs", () -> save(null, null, true));
         addSeparator();
-        addItem("Quit", this::confirmQuit);
+        addItem("file.quit", this::confirmQuit);
     }
 
     void requestQuit() {
@@ -98,7 +100,7 @@ final class NotebookFiles extends JMenu {
     }
 
     private void addItem(String name, Runnable action) {
-        JMenuItem item = new JMenuItem(name);
+        JMenuItem item = UiText.item(name);
         item.addActionListener(event -> handleCommand(action));
         add(item);
     }
@@ -106,7 +108,7 @@ final class NotebookFiles extends JMenu {
     static Path chooseFile(Component parent, boolean save) {
         JFileChooser chooser = new JFileChooser();
         chooser.setAcceptAllFileFilterUsed(false);
-        chooser.setFileFilter(new FileNameExtensionFilter("TIFF images (*.tif, *.tiff)", "tif", "tiff"));
+        chooser.setFileFilter(new FileNameExtensionFilter(I18n.text("file.tiff"), "tif", "tiff"));
         int result = save ? chooser.showSaveDialog(parent) : chooser.showOpenDialog(parent);
         if (result != JFileChooser.APPROVE_OPTION) {
             return null;
@@ -120,7 +122,7 @@ final class NotebookFiles extends JMenu {
                 path = path.resolveSibling(name + ".tif");
             }
             if (Files.exists(path) && JOptionPane.showConfirmDialog(parent,
-                    "Replace %s?".formatted(path.getFileName()), "Save As", JOptionPane.YES_NO_OPTION)
+                    I18n.text("file.replace", path.getFileName()), I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION)
                     != JOptionPane.YES_OPTION) {
                 return null;
             }
@@ -130,7 +132,7 @@ final class NotebookFiles extends JMenu {
 
     static Path chooseImage(Component parent) {
         JFileChooser chooser = new JFileChooser();
-        chooser.setFileFilter(new FileNameExtensionFilter("Images", ImageIO.getReaderFileSuffixes()));
+        chooser.setFileFilter(new FileNameExtensionFilter(I18n.text("file.images"), ImageIO.getReaderFileSuffixes()));
         return chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile().toPath() : null;
     }
 
@@ -139,7 +141,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         Notebook notebook = page.notebook();
-        run("load image from", path, () -> {
+        run("op.image", path, () -> {
             notebook.fitImagePaper(readImage(path));
             return notebook;
         }, page::showNotebook);
@@ -151,11 +153,11 @@ final class NotebookFiles extends JMenu {
         if (!isEnabled() || notebook.paper(index) != Paper.IMAGE) {
             return;
         }
-        run("load background from", currentPath, () -> notebook.readOriginal(index), original -> {
+        run("op.background", currentPath, () -> notebook.readOriginal(index), original -> {
             ImagePlacement initial = notebook.placement(index);
             ImagePlacement selected = ImageAdjustment.choose(page, original, notebook.page(), initial);
             if (selected != null && !selected.equals(initial)) {
-                run("adjust background in", currentPath, () -> {
+                run("op.adjust", currentPath, () -> {
                     notebook.adjustImage(original, selected);
                     return notebook;
                 }, page::showNotebook);
@@ -168,7 +170,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         Notebook notebook = page.notebook();
-        run("create page from", path, () -> {
+        run("op.create", path, () -> {
             notebook.appendImage(readImage(path));
             return notebook;
         }, page::showNotebook);
@@ -177,14 +179,14 @@ final class NotebookFiles extends JMenu {
     private static BufferedImage readImage(Path path) throws IOException {
         BufferedImage image = ImageIO.read(path.toFile());
         if (image == null) {
-            throw new IOException("Unsupported image format");
+            throw new IOException(I18n.text("file.unsupported"));
         }
         return image;
     }
 
     private void open(Path path) {
         if (path != null) {
-            leave(() -> run("open", path, () -> TiffReader.open(path, papers), notebook -> {
+            leave(() -> run("op.open", path, () -> TiffReader.open(path, papers), notebook -> {
                 replace(notebook);
                 currentPath = path;
             }));
@@ -204,7 +206,7 @@ final class NotebookFiles extends JMenu {
     void selectPage(int index) {
         Notebook notebook = page.notebook();
         if (isEnabled() && index >= 0 && index != notebook.currentIndex()) {
-            run("load page from", currentPath, () -> {
+            run("op.load", currentPath, () -> {
                 notebook.select(index);
                 return notebook;
             }, page::showNotebook);
@@ -218,7 +220,7 @@ final class NotebookFiles extends JMenu {
     void appendSizedPage(SheetSize size) {
         if (size != null && isEnabled()) {
             Notebook notebook = page.notebook();
-            run("append page to", currentPath, () -> {
+            run("op.append", currentPath, () -> {
                 notebook.append(size);
                 return notebook;
             }, page::showNotebook);
@@ -228,7 +230,7 @@ final class NotebookFiles extends JMenu {
     void appendPage(boolean samePaper) {
         Notebook notebook = page.notebook();
         if (isEnabled()) {
-            run("append page to", currentPath, () -> {
+            run("op.append", currentPath, () -> {
                 if (samePaper) {
                     notebook.appendWithSamePaper();
                 } else {
@@ -269,7 +271,7 @@ final class NotebookFiles extends JMenu {
         }
 
         Notebook notebook = page.notebook();
-        run("save", target, () -> {
+        run("op.save", target, () -> {
             NotebookDocuments.save(notebook, target, copy);
             return target;
         }, path -> {
@@ -295,12 +297,13 @@ final class NotebookFiles extends JMenu {
                 try {
                     result = get();
                 } catch (ExecutionException exception) {
-                    showError.accept("Could not %s %s. %s".formatted(operation, path == null ? "notebook" : path.getFileName(),
+                    showError.accept(I18n.text("file.failure", I18n.text(operation),
+                            path == null ? I18n.text("file.notebook") : path.getFileName(),
                             exception.getCause().getMessage()));
                     return;
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
-                    showError.accept("File operation interrupted.");
+                    showError.accept(I18n.text("file.interrupted"));
                     return;
                 } finally {
                     page.setEnabled(true);

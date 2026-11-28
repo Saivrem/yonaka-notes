@@ -1,0 +1,41 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Point;
+import javax.swing.*;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.fe.i18n.UiText;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class LanguageSwitchTest {
+    @Test
+    void switchesOpenNotebookLabelsWhileKeepingUnsavedInk() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane root = new JRootPane();
+            NotebookWindow.installEditor(root);
+            PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
+            Notebook notebook = canvas.notebook();
+            Point point = new Point(10, 10);
+            notebook.draw(point, point, 4);
+            int ink = notebook.page().getRGB(10, 10);
+            try {
+                I18n.select("ru-RU");
+                UiText.refresh();
+                assertEquals("Файл", root.getJMenuBar().getMenu(0).getText());
+                assertEquals("Новая тетрадь", root.getJMenuBar().getMenu(0).getItem(0).getText());
+                assertEquals("Отменить", canvas.undo.getValue(Action.NAME));
+                assertNotNull(InkColorControlsTest.button(root, "Ластик"));
+                I18n.select("ja-JP");
+                UiText.refresh();
+                assertEquals("ページ", root.getJMenuBar().getMenu(2).getText());
+                assertSame(notebook, canvas.notebook());
+                assertEquals(ink, notebook.page().getRGB(10, 10));
+                assertTrue(notebook.isModified());
+            } finally {
+                I18n.select("en-US");
+                UiText.refresh();
+            }
+        });
+    }
+}

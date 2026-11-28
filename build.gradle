@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.19.0'
+version = '0.20.0'
 
 java {
     toolchain {
@@ -31,7 +31,10 @@ if (os.startsWith('mac')) {
     nativePlatform = ['windows': 'windows-x86_64', 'linux': 'linux-x86_64'][os.tokenize(' ').first()]
 }
 
+ext.includesStylusNative = nativePlatform != null
+
 dependencies {
+    implementation('com.google.code.gson:gson:2.15.0') { transitive = false }
     implementation 'com.formdev:flatlaf:3.8'
     runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
     implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
@@ -49,3 +52,23 @@ test {
     jvmArgs "--enable-native-access=ALL-UNNAMED"
     systemProperty 'yonaka.notes.database', layout.buildDirectory.file("test-settings/paper.sqlite3").get().asFile.absolutePath
 }
+
+// Discover shipped translations during the build, including in the packaged JAR.
+def languageIndex = layout.buildDirectory.dir('generated/languages')
+tasks.register('languageIndex') {
+    inputs.files(fileTree('src/main/resources/i18n') { include '*.json' })
+    outputs.dir(languageIndex)
+    doLast {
+        def index = languageIndex.get().file('i18n/languages.txt').asFile
+        index.parentFile.mkdirs()
+        index.text = fileTree('src/main/resources/i18n').matching { include '*.json' }
+                .files.collect { it.name }.sort().join('\n')
+    }
+}
+sourceSets.main.resources.srcDir(languageIndex)
+tasks.named('processResources') {
+    dependsOn tasks.named('languageIndex')
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+apply from: 'gradle/local-packages.gradle'

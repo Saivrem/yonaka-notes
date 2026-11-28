@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.io;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.awt.image.IndexColorModel;
 import java.io.IOException;
@@ -101,7 +102,7 @@ public final class TiffReader {
             reader = ImageIO.getImageReadersByFormatName("TIFF").next();
             try {
                 if (!reader.getOriginatingProvider().canDecodeInput(input)) {
-                    throw new IOException("Unrecognized TIFF header");
+                    throw new IOException(I18n.text("error.unrecognized"));
                 }
                 reader.setInput(input, false, false);
             } catch (IOException | RuntimeException failure) {

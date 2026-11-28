@@ -2,11 +2,11 @@
 
 Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application opens with a blank white raster page. Choose **File → New Notebook** to start again with a fresh page.
 
-Choose **File → Open…** to open a local `.tif` or `.tiff` file. Select a numbered thumbnail on the left to switch pages. By default the sheet fits the available width. Use the arrow beside the percentage to choose **Fit Window** (whole sheet) or **Fit Width**. For a fixed zoom, enter 1–1600% in the percentage field and press Return. A custom zoom stays fixed as you resize the window. Scroll to reach the rest of a magnified page. The outline marks the writable area. With the list focused, use Up and Down to navigate. The status bar counter shows the current page and total. Choose **+** below the list to append a blank page the size of the active one and start writing on it. The arrow beside **+** offers **Новая страница из изображения…**. The selected image becomes the protected background of a new page at its original raster dimensions, with a blank ink layer. At 100% zoom a 1600 × 1200 image occupies 800 × 600 logical units. If opening fails, the current page stays visible.
+Choose **File → Open…** to open a local `.tif` or `.tiff` file. Select a numbered thumbnail on the left to switch pages. By default the sheet fits the available width. Use the arrow beside the percentage to choose **Fit Window** (whole sheet) or **Fit Width**. For a fixed zoom, enter 1–1600% in the percentage field and press Return. A custom zoom stays fixed as you resize the window. Scroll to reach the rest of a magnified page. The outline marks the writable area. With the list focused, use Up and Down to navigate. The status bar counter shows the current page and total. Choose **+** below the list to append a blank page the size of the active one and start writing on it. The arrow beside **+** offers **New page from image…**. The selected image becomes the protected background of a new page at its original raster dimensions, with a blank ink layer. At 100% zoom a 1600 × 1200 image occupies 800 × 600 logical units. If opening fails, the current page stays visible.
 
-Choose **Новая страница по размеру…** from the arrow beside **+** to add A4, A5, Letter, or a custom sheet. The dialog starts at A4 and 300 DPI. Enter custom dimensions in millimetres and check the pixel preview before choosing **Создать**. A4 at 300 DPI gives 2480 × 3508 pixels. The dialog accepts sheets up to 36 megapixels. Each sheet stores its own print resolution in the TIFF. **+** and **Новая страница с такой же подложкой** inherit the active sheet’s raster dimensions and print resolution when it has a physical scale.
+Choose **New page by size…** from the arrow beside **+** to add A4, A5, Letter, or a custom sheet. The dialog starts at A4 and 300 DPI. Enter custom dimensions in millimetres and check the pixel preview before choosing **Create**. A4 at 300 DPI gives 2480 × 3508 pixels. The dialog accepts sheets up to 36 megapixels. Each sheet stores its own print resolution in the TIFF. **+** and **New page with the same background** inherit the active sheet’s raster dimensions and print resolution when it has a physical scale.
 
-Choose **Новая страница с такой же подложкой** from the arrow beside **+** to append a clean sheet with the active page’s paper. An image guide keeps its position, scale and opacity. You can adjust either page independently.
+Choose **New page with the same background** from the arrow beside **+** to append a clean sheet with the active page’s paper. An image guide keeps its position, scale and opacity. You can adjust either page independently.
 
 New sheets store two raster pixels per axis for each logical page pixel. The initial sheet is 480 × 640 at 100% zoom and saves as 960 × 1280. The editor uses bilinear interpolation to display these sheets. Appending to an older page without a physical scale creates a double-resolution sheet of the same logical size as the active page. Existing pages keep their resolution.
 
@@ -28,15 +28,23 @@ Before creating a new notebook, opening another file, or quitting (including clo
 
 Choose **Pencil** for a narrow graphite-gray line. Pressure changes its darkness continuously while its width stays fixed for the gesture. With a mouse the tone stays constant. **Highlighter** draws a broad, pressure-independent stroke. It starts yellow at 25% opacity and accepts up to 50%. Size controls the width of both tools. Each pencil or highlighter gesture is one Undo step.
 
-Choose black, red or blue in **Edit → Ink**, or choose **Другой цвет…** for a custom color. **Непрозрачность…** sets pen or pencil opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. Each drawing tool remembers its color and opacity while the editor is open. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
+Choose black, red or blue in **Edit → Ink**, or choose **Custom color…** for a custom color. **Opacity…** sets pen or pencil opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. Each drawing tool remembers its color and opacity while the editor is open. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
 
-Choose **Edit → Выделение**, then drag around the ink with the mouse or pen. Drag from inside the frame to preview the move and release to place it. Drag from outside to select another region. Press Esc during a drag to cancel. The paper stays in place. Transparent areas leave destination ink visible, and content beyond the page edge is clipped. One Undo restores the whole move, including clipped ink.
+Choose **Edit → Selection**, then drag around the ink with the mouse or pen. Drag from inside the frame to preview the move and release to place it. Drag from outside to select another region. Press Esc during a drag to cancel. The paper stays in place. Transparent areas leave destination ink visible, and content beyond the page edge is clipped. One Undo restores the whole move, including clipped ink.
 
 Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for completed ink gestures and selection moves on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit. A single large move can temporarily exceed this limit so that Undo can restore all clipped ink.
 
 Use **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. If the edit exceeds the undo budget the sheet stays as it was.
 
 Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.
+
+## Interface languages
+
+Choose **Settings… → Appearance → Language**, then **Apply** or **OK**. English, Russian and Japanese are included. The open notebook keeps its unsaved ink when the language changes.
+
+Under **Translations**, add a catalog, edit individual messages, or import and export UTF-8 JSON. Edits to a bundled language are saved as a local override in `~/.yonaka-notes/translations/`. If the settings database location has been overridden, the translations folder is beside that database. The JSON filename identifies the local catalog. For example, importing `ru-RU.json` overrides bundled Russian. A missing message or invalid format falls back to bundled English. Keep formatting placeholders such as `%1$d` and `%2$s` when editing a message.
+
+To contribute a bundled language, copy `src/main/resources/i18n/en-US.json`, give it a regional language ID and matching filename, and translate its display name and messages. Gradle generates the catalog index during resource processing.
 
 ## Run from source
 
@@ -47,3 +55,16 @@ Install JDK 25 and run the Gradle wrapper from the repository root.
 ```
 
 On Windows, use `gradlew.bat run`. To compile and package the application, run `./gradlew clean build` (Windows: `gradlew.bat clean build`). The application archives and launch scripts are packaged under `build/distributions/`. Build on the target platform to include its native Stylus library. When native input is unavailable the editor uses the standard mouse input path.
+
+## Local desktop builds
+
+Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows use `gradlew.bat`. Native application packages include Java. The standalone JAR requires Java 25 and includes the Stylus binary selected for the build host.
+
+| Host | Gradle tasks | Output under `build/` |
+|---|---|---|
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.20.0-all.jar` and script distributions |
+| macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
+| Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
+| Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
+
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.20.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.

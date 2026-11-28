@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.awt.event.FocusAdapter;
@@ -11,19 +12,19 @@ final class ZoomControl extends JPanel {
         super(new FlowLayout(FlowLayout.TRAILING, 2, 4));
         JTextField percent = new JTextField(5);
         percent.setHorizontalAlignment(JTextField.TRAILING);
-        percent.getAccessibleContext().setAccessibleName("Zoom percentage");
-        percent.setToolTipText("Enter 1–1600% and press Return");
+        UiText.accessible(percent, "zoom.percent");
+        UiText.tooltip(percent, "zoom.tip");
         add(percent);
 
         JButton modes = new JButton("▾");
-        modes.getAccessibleContext().setAccessibleName("Zoom mode");
-        modes.setToolTipText("Zoom mode");
+        UiText.accessible(modes, "zoom.mode");
+        UiText.tooltip(modes, "zoom.mode");
         add(modes);
         JPopupMenu menu = new JPopupMenu();
         ButtonGroup choices = new ButtonGroup();
-        JRadioButtonMenuItem window = new JRadioButtonMenuItem("Fit Window");
-        JRadioButtonMenuItem width = new JRadioButtonMenuItem("Fit Width");
-        JRadioButtonMenuItem manual = new JRadioButtonMenuItem("Custom…");
+        JRadioButtonMenuItem window = UiText.radioItem("zoom.window");
+        JRadioButtonMenuItem width = UiText.radioItem("zoom.width");
+        JRadioButtonMenuItem manual = UiText.radioItem("zoom.custom");
         for (JRadioButtonMenuItem item : new JRadioButtonMenuItem[]{window, width, manual}) {
             choices.add(item);
             menu.add(item);

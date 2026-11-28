@@ -85,13 +85,15 @@ class FileShortcutTest {
             Object binding = item.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(key);
             Action action = item.getActionMap().get(binding);
             assertNotNull(action);
-            SwingUtilities.notifyAction(action, key, null, item, key.getModifiers());
+            KeyEvent press = new KeyEvent(item, KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                    key.getModifiers(), key.getKeyCode(), KeyEvent.CHAR_UNDEFINED);
+            SwingUtilities.notifyAction(action, key, press, item, press.getModifiersEx());
             assertEquals(1, prompts.get());
             assertSame(original, canvas.notebook());
             assertTrue(original.isModified());
 
             files.setEnabled(false);
-            SwingUtilities.notifyAction(action, key, null, item, key.getModifiers());
+            SwingUtilities.notifyAction(action, key, press, item, press.getModifiersEx());
             assertEquals(1, prompts.get());
             assertSame(original, canvas.notebook());
         });

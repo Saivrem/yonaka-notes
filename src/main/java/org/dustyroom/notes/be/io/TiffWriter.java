@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 import java.util.List;
@@ -77,14 +78,14 @@ public final class TiffWriter {
                 }
                 String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.defaultPaper().name();
                 boolean hasOriginal = notebook.paper(index) == Paper.IMAGE;
-                writeImage(writer, parameters, composite, description, density, index == 0 ? id : null, hasOriginal);
-                writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false);
-                writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false);
+                writeImage(writer, parameters, composite, description, density, index == 0 ? id : null, hasOriginal, notebook.resolution(index));
+                writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false, null);
+                writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false, null);
                 if (hasOriginal) {
                     ImagePlacement placement = notebook.placement(index);
                     String settings = "%s%d %d %d %d".formatted(TiffLayers.ORIGINAL, placement.x(), placement.y(),
                             placement.scale(), placement.opacity());
-                    writeImage(writer, parameters, notebook.readOriginal(index), settings, 0, null, false);
+                    writeImage(writer, parameters, notebook.readOriginal(index), settings, 0, null, false, null);
                 }
             }
             writer.endWriteSequence();
@@ -94,11 +95,19 @@ public final class TiffWriter {
     }
 
     private static void writeImage(ImageWriter writer, ImageWriteParam params, BufferedImage image,
-                                   String description, int compositeDensity, UUID id, boolean hasOriginal) throws IOException {
+                                   String description, int compositeDensity, UUID id, boolean hasOriginal, PrintResolution resolution) throws IOException {
         IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), params);
         TIFFDirectory directory = TIFFDirectory.createFromMetadata(metadata);
         TIFFTag name = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_IMAGE_DESCRIPTION);
         directory.addTIFFField(new TIFFField(name, TIFFTag.TIFF_ASCII, 1, new String[]{description}));
+        if (resolution != null) {
+            BaselineTIFFTagSet tags = BaselineTIFFTagSet.getInstance();
+            directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_X_RESOLUTION), TIFFTag.TIFF_RATIONAL,
+                    1, new long[][]{{resolution.xNumerator(), resolution.xDenominator()}}));
+            directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_Y_RESOLUTION), TIFFTag.TIFF_RATIONAL,
+                    1, new long[][]{{resolution.yNumerator(), resolution.yDenominator()}}));
+            directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_RESOLUTION_UNIT), resolution.unit()));
+        }
         if (hasOriginal) {
             TIFFTag original = new TIFFTag("YonakaOriginalIFD", TiffLayers.ORIGINAL_IFD, 1 << TIFFTag.TIFF_LONG);
             directory.addTIFFField(new TIFFField(original, TIFFTag.TIFF_LONG, 1, new long[1]));

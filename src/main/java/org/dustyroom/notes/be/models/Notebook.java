@@ -22,6 +22,7 @@ import org.dustyroom.notes.be.utils.RasterImages;
 public final class Notebook implements AutoCloseable {
     public static final int NEW_PAGE_DENSITY = 2;
     private final Set<Integer> densePages = new HashSet<>();
+    private final Map<Integer, PrintResolution> resolutions = new HashMap<>();
     private UUID id = UUID.randomUUID();
     private final Map<Integer, Paper> papers = new HashMap<>();
     private Paper defaultPaper = Paper.PLAIN;
@@ -68,6 +69,10 @@ public final class Notebook implements AutoCloseable {
         cache.put(0, first);
     }
 
+    public PrintResolution resolution(int index) {
+        return resolutions.get(index);
+    }
+
     public UUID id() {
         return id;
     }
@@ -91,9 +96,13 @@ public final class Notebook implements AutoCloseable {
         originals.clear();
         placements.clear();
         densePages.clear();
+        resolutions.clear();
         backgrounds.clear();
         for (int i = 0; i < pages.size(); i++) {
             TiffLayers.Page layer = pages.get(i);
+            if (layer.resolution() != null) {
+                resolutions.put(i, layer.resolution());
+            }
             if (layer.density() == NEW_PAGE_DENSITY) {
                 densePages.add(i);
             }
@@ -154,7 +163,7 @@ public final class Notebook implements AutoCloseable {
         BufferedImage paper = PaperRenderer.fitImage(original, width, height);
         stage(index, original, stagedOriginals);
         if (append) {
-            appendBlank(width, height);
+            appendBlank(width, height, NEW_PAGE_DENSITY, null);
         }
         setImagePaper(paper);
         originals.put(index, stagedOriginals.get(index));
@@ -411,7 +420,7 @@ public final class Notebook implements AutoCloseable {
         }
 
         stage(count, original, stagedOriginals);
-        appendBlank(width, height);
+        appendBlank(width, height, density(current) * factor, resolution(current));
         setImagePaper(paper);
         originals.put(current, stagedOriginals.get(current));
         placements.put(current, placement);
@@ -419,11 +428,11 @@ public final class Notebook implements AutoCloseable {
 
     public void append() throws IOException {
         int factor = appendFactor();
-        appendBlank(page.getWidth() * factor, page.getHeight() * factor);
+        appendBlank(page.getWidth() * factor, page.getHeight() * factor, density(current) * factor, resolution(current));
     }
 
     private int appendFactor() throws IOException {
-        int factor = NEW_PAGE_DENSITY / density(current);
+        int factor = resolution(current) == null ? NEW_PAGE_DENSITY / density(current) : 1;
         if ((long) page.getWidth() * page.getHeight() > Integer.MAX_VALUE / (factor * factor)) {
             throw new IOException("Page is too large for a double-resolution raster");
         }
@@ -434,10 +443,19 @@ public final class Notebook implements AutoCloseable {
         installImage(paper, true);
     }
 
-    private void appendBlank(int width, int height) throws IOException {
+    public void append(SheetSize size) throws IOException {
+        appendBlank(size.width(), size.height(), NEW_PAGE_DENSITY, PrintResolution.dpi(size.dpi()));
+    }
+
+    private void appendBlank(int width, int height, int density, PrintResolution resolution) throws IOException {
         BufferedImage blank = RasterImages.blank(width, height);
         activate(count, blank);
-        densePages.add(current);
+        if (density == NEW_PAGE_DENSITY) {
+            densePages.add(current);
+        }
+        if (resolution != null) {
+            resolutions.put(current, resolution);
+        }
         count++;
         dirty.add(current);
         modified = true;

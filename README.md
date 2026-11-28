@@ -4,7 +4,7 @@ Yonaka Notes is the working name for a desktop handwriting notebook built around
 
 Choose **File → Open…** to open a local `.tif` or `.tiff` file. Select a numbered thumbnail on the left to open a page at its original pixel dimensions. With the list focused, use Up and Down to navigate. The lower-right counter shows the current page and total. Choose **+** below the list to append a blank page the size of the active one and start writing on it. If opening fails, the current page stays visible.
 
-Click the page to place a black dot, or hold the primary mouse button and drag to draw. Choose **Thin** (default), **Medium**, or **Thick** under **Size**. Both the pen and eraser respond linearly to pressure from 1 page pixel up to 3, 8, or 16 respectively. The editor captures the tool and size at the start of each stroke. A mouse uses the full preset width.
+Click the page to place a black dot, or hold the primary mouse button and drag to draw. Choose **Thin** (default), **Medium**, or **Thick** under **Size**. Both the pen and eraser respond linearly to pressure from 1 page pixel up to 2, 3, or 5 respectively. The editor captures the tool and size at the start of each stroke. A mouse uses the full preset width.
 
 Choose **Paper** above the canvas to display plain, grid, ruled, or dotted paper on the active sheet. Use **Apply to notebook** beside **Paper** to apply that choice to every sheet and set it as the default for newly appended sheets. You can then override individual sheets, including choosing Plain. Thumbnails use the same guides. The **Eraser** clears ink and reveals the paper underneath. Imported opaque pixels, including white, are editable content. Newly created sheets have transparent ink layers.
 

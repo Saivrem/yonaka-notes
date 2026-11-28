@@ -66,7 +66,7 @@ class PaperToolsTest {
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
             JComboBox<?> size = EditorComponents.find(root, JComboBox.class);
-            int[] maxima = {3, 8, 16};
+            int[] maxima = {2, 3, 5};
             for (int i = 0; i < maxima.length; i++) {
                 size.setSelectedIndex(i);
                 for (boolean erasing : new boolean[]{false, true}) {

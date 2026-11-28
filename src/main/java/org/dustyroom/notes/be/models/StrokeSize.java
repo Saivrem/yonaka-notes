@@ -1,7 +1,7 @@
 package org.dustyroom.notes.be.models;
 
 public enum StrokeSize {
-    THIN("Thin", 3), MEDIUM("Medium", 8), THICK("Thick", 16);
+    THIN("Thin", 2), MEDIUM("Medium", 3), THICK("Thick", 5);
 
     public static final StrokeSize DEFAULT = THIN;
 

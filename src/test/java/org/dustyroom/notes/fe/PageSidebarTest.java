@@ -9,6 +9,8 @@ import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.junit.jupiter.api.io.TempDir;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.PrintResolution;
+import org.dustyroom.notes.be.models.SheetSize;
 import java.awt.Component;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -160,6 +162,28 @@ class PageSidebarTest {
             assertEquals(Paper.DOTS, canvas.notebook().paper(0));
             assertEquals(Paper.GRID, canvas.notebook().paper(1));
             assertEquals(Paper.PLAIN, canvas.notebook().paper(2));
+        });
+    }
+
+    @Test
+    void sizedSheetBecomesActiveAndPlusInheritsItsPrintSize() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane root = new JRootPane();
+            files = NotebookWindow.installEditor(root);
+            canvas = EditorComponents.find(root, PageCanvas.class);
+            files.appendSizedPage(null);
+            assertEquals(1, canvas.notebook().pageCount());
+        });
+        navigate(() -> files.appendSizedPage(SheetSize.millimetres(25.4, 50.8, 150)));
+        navigate(files::appendPage);
+        SwingUtilities.invokeAndWait(() -> {
+            Notebook notebook = canvas.notebook();
+            assertEquals(2, notebook.currentIndex());
+            assertNull(notebook.resolution(0));
+            assertEquals(PrintResolution.dpi(150), notebook.resolution(1));
+            assertEquals(PrintResolution.dpi(150), notebook.resolution(2));
+            assertEquals(150, canvas.page().getWidth());
+            assertEquals(300, canvas.page().getHeight());
         });
     }
 

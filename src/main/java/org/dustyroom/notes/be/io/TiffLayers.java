@@ -8,6 +8,7 @@ import java.util.*;
 import javax.imageio.stream.FileImageInputStream;
 import javax.imageio.stream.FileImageOutputStream;
 import javax.imageio.stream.ImageInputStream;
+import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 
@@ -23,14 +24,14 @@ public final class TiffLayers {
     static final String ORIGINAL = FORMAT + "Original ";
 
     public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault, int density,
-                       long original, ImagePlacement placement) {
+                       long original, ImagePlacement placement, PrintResolution resolution) {
         boolean layered() {
             return background != 0;
         }
     }
 
     private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height, int density,
-                             long originalField, long original) { }
+                             long originalField, long original, PrintResolution resolution) { }
 
     private TiffLayers() { }
 
@@ -77,12 +78,12 @@ public final class TiffLayers {
                             placement = new ImagePlacement(Integer.parseInt(values[0]), Integer.parseInt(values[1]),
                                     Integer.parseInt(values[2]), Integer.parseInt(values[3]));
                         }
-                        pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement));
+                        pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement, dir.resolution()));
                     } catch (IllegalArgumentException failure) {
                         throw new IOException("Invalid Yonaka paper settings", failure);
                     }
                 } else {
-                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT));
+                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.resolution()));
                 }
                 offset = dir.next();
             }
@@ -169,6 +170,11 @@ public final class TiffLayers {
         long width = 0;
         long height = 0;
         int density = 1;
+        int unit = 2; // TIFF defaults to inches when ResolutionUnit is absent.
+        long xNumerator = 0;
+        long xDenominator = 0;
+        long yNumerator = 0;
+        long yDenominator = 0;
         for (int i = 0; i < entries; i++) {
             in.seek(offset + 2L + 12L * i);
             int tag = in.readUnsignedShort();
@@ -184,6 +190,19 @@ public final class TiffLayers {
                     width = size;
                 } else {
                     height = size;
+                }
+            }
+            if (tag == 296 && type == 3 && count == 1) {
+                unit = (int) (in.getByteOrder() == ByteOrder.LITTLE_ENDIAN ? value & 0xffff : value >>> 16);
+            }
+            if ((tag == 282 || tag == 283) && type == 5 && count == 1 && value >= 8 && value <= in.length() - 8) {
+                in.seek(value);
+                if (tag == 282) {
+                    xNumerator = in.readUnsignedInt();
+                    xDenominator = in.readUnsignedInt();
+                } else {
+                    yNumerator = in.readUnsignedInt();
+                    yDenominator = in.readUnsignedInt();
                 }
             }
             if (tag == ORIGINAL_IFD && type == 4 && count == 1) {
@@ -203,6 +222,10 @@ public final class TiffLayers {
                 description = new String(bytes, StandardCharsets.US_ASCII).stripTrailing().replace("\0", "");
             }
         }
-        return new Directory(offset, nextField, next, children, description, width, height, density, originalField, original);
+        PrintResolution resolution = null;
+        if ((unit == 2 || unit == 3) && xNumerator > 0 && xDenominator > 0 && yNumerator > 0 && yDenominator > 0) {
+            resolution = new PrintResolution(xNumerator, xDenominator, yNumerator, yDenominator, unit);
+        }
+        return new Directory(offset, nextField, next, children, description, width, height, density, originalField, original, resolution);
     }
 }

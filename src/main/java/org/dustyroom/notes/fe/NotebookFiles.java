@@ -7,6 +7,7 @@ import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.ImagePlacement;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
@@ -212,6 +213,16 @@ final class NotebookFiles extends JMenu {
 
     void appendPage() {
         appendPage(false);
+    }
+
+    void appendSizedPage(SheetSize size) {
+        if (size != null && isEnabled()) {
+            Notebook notebook = page.notebook();
+            run("append page to", currentPath, () -> {
+                notebook.append(size);
+                return notebook;
+            }, page::showNotebook);
+        }
     }
 
     void appendPage(boolean samePaper) {

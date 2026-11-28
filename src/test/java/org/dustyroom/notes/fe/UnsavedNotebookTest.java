@@ -1,0 +1,118 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Color;
+import java.awt.event.MouseEvent;
+import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javax.swing.*;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class UnsavedNotebookTest {
+    @TempDir Path directory;
+    private NotebookFiles files;
+    private PageCanvas page;
+    private Path openPath;
+    private Path savePath;
+    private NotebookFiles.Decision decision = NotebookFiles.Decision.CANCEL;
+    private int prompts;
+    private boolean quit;
+    private String error;
+
+    private void installAndDraw() {
+        JRootPane root = new JRootPane();
+        files = NotebookWindow.installEditor(root, () -> openPath, () -> savePath, message -> error = message,
+                () -> {
+                    prompts++;
+                    return decision;
+                }, () -> quit = true);
+        JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
+        page = (PageCanvas) scroll.getViewport().getView();
+        page.setSize(page.getPreferredSize());
+        for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+            page.dispatchEvent(new MouseEvent(page, type, 0, 0, 3, 4, 1, false, MouseEvent.BUTTON1));
+        }
+    }
+
+    @Test
+    void cancelledActionsKeepInkAndDiscardCreatesACleanNotebook() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            installAndDraw();
+            files.getItem(0).doClick();
+            files.requestQuit();
+            files.getItem(1).doClick();
+            assertEquals(2, prompts);
+            openPath = directory.resolve("another.tif");
+            files.getItem(1).doClick();
+            assertEquals(3, prompts);
+            decision = NotebookFiles.Decision.SAVE;
+            files.requestQuit(); // Cancel the save picker.
+            assertFalse(quit);
+            assertTrue(page.notebook().isModified());
+            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(3, 4));
+
+            decision = NotebookFiles.Decision.DISCARD;
+            files.getItem(0).doClick();
+            assertFalse(page.notebook().isModified());
+            assertEquals(Color.WHITE.getRGB(), page.page().getRGB(3, 4));
+            files.requestQuit();
+            assertTrue(quit);
+            assertEquals(5, prompts);
+        });
+    }
+
+    @Test
+    void quitWaitsForSuccessfulSaveAndCanRetryAfterFailure() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            installAndDraw();
+            decision = NotebookFiles.Decision.SAVE;
+            savePath = directory.resolve("missing/failed.tif");
+        });
+        runAndWait(() -> files.requestQuit());
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(quit);
+            assertTrue(page.notebook().isModified());
+            assertNotNull(error);
+            savePath = directory.resolve("retry.tif");
+        });
+        runAndWait(() -> files.requestQuit());
+        assertTrue(quit);
+        assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).page().getRGB(3, 4));
+    }
+
+    @Test
+    void failedOpenAfterDiscardKeepsNotebookModified() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            installAndDraw();
+            decision = NotebookFiles.Decision.DISCARD;
+            openPath = directory.resolve("missing.tif");
+        });
+        runAndWait(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(page.notebook().isModified());
+            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(3, 4));
+            assertNotNull(error);
+        });
+    }
+
+    private void runAndWait(Runnable action) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> {
+            files.addPropertyChangeListener("enabled", event -> {
+                if (files.isEnabled()) {
+                    done.countDown();
+                }
+            });
+            action.run();
+            assertFalse(files.isEnabled());
+            files.requestQuit();
+            assertFalse(quit);
+        });
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> assertTrue(files.isEnabled()));
+    }
+}

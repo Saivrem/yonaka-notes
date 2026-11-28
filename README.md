@@ -8,6 +8,8 @@ Click the page to place a black dot, or hold the primary mouse button and drag t
 
 Choose **File → Save** to write the current page as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves. To save the displayed page of a multipage TIFF, choose a new filename with **Save As…**.
 
+Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have drawn on the page. Cancelling a file picker or a failed save leaves the notebook open.
+
 ## Run from source
 
 Install JDK 25 and run the Gradle wrapper from the repository root.

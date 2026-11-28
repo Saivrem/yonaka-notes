@@ -30,7 +30,9 @@ Choose **Pencil** for a narrow graphite-gray line. Pressure changes its darkness
 
 Choose black, red or blue on the toolbar, or choose **Другой цвет…** for a custom color. **Непрозрачность, %** sets pen or pencil opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. Each drawing tool remembers its color and opacity while the editor is open. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
 
-Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for completed pen and eraser gestures on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit.
+Choose **Выделение** (the dashed rectangle beside the eraser), then drag around the ink with the mouse or pen. Drag from inside the frame to preview the move and release to place it. Drag from outside to select another region. Press Esc during a drag to cancel. The paper stays in place. Transparent areas leave destination ink visible, and content beyond the page edge is clipped. One Undo restores the whole move, including clipped ink.
+
+Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for completed ink gestures and selection moves on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit. A single large move can temporarily exceed this limit so that Undo can restore all clipped ink.
 
 ## Run from source
 

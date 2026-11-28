@@ -46,6 +46,7 @@ final class PenToolbar extends JPanel {
         colors.add(opacity);
         add(colors);
         ButtonGroup toolSelection = new ButtonGroup();
+        JComboBox<StrokeSize> size = new JComboBox<>(StrokeSize.values());
         for (DrawingTool tool : DrawingTool.values()) {
             String name = switch (tool) {
                 case PEN -> "Pen";
@@ -64,6 +65,7 @@ final class PenToolbar extends JPanel {
             button.getAccessibleContext().setAccessibleName(name);
             button.addActionListener(event -> {
                 page.selectTool(tool);
+                size.setEnabled(true);
                 opacity.setModel(new SpinnerNumberModel(page.opacity(), 0, tool.maximumOpacity, 1));
                 for (Component control : colors.getComponents()) {
                     control.setEnabled(tool != DrawingTool.ERASER);
@@ -73,7 +75,32 @@ final class PenToolbar extends JPanel {
             toolSelection.add(button);
             tools.add(button);
         }
-        JComboBox<StrokeSize> size = new JComboBox<>(StrokeSize.values());
+        JToggleButton select = new JToggleButton(new Icon() {
+            public int getIconWidth() { return 20; }
+            public int getIconHeight() { return 16; }
+            public void paintIcon(Component component, Graphics graphics, int x, int y) {
+                Graphics2D border = (Graphics2D) graphics.create();
+                try {
+                    border.setColor(component.getForeground());
+                    border.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+                            new float[]{3, 2}, 0));
+                    border.drawRect(x + 1, y + 1, 17, 13);
+                } finally {
+                    border.dispose();
+                }
+            }
+        });
+        select.setToolTipText("Выделение");
+        select.getAccessibleContext().setAccessibleName("Выделение");
+        select.addActionListener(event -> {
+            page.selectInk();
+            size.setEnabled(false);
+            for (Component control : colors.getComponents()) {
+                control.setEnabled(false);
+            }
+        });
+        toolSelection.add(select);
+        tools.add(select);
         size.setSelectedItem(StrokeSize.DEFAULT);
         size.addActionListener(event -> page.setPenWidth(((StrokeSize) size.getSelectedItem()).maximum()));
         JLabel label = new JLabel("Size");

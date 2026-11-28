@@ -5,6 +5,7 @@ import org.dustyroom.notes.be.services.PaperRenderer;
 import java.util.List;
 import org.dustyroom.notes.be.io.TiffLayers;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -292,6 +293,28 @@ public final class Notebook implements AutoCloseable {
         }
     }
 
+    public void moveInk(Rectangle selection, int dx, int dy) {
+        Rectangle source = selection.intersection(page.getRaster().getBounds());
+        if (source.isEmpty() || (dx == 0 && dy == 0)) {
+            return;
+        }
+        finishGesture();
+        BufferedImage target = page;
+        if (page.getTransparency() != java.awt.Transparency.TRANSLUCENT
+                || page.getColorModel() instanceof java.awt.image.IndexColorModel) {
+            target = RasterImages.withAlpha(page);
+        }
+        InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
+        InkHistory.Edit move = new InkHistory.Edit(history.revision, ++sequence);
+        move.prepareMove(target, source, dx, dy);
+        if (!move.tiles.isEmpty()) {
+            move.apply(target, true);
+            page = target;
+            cache.put(current, target);
+            commitEdit(move);
+        }
+    }
+
     public void beginGesture() {
         finishGesture();
         InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
@@ -303,17 +326,25 @@ public final class Notebook implements AutoCloseable {
             return;
         }
         if (gesture.finish(page)) {
-            histories.get(current).commit(gesture);
-            dirty.add(current);
-            while (historyBytes() > HISTORY_LIMIT) {
-                histories.values()
-                         .stream()
-                         .max(java.util.Comparator.comparingLong(history -> history.bytes))
-                         .orElseThrow()
-                         .trim();
-            }
+            commitEdit(gesture);
         }
         gesture = null;
+    }
+
+    private void commitEdit(InkHistory.Edit edit) {
+        histories.get(current).commit(edit);
+        dirty.add(current);
+        // Even a move larger than the normal budget must remain undoable in one step.
+        long limit = Math.max(HISTORY_LIMIT, histories.get(current).undo.peekLast() == edit ? edit.bytes : 0);
+        while (historyBytes() > limit) {
+            histories.values()
+                     .stream()
+                     .filter(history -> history.undo.peekLast() != edit || history.undo.size() > 1)
+                     .filter(history -> history.bytes > 0)
+                     .max(java.util.Comparator.comparingLong(history -> history.bytes))
+                     .orElseThrow()
+                     .trim();
+        }
     }
 
     long historyBytes() {

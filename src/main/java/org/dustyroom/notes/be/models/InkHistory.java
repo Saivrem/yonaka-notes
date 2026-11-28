@@ -1,6 +1,8 @@
 package org.dustyroom.notes.be.models;
 
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import org.dustyroom.notes.be.services.InkMove;
 import java.awt.image.DataBuffer;
 import java.awt.image.WritableRaster;
 import java.util.ArrayDeque;
@@ -64,6 +66,36 @@ final class InkHistory {
                 return false;
             });
             return !tiles.isEmpty();
+        }
+
+        // Prepare against the unchanged page so overlapping moves always read the original ink.
+        void prepareMove(BufferedImage page, Rectangle source, int dx, int dy) {
+            Rectangle destination = new Rectangle(source);
+            destination.translate(dx, dy);
+            destination = destination.intersection(page.getRaster().getBounds());
+            prepareTiles(page, source, source, destination, dx, dy, false);
+            prepareTiles(page, destination, source, destination, dx, dy, true);
+        }
+
+        private void prepareTiles(BufferedImage page, Rectangle area, Rectangle source, Rectangle destination,
+                                  int dx, int dy, boolean skipSourceTiles) {
+            if (area.isEmpty()) {
+                return;
+            }
+            for (int y = area.y / TILE * TILE; y < area.getMaxY(); y += TILE) {
+                for (int x = area.x / TILE * TILE; x < area.getMaxX(); x += TILE) {
+                    if (skipSourceTiles && source.intersects(x, y, TILE, TILE)) {
+                        continue;
+                    }
+                    Tile tile = new Tile(page, x, y);
+                    Rectangle bounds = new Rectangle(x, y, tile.width, tile.height);
+                    tile.after = InkMove.render(page, bounds, source, destination, dx, dy);
+                    if (!Objects.deepEquals(tile.samples(tile.before), tile.samples(tile.after))) {
+                        tiles.put((long) y * page.getWidth() + x, tile);
+                        bytes += tile.bytes() * 2;
+                    }
+                }
+            }
         }
 
         void apply(BufferedImage page, boolean forward) {

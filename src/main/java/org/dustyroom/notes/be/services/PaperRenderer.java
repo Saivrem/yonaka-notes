@@ -17,6 +17,11 @@ public final class PaperRenderer {
     }
 
     public static void paint(Graphics2D graphics, BufferedImage ink, BufferedImage background, Paper paper, int width, int height, int density) {
+        paintBackground(graphics, background, paper, width, height, density);
+        graphics.drawImage(ink, 0, 0, width, height, null);
+    }
+
+    public static void paintBackground(Graphics2D graphics, BufferedImage background, Paper paper, int width, int height, int density) {
         if (density > 1) {
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         }
@@ -25,7 +30,6 @@ public final class PaperRenderer {
         } else {
             graphics.drawImage(background, 0, 0, width, height, null);
         }
-        graphics.drawImage(ink, 0, 0, width, height, null);
     }
 
     public static BufferedImage fitImage(BufferedImage source, int width, int height) {

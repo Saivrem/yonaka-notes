@@ -52,18 +52,20 @@ class ImagePaperTest {
                 assertEquals(Color.WHITE.getRGB(), guide.getRGB(119, 110));
 
                 canvas.setPenWidth(5);
-                JScrollPane scroll = new JScrollPane(canvas);
+                PageWorkspace workspace = new PageWorkspace(canvas);
+                JScrollPane scroll = new JScrollPane(workspace);
                 for (int width : new int[]{300, 100}) {
                     scroll.setSize(width, 90);
                     scroll.doLayout();
                     scroll.getViewport().doLayout();
-                    assertEquals(scroll.getViewport().getWidth(), canvas.getWidth());
+                    workspace.doLayout();
+                    assertEquals(scroll.getViewport().getWidth(), canvas.getWidth() + 2 * canvas.getX());
                     assertEquals(Math.round(canvas.getWidth() * 160.0 / 120), canvas.getHeight());
                     assertTrue(scroll.getVerticalScrollBar().isVisible());
                     assertFalse(scroll.getHorizontalScrollBar().isVisible());
                     scroll.getViewport().setViewPosition(new Point(0, 20));
-                    Point mark = SwingUtilities.convertPoint(scroll.getViewport(), canvas.getWidth() / 2,
-                            (int) Math.ceil(80 * canvas.scale()) - 20, canvas);
+                    Point mark = SwingUtilities.convertPoint(scroll.getViewport(), canvas.getX() + canvas.getWidth() / 2,
+                            canvas.getY() + (int) Math.ceil(80 * canvas.scale()) - 20, canvas);
                     canvas.beginStroke(mark, 1);
                     canvas.endStroke(mark);
                 }

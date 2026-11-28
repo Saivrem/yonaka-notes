@@ -72,11 +72,11 @@ public final class NotebookWindow {
         JLabel position = new JLabel("", JLabel.TRAILING);
         position.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 10));
         JPanel editor = new JPanel(new BorderLayout());
-        JScrollPane scroll = new JScrollPane(page, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getViewport().setBackground(editor.getBackground());
-        editor.add(scroll);
-        editor.add(new PenToolbar(page, files, () -> NotebookFiles.chooseImage(root)), BorderLayout.NORTH);
+        PageWorkspace workspace = new PageWorkspace(page);
+        editor.add(new JScrollPane(workspace));
+        PenToolbar toolbar = new PenToolbar(page, files, () -> NotebookFiles.chooseImage(root));
+        toolbar.add(new ZoomControl(workspace), BorderLayout.EAST);
+        editor.add(toolbar, BorderLayout.NORTH);
         editor.add(position, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
         if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {

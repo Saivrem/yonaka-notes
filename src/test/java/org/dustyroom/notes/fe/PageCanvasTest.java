@@ -24,7 +24,7 @@ class PageCanvasTest {
         SwingUtilities.invokeAndWait(() -> {
             BufferedImage page = RasterImages.filled(24, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
-            canvas.setSize(48, 20);
+            canvas.setSize(48, 16);
             canvas.setPenWidth(1);
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 2, 4);
@@ -52,7 +52,7 @@ class PageCanvasTest {
         SwingUtilities.invokeAndWait(() -> {
             BufferedImage page = RasterImages.filled(8, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
-            canvas.setSize(12, 20);
+            canvas.setSize(12, 12);
             canvas.setPenWidth(1);
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 0, 15);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 3, 3);

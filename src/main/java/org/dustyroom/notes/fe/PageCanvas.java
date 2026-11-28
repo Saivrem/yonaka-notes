@@ -9,16 +9,13 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
-import javax.swing.JViewport;
-import javax.swing.Scrollable;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
 
-final class PageCanvas extends JComponent implements Scrollable {
+final class PageCanvas extends JComponent {
     private Notebook notebook;
     private Point previous;
     private int penWidth = StrokeSize.DEFAULT.maximum();
@@ -92,44 +89,15 @@ final class PageCanvas extends JComponent implements Scrollable {
 
     @Override
     public Dimension getPreferredSize() {
-        int width = page().getWidth();
-        if (getParent() instanceof JViewport viewport && viewport.getExtentSize().width > 0) {
-            width = viewport.getExtentSize().width;
-        }
-        return new Dimension(width, scaledHeight(width));
-    }
-
-    private int scaledHeight(int width) {
-        return Math.max(1, (int) Math.round((double) width / page().getWidth() * page().getHeight()));
+        return new Dimension(page().getWidth(), page().getHeight());
     }
 
     double scale() {
         return (double) getWidth() / page().getWidth();
     }
 
-    @Override
-    public Dimension getPreferredScrollableViewportSize() {
-        return getPreferredSize();
-    }
-
-    @Override
-    public boolean getScrollableTracksViewportWidth() {
-        return true;
-    }
-
-    @Override
-    public boolean getScrollableTracksViewportHeight() {
-        return false;
-    }
-
-    @Override
-    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
-        return 16;
-    }
-
-    @Override
-    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
-        return orientation == SwingConstants.VERTICAL ? visible.height : visible.width;
+    private double verticalScale() {
+        return (double) getHeight() / page().getHeight();
     }
 
     void setNativeInput(boolean enabled) {
@@ -142,7 +110,7 @@ final class PageCanvas extends JComponent implements Scrollable {
         stroke = null;
         previous = null;
         if (isEnabled() && point.x >= 0 && point.x < getWidth()
-                && point.y >= 0 && point.y < scaledHeight(getWidth())) {
+                && point.y >= 0 && point.y < getHeight()) {
             stroke = new InkPen(eraserSelected);
             strokeWidth = penWidth;
             previous = pagePoint(point);
@@ -174,7 +142,7 @@ final class PageCanvas extends JComponent implements Scrollable {
 
     private Point pagePoint(Point point) {
         double scale = scale();
-        return new Point((int) Math.floor(point.x / scale), (int) Math.floor(point.y / scale));
+        return new Point((int) Math.floor(point.x / scale), (int) Math.floor(point.y / verticalScale()));
     }
 
     private void drawTo(Point next, double width) {
@@ -184,9 +152,9 @@ final class PageCanvas extends JComponent implements Scrollable {
         dirty.grow(strokeWidth / 2 + 1, strokeWidth / 2 + 1);
         double scale = scale();
         int left = (int) Math.floor(dirty.x * scale);
-        int top = (int) Math.floor(dirty.y * scale);
+        int top = (int) Math.floor(dirty.y * verticalScale());
         repaint(left, top, (int) Math.ceil(dirty.getMaxX() * scale) - left,
-                (int) Math.ceil(dirty.getMaxY() * scale) - top);
+                (int) Math.ceil(dirty.getMaxY() * verticalScale()) - top);
         previous = next;
         previousWidth = width;
     }
@@ -196,7 +164,7 @@ final class PageCanvas extends JComponent implements Scrollable {
         super.paintComponent(graphics);
         Graphics2D sheet = (Graphics2D) graphics.create();
         try {
-            sheet.scale(scale(), scale());
+            sheet.scale(scale(), verticalScale());
             PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight());
         } finally {
             sheet.dispose();

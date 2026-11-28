@@ -1,8 +1,6 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.*;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.nio.file.Path;
 import java.util.function.Supplier;
 import javax.swing.*;
@@ -79,21 +77,7 @@ final class PenToolbar extends JPanel {
         files.addPropertyChangeListener("enabled", event -> syncPaper.run());
         syncPaper.run();
 
-        JLabel zoom = new JLabel();
-        Runnable updateZoom = () -> zoom.setText("%d%%".formatted(Math.round(page.scale() * 100)));
-        page.addPropertyChangeListener("page", event -> {
-            syncPaper.run();
-            updateZoom.run();
-        });
-        page.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent event) {
-                updateZoom.run();
-            }
-        });
-        updateZoom.run();
-        zoom.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 10));
-        add(zoom, BorderLayout.EAST);
+        page.addPropertyChangeListener("page", event -> syncPaper.run());
     }
 
     private static void placeholder(JPanel tools, String glyph, String name) {

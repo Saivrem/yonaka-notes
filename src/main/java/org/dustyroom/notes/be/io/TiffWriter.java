@@ -59,10 +59,11 @@ public final class TiffWriter {
             parameters.setCompressionType("Deflate");
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
+                int density = notebook.density(index);
                 BufferedImage ink = notebook.readPage(index);
                 BufferedImage paper = notebook.readBackground(index);
                 if (paper == null) {
-                    paper = PaperRenderer.render(notebook.paper(index), ink.getWidth(), ink.getHeight());
+                    paper = PaperRenderer.render(notebook.paper(index), ink.getWidth(), ink.getHeight(), density);
                 }
                 BufferedImage composite = new BufferedImage(ink.getWidth(), ink.getHeight(), BufferedImage.TYPE_INT_RGB);
                 Graphics2D graphics = composite.createGraphics();
@@ -73,9 +74,9 @@ public final class TiffWriter {
                     graphics.dispose();
                 }
                 String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.defaultPaper().name();
-                writeImage(writer, parameters, composite, description, true, index == 0 ? id : null);
-                writeImage(writer, parameters, paper, TiffLayers.PAPER, false, null);
-                writeImage(writer, parameters, ink, TiffLayers.INK, false, null);
+                writeImage(writer, parameters, composite, description, density, index == 0 ? id : null);
+                writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null);
+                writeImage(writer, parameters, ink, TiffLayers.INK, 0, null);
             }
             writer.endWriteSequence();
         } finally {
@@ -84,12 +85,16 @@ public final class TiffWriter {
     }
 
     private static void writeImage(ImageWriter writer, ImageWriteParam params, BufferedImage image,
-                                   String description, boolean composite, UUID id) throws IOException {
+                                   String description, int compositeDensity, UUID id) throws IOException {
         IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), params);
         TIFFDirectory directory = TIFFDirectory.createFromMetadata(metadata);
         TIFFTag name = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_IMAGE_DESCRIPTION);
         directory.addTIFFField(new TIFFField(name, TIFFTag.TIFF_ASCII, 1, new String[]{description}));
-        if (composite) {
+        if (compositeDensity > 1) {
+            TIFFTag density = new TIFFTag("YonakaRasterDensity", TiffLayers.RASTER_DENSITY, 1 << TIFFTag.TIFF_LONG);
+            directory.addTIFFField(new TIFFField(density, TIFFTag.TIFF_LONG, 1, new long[]{compositeDensity}));
+        }
+        if (compositeDensity > 0) {
             TIFFTag children = new TIFFTag("SubIFDs", TiffLayers.SUB_IFDS, 1 << TIFFTag.TIFF_LONG);
             directory.addTIFFField(new TIFFField(children, TIFFTag.TIFF_LONG, 2, new long[2]));
         }
@@ -100,10 +105,10 @@ public final class TiffWriter {
         writer.writeToSequence(new IIOImage(image, null, metadata), params);
     }
 
-    public static long stageInk(BufferedImage ink, Path target) throws IOException {
+    public static long stageRaster(BufferedImage image, Path target) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "yonaka-stage-", ".tif");
         try {
-            if (!ImageIO.write(ink, "TIFF", temporary.toFile())) {
+            if (!ImageIO.write(image, "TIFF", temporary.toFile())) {
                 throw new IOException("No TIFF writer available");
             }
             long offset = TiffLayers.read(temporary).getFirst().image();

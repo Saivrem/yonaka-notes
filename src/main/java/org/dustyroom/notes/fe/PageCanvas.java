@@ -4,6 +4,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.geom.Point2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -89,14 +90,20 @@ final class PageCanvas extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(page().getWidth(), page().getHeight());
+        int density = density();
+        return new Dimension(Math.ceilDiv(page().getWidth(), density), Math.ceilDiv(page().getHeight(), density));
     }
 
-    private Rectangle pageBounds() {
-        int width = page().getWidth();
-        int height = page().getHeight();
-        return new Rectangle(Math.max(0, (getWidth() - width) / 2),
-                Math.max(0, (getHeight() - height) / 2), width, height);
+    int density() {
+        return notebook.density(notebook.currentIndex());
+    }
+
+    double scale() {
+        return (double) getWidth() / page().getWidth();
+    }
+
+    private double verticalScale() {
+        return (double) getHeight() / page().getHeight();
     }
 
     void setNativeInput(boolean enabled) {
@@ -105,25 +112,26 @@ final class PageCanvas extends JComponent {
         previous = null;
     }
 
-    void beginStroke(Point point, double pressure) {
+    void beginStroke(Point2D point, double pressure) {
         stroke = null;
         previous = null;
-        if (isEnabled() && pageBounds().contains(point)) {
+        if (isEnabled() && point.getX() >= 0 && point.getX() < getWidth()
+                && point.getY() >= 0 && point.getY() < getHeight()) {
             stroke = new InkPen(eraserSelected);
             strokeWidth = penWidth;
             previous = pagePoint(point);
-            previousWidth = InkPen.diameter(strokeWidth, pressure);
+            previousWidth = InkPen.diameter(strokeWidth, pressure) * density();
             drawTo(previous, previousWidth);
         }
     }
 
-    void continueStroke(Point point, double pressure) {
+    void continueStroke(Point2D point, double pressure) {
         if (previous != null) {
-            drawTo(pagePoint(point), InkPen.diameter(strokeWidth, pressure));
+            drawTo(pagePoint(point), InkPen.diameter(strokeWidth, pressure) * density());
         }
     }
 
-    void endStroke(Point point) {
+    void endStroke(Point2D point) {
         if (previous != null) {
             drawTo(pagePoint(point), previousWidth);
             finishStroke();
@@ -138,19 +146,21 @@ final class PageCanvas extends JComponent {
         }
     }
 
-    private Point pagePoint(Point point) {
-        Rectangle bounds = pageBounds();
-        return new Point(point.x - bounds.x, point.y - bounds.y);
+    private Point pagePoint(Point2D point) {
+        double scale = scale();
+        return new Point((int) Math.floor(point.getX() / scale), (int) Math.floor(point.getY() / verticalScale()));
     }
 
     private void drawTo(Point next, double width) {
         notebook.stroke(stroke, previous, next, previousWidth, width);
-        Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
-        dirty.grow(strokeWidth / 2 + 1, strokeWidth / 2 + 1);
-        dirty.translate(bounds.x, bounds.y);
-        repaint(dirty);
+        dirty.grow(strokeWidth * density() / 2 + 1, strokeWidth * density() / 2 + 1);
+        double scale = scale();
+        int left = (int) Math.floor(dirty.x * scale);
+        int top = (int) Math.floor(dirty.y * verticalScale());
+        repaint(left, top, (int) Math.ceil(dirty.getMaxX() * scale) - left,
+                (int) Math.ceil(dirty.getMaxY() * verticalScale()) - top);
         previous = next;
         previousWidth = width;
     }
@@ -158,10 +168,10 @@ final class PageCanvas extends JComponent {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        Rectangle bounds = pageBounds();
-        Graphics2D sheet = (Graphics2D) graphics.create(bounds.x, bounds.y, bounds.width, bounds.height);
+        Graphics2D sheet = (Graphics2D) graphics.create();
         try {
-            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), bounds.width, bounds.height);
+            sheet.scale(scale(), verticalScale());
+            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight(), density());
         } finally {
             sheet.dispose();
         }

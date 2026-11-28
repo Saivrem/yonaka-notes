@@ -105,8 +105,8 @@ class NotebookWindowTest {
         clickAndWait(root, 1, "Open…");
         SwingUtilities.invokeAndWait(() -> {
             BufferedImage reopened = currentPage(root);
-            assertEquals(480, reopened.getWidth());
-            assertEquals(640, reopened.getHeight());
+            assertEquals(960, reopened.getWidth());
+            assertEquals(1280, reopened.getHeight());
             assertEquals(Color.BLACK.getRGB(), reopened.getRGB(5, 7));
             assertEquals(Color.BLUE.getRGB(), reopened.getRGB(6, 7));
         });

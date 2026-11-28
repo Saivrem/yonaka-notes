@@ -20,16 +20,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PageCanvasTest {
     @Test
-    void mapsCenteredPaperAndConnectsSparseEventsThroughRelease() throws Exception {
+    void mapsDoubleWidthPaperAndConnectsSparseEventsThroughRelease() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             BufferedImage page = RasterImages.filled(24, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
-            canvas.setSize(44, 20);
+            canvas.setSize(48, 16);
             canvas.setPenWidth(1);
 
-            pointer(canvas, MOUSE_PRESSED, BUTTON1, 11, 8);
-            pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 24, 8);
-            pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 8);
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 2, 4);
+            pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 24, 4);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 40, 4);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 32, 8);
 
             for (int x = 2; x < 20; x++) {
@@ -39,8 +39,8 @@ class PageCanvasTest {
             assertTrue((page.getRGB(20, 2) & 255) < 64);
             assertEquals(Color.WHITE.getRGB(), page.getRGB(21, 2));
 
-            pointer(canvas, MOUSE_PRESSED, BUTTON1, 15, 12);
-            pointer(canvas, MOUSE_RELEASED, BUTTON1, 15, 12);
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 12);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 10, 12);
             assertEquals(255 * (1 - Math.PI / 4), page.getRGB(5, 6) & 255, 10);
             assertEquals(Color.WHITE.getRGB(), page.getRGB(5, 5));
             assertEquals(Color.WHITE.getRGB(), page.getRGB(6, 6));
@@ -54,7 +54,7 @@ class PageCanvasTest {
             PageCanvas canvas = new PageCanvas(new Notebook(page));
             canvas.setSize(12, 12);
             canvas.setPenWidth(1);
-            pointer(canvas, MOUSE_PRESSED, BUTTON1, 0, 0);
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 0, 15);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 3, 3);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 3, 3);
             pointer(canvas, MOUSE_PRESSED, BUTTON3, 3, 3);
@@ -87,11 +87,11 @@ class PageCanvasTest {
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 30);
             width.setSelectedItem(StrokeSize.THIN);
 
-            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 10));
-            assertEquals(128, canvas.page().getRGB(20, 9) >>> 24, 1);
-            assertEquals(128, canvas.page().getRGB(20, 11) >>> 24, 1);
-            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 32));
-            assertEquals(0, canvas.page().getRGB(20, 33));
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(40, 20));
+            assertEquals(128, canvas.page().getRGB(40, 18) >>> 24, 1);
+            assertEquals(128, canvas.page().getRGB(40, 22) >>> 24, 1);
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(40, 64));
+            assertEquals(0, canvas.page().getRGB(40, 66));
         });
     }
 

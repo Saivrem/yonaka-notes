@@ -19,12 +19,15 @@ import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 public final class Notebook implements AutoCloseable {
+    public static final int NEW_PAGE_DENSITY = 2;
+    private final Set<Integer> densePages = new HashSet<>();
     private UUID id = UUID.randomUUID();
     private final Map<Integer, Paper> papers = new HashMap<>();
     private Paper defaultPaper = Paper.PLAIN;
     private List<TiffLayers.Page> layout = List.of();
     private final Map<Integer, StoredPage> backgrounds = new HashMap<>();
     private final Map<Integer, BufferedImage> backgroundCache = new HashMap<>();
+    private final Map<Integer, StoredPage> stagedBackgrounds = new HashMap<>();
     private Path source;
     private int count;
     private int current;
@@ -37,6 +40,17 @@ public final class Notebook implements AutoCloseable {
     public Notebook(BufferedImage page) {
         this(null, 1, page);
         dirty.add(0);
+    }
+
+    public static Notebook blank(int width, int height) {
+        Notebook notebook = new Notebook(RasterImages.blank(Math.multiplyExact(width, NEW_PAGE_DENSITY),
+                Math.multiplyExact(height, NEW_PAGE_DENSITY)));
+        notebook.densePages.add(0);
+        return notebook;
+    }
+
+    public int density(int index) {
+        return densePages.contains(index) ? NEW_PAGE_DENSITY : 1;
     }
 
     public Notebook(Path source, int count, BufferedImage first) {
@@ -66,9 +80,14 @@ public final class Notebook implements AutoCloseable {
 
     public void attachLayers(List<TiffLayers.Page> pages) {
         layout = pages;
+        densePages.clear();
         backgrounds.clear();
         for (int i = 0; i < pages.size(); i++) {
-            long offset = pages.get(i).background();
+            TiffLayers.Page layer = pages.get(i);
+            if (layer.density() == NEW_PAGE_DENSITY) {
+                densePages.add(i);
+            }
+            long offset = layer.background();
             if (offset != 0) {
                 backgrounds.put(i, new StoredPage(source, i, offset));
             }
@@ -93,7 +112,20 @@ public final class Notebook implements AutoCloseable {
         return image == null && stored != null ? stored.read(0) : image;
     }
 
+    public void setImagePaper(BufferedImage image) {
+        if (image.getWidth() != page.getWidth() || image.getHeight() != page.getHeight()) {
+            throw new IllegalArgumentException("Background must match the sheet dimensions");
+        }
+        papers.put(current, Paper.IMAGE);
+        backgrounds.remove(current);
+        backgroundCache.put(current, image);
+        modified = true;
+    }
+
     public void applyPaper(Paper preset) {
+        if (preset == Paper.IMAGE) {
+            throw new IllegalArgumentException("An image is specific to its sheet");
+        }
         boolean changed = defaultPaper != preset || papers.values().stream().anyMatch(paper -> paper != preset);
         if (changed) {
             defaultPaper = preset;
@@ -105,6 +137,9 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void setPaper(int index, Paper preset) {
+        if (preset == Paper.IMAGE) {
+            throw new IllegalArgumentException("Use setImagePaper to supply the background");
+        }
         if (paper(index) != preset) {
             papers.put(index, preset);
             backgrounds.remove(index);
@@ -198,8 +233,22 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void append() throws IOException {
-        BufferedImage blank = RasterImages.blank(page.getWidth(), page.getHeight());
+        int factor = NEW_PAGE_DENSITY / density(current);
+        if ((long) page.getWidth() * page.getHeight() > Integer.MAX_VALUE / (factor * factor)) {
+            throw new IOException("Page is too large for a double-resolution raster");
+        }
+        appendBlank(page.getWidth() * factor, page.getHeight() * factor);
+    }
+
+    public void appendImage(BufferedImage paper) throws IOException {
+        appendBlank(paper.getWidth(), paper.getHeight());
+        setImagePaper(paper);
+    }
+
+    private void appendBlank(int width, int height) throws IOException {
+        BufferedImage blank = RasterImages.blank(width, height);
         activate(count, blank);
+        densePages.add(current);
         count++;
         dirty.add(current);
         modified = true;
@@ -211,7 +260,12 @@ public final class Notebook implements AutoCloseable {
                 continue;
             }
             if (dirty.contains(cached)) {
-                stage(cached);
+                stage(cached, cache.get(cached), staged);
+                dirty.remove(cached);
+            }
+            if (paper(cached) == Paper.IMAGE && !backgrounds.containsKey(cached)) {
+                stage(cached, backgroundCache.get(cached), stagedBackgrounds);
+                backgrounds.put(cached, stagedBackgrounds.get(cached));
             }
         }
         backgroundCache.keySet().removeIf(cached -> Math.abs(cached - index) > 1);
@@ -238,19 +292,18 @@ public final class Notebook implements AutoCloseable {
         }
     }
 
-    private void stage(int index) throws IOException {
-        StoredPage previous = staged.get(index);
+    private void stage(int index, BufferedImage image, Map<Integer, StoredPage> storage) throws IOException {
+        StoredPage previous = storage.get(index);
         Path file = previous == null ? Files.createTempFile("yonaka-page-", ".tif") : previous.file();
         try {
-            long offset = TiffWriter.stageInk(cache.get(index), file);
-            staged.put(index, new StoredPage(file, 0, offset));
+            long offset = TiffWriter.stageRaster(image, file);
+            storage.put(index, new StoredPage(file, 0, offset));
         } catch (IOException | RuntimeException failure) {
             if (previous == null) {
                 Files.deleteIfExists(file);
             }
             throw failure;
         }
-        dirty.remove(index);
     }
 
     public void savedTo(Path target) throws IOException {
@@ -266,7 +319,12 @@ public final class Notebook implements AutoCloseable {
     }
 
     private void clearStaging() {
-        for (StoredPage entry : staged.values()) {
+        clearStaging(staged);
+        clearStaging(stagedBackgrounds);
+    }
+
+    private void clearStaging(Map<Integer, StoredPage> storage) {
+        for (StoredPage entry : storage.values()) {
             Path file = entry.file();
             try {
                 Files.deleteIfExists(file);
@@ -274,7 +332,7 @@ public final class Notebook implements AutoCloseable {
                 file.toFile().deleteOnExit();
             }
         }
-        staged.clear();
+        storage.clear();
     }
 
     @Override

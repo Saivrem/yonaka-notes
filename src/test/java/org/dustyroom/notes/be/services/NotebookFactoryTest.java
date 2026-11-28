@@ -15,10 +15,10 @@ class NotebookFactoryTest {
         BufferedImage second = NotebookFactory.createBlank().page();
 
         assertNotSame(first, second);
-        assertEquals(480, second.getWidth());
-        assertEquals(640, second.getHeight());
-        int[] expected = new int[480 * 640];
-        assertArrayEquals(expected, second.getRGB(0, 0, 480, 640, null, 0, 480));
+        assertEquals(960, second.getWidth());
+        assertEquals(1280, second.getHeight());
+        int[] expected = new int[960 * 1280];
+        assertArrayEquals(expected, second.getRGB(0, 0, 960, 1280, null, 0, 960));
         assertEquals(Color.BLUE.getRGB(), first.getRGB(4, 5));
     }
 }

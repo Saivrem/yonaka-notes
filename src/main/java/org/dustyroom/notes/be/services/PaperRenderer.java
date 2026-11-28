@@ -12,48 +12,76 @@ public final class PaperRenderer {
     }
 
     public static void paint(Graphics2D graphics, BufferedImage ink, BufferedImage background, Paper paper, int width, int height) {
+        paint(graphics, ink, background, paper, width, height, 1);
+    }
+
+    public static void paint(Graphics2D graphics, BufferedImage ink, BufferedImage background, Paper paper, int width, int height, int density) {
+        if (density > 1) {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        }
         if (background == null) {
-            paintPaper(graphics, paper, width, height);
+            paintPaper(graphics, paper, width, height, density);
         } else {
             graphics.drawImage(background, 0, 0, width, height, null);
         }
         graphics.drawImage(ink, 0, 0, width, height, null);
     }
 
+    public static BufferedImage fitImage(BufferedImage source, int width, int height) {
+        BufferedImage paper = render(Paper.PLAIN, width, height);
+        double scale = Math.min((double) width / source.getWidth(), (double) height / source.getHeight());
+        int fittedWidth = Math.max(1, (int) Math.round(source.getWidth() * scale));
+        int fittedHeight = Math.max(1, (int) Math.round(source.getHeight() * scale));
+        Graphics2D graphics = paper.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(source, (width - fittedWidth) / 2, (height - fittedHeight) / 2,
+                    fittedWidth, fittedHeight, null);
+        } finally {
+            graphics.dispose();
+        }
+        return paper;
+    }
+
     public static BufferedImage render(Paper paper, int width, int height) {
+        return render(paper, width, height, 1);
+    }
+
+    public static BufferedImage render(Paper paper, int width, int height, int density) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
         try {
-            paintPaper(graphics, paper, width, height);
+            paintPaper(graphics, paper, width, height, density);
         } finally {
             graphics.dispose();
         }
         return image;
     }
 
-    private static void paintPaper(Graphics2D graphics, Paper paper, int width, int height) {
+    private static void paintPaper(Graphics2D graphics, Paper paper, int width, int height, int density) {
         graphics.setColor(Color.WHITE);
         graphics.fillRect(0, 0, width, height);
         graphics.setColor(GUIDE);
+        int spacing = SPACING * density;
         Rectangle clip = graphics.getClipBounds();
-        int left = clip == null ? 0 : Math.max(0, clip.x / SPACING * SPACING);
-        int top = clip == null ? 0 : Math.max(0, clip.y / SPACING * SPACING);
+        int left = clip == null ? 0 : Math.max(0, clip.x / spacing * spacing);
+        int top = clip == null ? 0 : Math.max(0, clip.y / spacing * spacing);
         int right = clip == null ? width : Math.min(width, clip.x + clip.width);
         int bottom = clip == null ? height : Math.min(height, clip.y + clip.height);
         if (paper == Paper.GRID || paper == Paper.RULED) {
-            for (int y = top; y < bottom; y += SPACING) {
-                graphics.drawLine(left, y, right - 1, y);
+            for (int y = top; y < bottom; y += spacing) {
+                graphics.fillRect(left, y, right - left, density);
             }
         }
         if (paper == Paper.GRID) {
-            for (int x = left; x < right; x += SPACING) {
-                graphics.drawLine(x, top, x, bottom - 1);
+            for (int x = left; x < right; x += spacing) {
+                graphics.fillRect(x, top, density, bottom - top);
             }
         }
         if (paper == Paper.DOTS) {
-            for (int y = top; y < bottom; y += SPACING) {
-                for (int x = left; x < right; x += SPACING) {
-                    graphics.fillRect(x, y, 2, 2);
+            for (int y = top; y < bottom; y += spacing) {
+                for (int x = left; x < right; x += spacing) {
+                    graphics.fillRect(x, y, 2 * density, 2 * density);
                 }
             }
         }

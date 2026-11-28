@@ -32,8 +32,8 @@ class MultipageNotebookTest {
             notebook.draw(mark, mark, 2);
             notebook.append();
             assertEquals(3, notebook.currentIndex());
-            assertEquals(31, notebook.page().getWidth());
-            assertEquals(21, notebook.page().getHeight());
+            assertEquals(62, notebook.page().getWidth());
+            assertEquals(42, notebook.page().getHeight());
             assertEquals(0, notebook.page().getRGB(2, 3));
             Path staged = notebook.storedPage(1).file();
             assertNotEquals(file, staged);
@@ -59,6 +59,11 @@ class MultipageNotebookTest {
             }
             saved.select(1);
             assertEquals(Color.BLACK.getRGB(), saved.page().getRGB(2, 3));
+            saved.select(3);
+            assertEquals(2, saved.density(3));
+            assertEquals(1, saved.density(1));
+            saved.append();
+            assertEquals(62, saved.page().getWidth());
             saved.select(3);
             assertEquals(0, saved.page().getRGB(2, 3));
         }

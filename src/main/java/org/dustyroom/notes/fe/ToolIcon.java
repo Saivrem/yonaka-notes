@@ -10,17 +10,15 @@ record ToolIcon(DrawingTool tool) implements Icon {
     public int getIconHeight() { return 24; }
 
     public void paintIcon(Component component, Graphics graphics, int x, int y) {
+        paint(graphics, x, y, component.getForeground());
+    }
+
+    void paint(Graphics graphics, int x, int y, Color color) {
         Graphics2D pen = (Graphics2D) graphics.create();
         try {
             pen.translate(x, y);
             pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            if (component instanceof javax.swing.JMenuItem item && item.isSelected()) {
-                pen.setColor(javax.swing.UIManager.getColor("List.selectionBackground"));
-                pen.fillRoundRect(-3, -3, 30, 30, 8, 8);
-                pen.setColor(javax.swing.UIManager.getColor("List.selectionForeground"));
-            } else {
-                pen.setColor(component.getForeground());
-            }
+            pen.setColor(color);
             pen.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (tool) {
                 case PEN -> {

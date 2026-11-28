@@ -43,7 +43,7 @@ class PageSidebarTest {
             canvas = EditorComponents.find(root, PageCanvas.class);
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
             list = EditorComponents.find(sidebar, JList.class);
-            JPanel actions = (JPanel) ((BorderLayout) sidebar.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            JPanel actions = (JPanel) EditorComponents.find(sidebar, JScrollPane.class).getViewport().getView();
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
             JPanel editor = (JPanel) ((BorderLayout) root.getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);

@@ -17,6 +17,7 @@ final class ZoomControl extends JPanel {
         add(percent);
 
         JButton modes = new JButton("▾");
+        EditorButton.size(modes);
         UiText.accessible(modes, "zoom.mode");
         UiText.tooltip(modes, "zoom.mode");
         add(modes);

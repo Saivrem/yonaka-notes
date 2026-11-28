@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Point;
 import javax.swing.JMenu;
+import javax.swing.JButton;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -23,10 +24,16 @@ class InkHistoryMenuTest {
             page.continueStroke(new Point(25, 20), 0.6);
             page.endStroke(new Point(40, 30));
             int[] drawn = pixels(page);
-            edit.getItem(0).doClick();
+            ZoomControl zoom = EditorComponents.find(root, ZoomControl.class);
+            JButton undo = (JButton) zoom.getParent().getComponent(0);
+            JButton redo = (JButton) zoom.getParent().getComponent(1);
+            assertSame(edit.getItem(0).getAction(), undo.getAction());
+            assertSame(edit.getItem(1).getAction(), redo.getAction());
+            undo.doClick();
             assertArrayEquals(new int[drawn.length], pixels(page));
             assertFalse(edit.getItem(0).isEnabled());
-            edit.getItem(1).doClick();
+            assertTrue(redo.isEnabled());
+            redo.doClick();
             assertArrayEquals(drawn, pixels(page));
             page.selectTool(org.dustyroom.notes.be.models.DrawingTool.ERASER);
             page.beginStroke(new Point(25, 20), 1);

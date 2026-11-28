@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -32,7 +33,21 @@ final class PageCanvas extends JComponent {
     private double previousWidth;
     private boolean nativeInput;
     private boolean eraserSelected;
+    private Color penColor = Color.BLACK;
+    private int opacity = 100;
     private InkPen stroke;
+
+    Color penColor() {
+        return penColor;
+    }
+
+    void setPenColor(Color color) {
+        penColor = color;
+    }
+
+    void setOpacity(int percent) {
+        opacity = percent;
+    }
     final Action undo;
     final Action redo;
 
@@ -156,7 +171,9 @@ final class PageCanvas extends JComponent {
         if (isEnabled() && point.getX() >= 0 && point.getX() < getWidth()
                 && point.getY() >= 0 && point.getY() < getHeight()) {
             notebook.beginGesture();
-            stroke = new InkPen(eraserSelected);
+            Color ink = new Color(penColor.getRed(), penColor.getGreen(), penColor.getBlue(),
+                    Math.round(opacity * 255 / 100f));
+            stroke = eraserSelected ? new InkPen(true) : new InkPen(ink);
             updateHistory();
             strokeWidth = penWidth;
             previous = pagePoint(point);

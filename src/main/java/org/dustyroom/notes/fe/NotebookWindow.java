@@ -28,6 +28,11 @@ public final class NotebookWindow {
         NotebookFiles files = installEditor(window.getRootPane());
         window.addWindowListener(new WindowAdapter() {
             @Override
+            public void windowClosed(WindowEvent event) {
+                SwingUtilities.invokeLater(() -> System.exit(0));
+            }
+
+            @Override
             public void windowClosing(WindowEvent event) {
                 files.requestQuit();
             }
@@ -71,6 +76,11 @@ public final class NotebookWindow {
         editor.add(new PenToolbar(page), BorderLayout.NORTH);
         editor.add(position, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
+        if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
+            TabletInput tablet = new TabletInput(window, page);
+            window.addWindowListener(tablet);
+            window.addWindowFocusListener(tablet);
+        }
         root.getContentPane().add(new PageSidebar(page, files, position), BorderLayout.WEST);
 
         JMenuBar menu = new JMenuBar();

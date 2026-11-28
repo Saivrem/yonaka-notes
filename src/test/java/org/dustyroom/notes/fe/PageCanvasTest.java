@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
+import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JLabel;
@@ -85,6 +86,30 @@ class PageCanvasTest {
             assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(20, 11));
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 33));
             assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(20, 35));
+        });
+    }
+
+    @Test
+    void tabletGestureUsesPressureAndIgnoresDuplicateMouseEvents() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            BufferedImage page = RasterImages.filled(90, 40, Color.WHITE);
+            PageCanvas canvas = new PageCanvas(new Notebook(page));
+            canvas.setSize(canvas.getPreferredSize());
+            canvas.setNativeInput(true);
+            canvas.setPenWidth(9);
+            pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 5);
+            pointer(canvas, MOUSE_RELEASED, BUTTON1, 60, 5);
+            canvas.beginStroke(new Point(10, 20), 0);
+            canvas.setPenWidth(1);
+            canvas.continueStroke(new Point(50, 20), 1);
+            canvas.endStroke(new Point(74, 20));
+            canvas.continueStroke(new Point(85, 20), 1);
+
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(30, 5));
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(10, 22));
+            assertEquals(Color.BLACK.getRGB(), page.getRGB(65, 24));
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(65, 25));
+            assertEquals(Color.WHITE.getRGB(), page.getRGB(85, 20));
         });
     }
 

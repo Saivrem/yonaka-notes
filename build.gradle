@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.8.0'
+version = '0.9.0'
 
 java {
     toolchain {
@@ -13,6 +13,7 @@ java {
 
 application {
     mainClass = 'org.dustyroom.notes.YonakaNotes'
+    applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
     applicationName = 'yonaka-notes'
 }
 
@@ -20,7 +21,22 @@ repositories {
     mavenCentral()
 }
 
+// Stylus publishes different native binaries under the same library filename.
+def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def arch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+def nativePlatform = null
+if (os.startsWith('mac')) {
+    nativePlatform = ['aarch64': 'macos-aarch64', 'x86_64': 'macos-x86_64'][arch]
+} else if (arch in ['amd64', 'x86_64']) {
+    nativePlatform = ['windows': 'windows-x86_64', 'linux': 'linux-x86_64'][os.tokenize(' ').first()]
+}
+
 dependencies {
+    implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
+    if (nativePlatform != null) {
+        runtimeOnly("org.lecturestudio.stylus:stylus:0.3.0:${nativePlatform}") { transitive = false }
+    }
+
     testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

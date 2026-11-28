@@ -1,0 +1,6 @@
+Stylus 0.3.0, Copyright 2016 Alex Andres.
+https://github.com/lectureStudio/stylus/tree/v0.3.0
+Distributed under the Apache License, Version 2.0.
+
+The Stylus native library includes jni-voithos,
+Copyright (c) 2019, Alex Andres. Its BSD license accompanies this notice.

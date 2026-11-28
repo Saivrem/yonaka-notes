@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.*;
@@ -23,6 +25,9 @@ final class NotebookFiles extends JMenu {
 
     private final Supplier<Decision> confirm;
     private final Runnable quit;
+    private final ExecutorService cleanup = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon().name("notebook-cleanup").factory());
+    private boolean handlingCommand;
     private Path currentPath;
 
     NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
@@ -42,15 +47,32 @@ final class NotebookFiles extends JMenu {
         addItem("Save", () -> save(currentPath, null));
         addItem("Save As…", () -> save(null, null));
         addSeparator();
-        addItem("Quit", this::requestQuit);
+        addItem("Quit", this::confirmQuit);
     }
 
     void requestQuit() {
-        if (isEnabled()) {
-            leave(() -> {
-                release(page.notebook());
-                quit.run();
-            });
+        handleCommand(this::confirmQuit);
+    }
+
+    private void confirmQuit() {
+        leave(() -> {
+            setEnabled(false);
+            page.setEnabled(false);
+            release(page.notebook());
+            cleanup.execute(() -> SwingUtilities.invokeLater(quit));
+            cleanup.shutdown();
+        });
+    }
+
+    private void handleCommand(Runnable action) {
+        if (handlingCommand || !isEnabled()) {
+            return;
+        }
+        handlingCommand = true;
+        try {
+            action.run();
+        } finally {
+            handlingCommand = false;
         }
     }
 
@@ -69,7 +91,7 @@ final class NotebookFiles extends JMenu {
 
     private void addItem(String name, Runnable action) {
         JMenuItem item = new JMenuItem(name);
-        item.addActionListener(event -> action.run());
+        item.addActionListener(event -> handleCommand(action));
         add(item);
     }
 
@@ -113,8 +135,8 @@ final class NotebookFiles extends JMenu {
         release(previous);
     }
 
-    private static void release(Notebook notebook) {
-        Thread.ofPlatform().name("notebook-cleanup").start(notebook::close);
+    private void release(Notebook notebook) {
+        cleanup.execute(notebook::close);
     }
 
     void selectPage(int index) {

@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.function.Supplier;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.StrokeSize;
+import org.dustyroom.notes.be.models.DrawingTool;
 import org.dustyroom.notes.be.models.Paper;
 
 final class PenToolbar extends JPanel {
@@ -13,30 +14,6 @@ final class PenToolbar extends JPanel {
     PenToolbar(PageCanvas page, NotebookFiles files, Supplier<Path> chooseImage) {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 4));
-        JToggleButton pen = new JToggleButton("✎", true);
-        pen.setToolTipText("Pen");
-        pen.getAccessibleContext().setAccessibleName("Pen");
-        ButtonGroup toolSelection = new ButtonGroup();
-        toolSelection.add(pen);
-        pen.addActionListener(event -> page.setEraser(false));
-        tools.add(pen);
-
-        JComboBox<StrokeSize> size = new JComboBox<>(StrokeSize.values());
-        size.setSelectedItem(StrokeSize.DEFAULT);
-        size.addActionListener(event -> page.setPenWidth(((StrokeSize) size.getSelectedItem()).maximum()));
-        JLabel label = new JLabel("Size");
-        label.setLabelFor(size);
-        tools.add(label);
-        tools.add(size);
-        placeholder(tools, "▰", "Marker");
-        JToggleButton eraser = new JToggleButton("⌫");
-        eraser.setToolTipText("Eraser");
-        eraser.getAccessibleContext().setAccessibleName("Eraser");
-        eraser.addActionListener(event -> page.setEraser(true));
-        toolSelection.add(eraser);
-        tools.add(eraser);
-        historyButton(tools, "↶", page.undo);
-        historyButton(tools, "↷", page.redo);
         add(tools, BorderLayout.NORTH);
 
         JPanel colors = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 2));
@@ -57,15 +34,7 @@ final class PenToolbar extends JPanel {
             Color selected = JColorChooser.showDialog(this, "Другой цвет", page.penColor(), false);
             if (selected != null) {
                 page.setPenColor(selected);
-                palette.clearSelection();
-                custom.setIcon(colorIcon(selected));
-                for (AbstractButton sample : java.util.Collections.list(palette.getElements())) {
-                    if (selected.equals(sample.getBackground())) {
-                        sample.setSelected(true);
-                        custom.setIcon(null);
-                        break;
-                    }
-                }
+                showColor(palette, custom, selected);
             }
         });
         colors.add(custom);
@@ -76,6 +45,44 @@ final class PenToolbar extends JPanel {
         colors.add(opacityLabel);
         colors.add(opacity);
         add(colors);
+        ButtonGroup toolSelection = new ButtonGroup();
+        for (DrawingTool tool : DrawingTool.values()) {
+            String name = switch (tool) {
+                case PEN -> "Pen";
+                case PENCIL -> "Pencil";
+                case HIGHLIGHTER -> "Highlighter";
+                case ERASER -> "Eraser";
+            };
+            String glyph = switch (tool) {
+                case PEN -> "✎";
+                case PENCIL -> "Pencil";
+                case HIGHLIGHTER -> "▰";
+                case ERASER -> "⌫";
+            };
+            JToggleButton button = new JToggleButton(glyph, tool == DrawingTool.PEN);
+            button.setToolTipText(name);
+            button.getAccessibleContext().setAccessibleName(name);
+            button.addActionListener(event -> {
+                page.selectTool(tool);
+                opacity.setModel(new SpinnerNumberModel(page.opacity(), 0, tool.maximumOpacity, 1));
+                for (Component control : colors.getComponents()) {
+                    control.setEnabled(tool != DrawingTool.ERASER);
+                }
+                showColor(palette, custom, page.penColor());
+            });
+            toolSelection.add(button);
+            tools.add(button);
+        }
+        JComboBox<StrokeSize> size = new JComboBox<>(StrokeSize.values());
+        size.setSelectedItem(StrokeSize.DEFAULT);
+        size.addActionListener(event -> page.setPenWidth(((StrokeSize) size.getSelectedItem()).maximum()));
+        JLabel label = new JLabel("Size");
+        label.setLabelFor(size);
+        tools.add(label);
+        tools.add(size);
+        historyButton(tools, "↶", page.undo);
+        historyButton(tools, "↷", page.redo);
+
         JComboBox<Paper> paper = new JComboBox<>(Paper.values());
         JLabel paperLabel = new JLabel("Paper");
         paperLabel.setLabelFor(paper);
@@ -127,12 +134,16 @@ final class PenToolbar extends JPanel {
         tools.add(button);
     }
 
-    private static void placeholder(JPanel tools, String glyph, String name) {
-        JButton button = new JButton(glyph);
-        button.setEnabled(false);
-        button.setToolTipText(name);
-        button.getAccessibleContext().setAccessibleName(name);
-        tools.add(button);
+    private static void showColor(ButtonGroup palette, JButton custom, Color selected) {
+        for (AbstractButton sample : java.util.Collections.list(palette.getElements())) {
+            if (selected.equals(sample.getBackground())) {
+                sample.setSelected(true);
+                custom.setIcon(null);
+                return;
+            }
+        }
+        palette.clearSelection();
+        custom.setIcon(colorIcon(selected));
     }
 
     private static JToggleButton swatch(String name, Color color) {

@@ -2,6 +2,7 @@ package org.dustyroom.notes.be.services;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
+import org.dustyroom.notes.be.models.DrawingTool;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
@@ -13,24 +14,27 @@ public final class InkPen {
 
     private static final int GRID = 8;
     private static final double HALF_DIAGONAL = Math.sqrt(0.5);
-    private final boolean erasing;
+    private final DrawingTool tool;
+    private double startTone = 1;
+    private double endTone = 1;
     private final Color color;
     private final Map<Long, Edge> edges = new HashMap<>();
 
-    private record Edge(long mask, Object original) {
+    private record Edge(long mask, double tone, Object original) {
     }
 
     public InkPen(boolean erasing) {
-        this(erasing, Color.BLACK);
+        this(erasing ? DrawingTool.ERASER : DrawingTool.PEN, Color.BLACK);
     }
 
     public InkPen(Color color) {
-        this(false, java.util.Objects.requireNonNull(color));
+        this(DrawingTool.PEN, color);
     }
 
-    private InkPen(boolean erasing, Color color) {
-        this.erasing = erasing;
-        this.color = color;
+    public InkPen(DrawingTool tool, Color color) {
+        this.tool = java.util.Objects.requireNonNull(tool);
+        int alpha = Math.min(color.getAlpha(), Math.round(tool.maximumOpacity * 255 / 100f));
+        this.color = tool == DrawingTool.ERASER ? Color.BLACK : new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
 
     public Color color() {
@@ -38,7 +42,26 @@ public final class InkPen {
     }
 
     public boolean isErasing() {
-        return erasing;
+        return tool == DrawingTool.ERASER;
+    }
+
+    public double width(int size, double pressure) {
+        return switch (tool) {
+            case PENCIL -> Math.max(1, size / 2.0);
+            case HIGHLIGHTER -> Math.min(MAX_WIDTH / 2, size * 4);
+            default -> diameter(size, pressure);
+        };
+    }
+
+    public void setSegmentPressure(double from, double to) {
+        if (tool == DrawingTool.PENCIL) {
+            startTone = pencilTone(from);
+            endTone = pencilTone(to);
+        }
+    }
+
+    private static double pencilTone(double pressure) {
+        return Double.isFinite(pressure) ? 0.15 + 0.85 * Math.clamp(pressure, 0, 1) : 1;
     }
 
     public static void draw(BufferedImage page, Point start, Point end, int width) {
@@ -109,6 +132,7 @@ public final class InkPen {
         for (int u = first; u <= last; u++) {
             double along = du == 0 ? 0 : Math.clamp((u - u0) / du, 0, 1);
             double center = v0 + along * dv;
+            double tone = du == 0 ? Math.max(startTone, endTone) : startTone + along * (endTone - startTone);
             int low = Math.max(0, (int) Math.ceil(center - reach - 1));
             int high = Math.min(vLimit - 1, (int) Math.floor(center + reach + 1));
             for (int v = low; v <= high; v++) {
@@ -117,7 +141,7 @@ public final class InkPen {
                     int x = vertical ? v : u;
                     int y = vertical ? u : v;
                     capture.beforePaint(x, y);
-                    paintPixel(ink, page, x, y, mask);
+                    paintPixel(ink, page, x, y, mask, tone);
                 }
             }
         }
@@ -148,28 +172,29 @@ public final class InkPen {
         return mask;
     }
 
-    private void paintPixel(Graphics2D ink, BufferedImage page, int x, int y, long mask) {
+    private void paintPixel(Graphics2D ink, BufferedImage page, int x, int y, long mask, double tone) {
         long key = (long) y * page.getWidth() + x;
         Edge previous = edges.get(key);
         if (previous != null) {
             mask |= previous.mask();
-            if (mask == previous.mask()) {
+            tone = Math.max(tone, previous.tone());
+            if (mask == previous.mask() && tone == previous.tone()) {
                 return;
             }
             page.getRaster().setDataElements(x, y, previous.original());
         }
         // Composite the union of samples against the pixel as it was at pen-down.
-        if (mask == -1L && color.getAlpha() < 255) {
-            // A fully covered translucent pixel must not accumulate on later samples.
-            edges.put(key, new Edge(mask, null));
-        } else if (mask == -1L) {
+        if (mask == -1L && tone == 1 && (color.getAlpha() < 255 || tool == DrawingTool.PENCIL)) {
+            // Later samples cannot darken a fully covered pixel beyond its maximum tone.
+            edges.put(key, new Edge(mask, tone, null));
+        } else if (mask == -1L && tone == 1) {
             edges.remove(key);
         } else {
             Object original = previous == null ? page.getRaster().getDataElements(x, y, null) : previous.original();
-            edges.put(key, new Edge(mask, original));
+            edges.put(key, new Edge(mask, tone, original));
         }
-        float coverage = (float) Long.bitCount(mask) / (GRID * GRID);
-        ink.setComposite(AlphaComposite.getInstance(erasing ? AlphaComposite.DST_OUT : AlphaComposite.SRC_OVER, coverage));
+        float coverage = (float) (tone * Long.bitCount(mask) / (GRID * GRID));
+        ink.setComposite(AlphaComposite.getInstance(isErasing() ? AlphaComposite.DST_OUT : AlphaComposite.SRC_OVER, coverage));
         ink.fillRect(x, y, 1, 1);
     }
 

@@ -26,7 +26,9 @@ Choose **File → Save** to write all pages in order as a lossless TIFF. A new n
 
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
-Choose black, red or blue on the toolbar, or choose **Другой цвет…** for a custom color. **Непрозрачность, %** sets pen opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
+Choose **Pencil** for a narrow graphite-gray line. Pressure changes its darkness continuously while its width stays fixed for the gesture. With a mouse the tone stays constant. **Highlighter** (▰) draws a broad, pressure-independent stroke. It starts yellow at 25% opacity and accepts up to 50%. Size controls the width of both tools. Each pencil or highlighter gesture is one Undo step.
+
+Choose black, red or blue on the toolbar, or choose **Другой цвет…** for a custom color. **Непрозрачность, %** sets pen or pencil opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. Each drawing tool remembers its color and opacity while the editor is open. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
 
 Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for completed pen and eraser gestures on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit.
 

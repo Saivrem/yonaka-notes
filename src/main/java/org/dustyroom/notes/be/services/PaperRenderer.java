@@ -3,6 +3,7 @@ package org.dustyroom.notes.be.services;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.ImagePlacement;
 
 public final class PaperRenderer {
     private static final int SPACING = 24;
@@ -28,19 +29,43 @@ public final class PaperRenderer {
     }
 
     public static BufferedImage fitImage(BufferedImage source, int width, int height) {
-        BufferedImage paper = render(Paper.PLAIN, width, height);
-        double scale = Math.min((double) width / source.getWidth(), (double) height / source.getHeight());
-        int fittedWidth = Math.max(1, (int) Math.round(source.getWidth() * scale));
-        int fittedHeight = Math.max(1, (int) Math.round(source.getHeight() * scale));
+        return renderImage(source, width, height, ImagePlacement.FIT);
+    }
+
+    public static BufferedImage renderImage(BufferedImage source, int width, int height, ImagePlacement placement) {
+        if (source.getWidth() == width && source.getHeight() == height && !source.getColorModel().hasAlpha()
+                && placement.equals(ImagePlacement.FIT)) {
+            return source;
+        }
+        BufferedImage paper = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = paper.createGraphics();
         try {
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.drawImage(source, (width - fittedWidth) / 2, (height - fittedHeight) / 2,
-                    fittedWidth, fittedHeight, null);
+            paintImage(graphics, source, width, height, placement);
         } finally {
             graphics.dispose();
         }
         return paper;
+    }
+
+    public static void paintImage(Graphics2D graphics, BufferedImage source, int width, int height, ImagePlacement placement) {
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        double fit = Math.min((double) width / source.getWidth(), (double) height / source.getHeight());
+        double scale = fit * placement.scale() / 100;
+        double fittedWidth = Math.max(1, Math.round(source.getWidth() * scale));
+        double fittedHeight = Math.max(1, Math.round(source.getHeight() * scale));
+        java.awt.geom.AffineTransform transform = new java.awt.geom.AffineTransform();
+        transform.translate(Math.floor((width - fittedWidth) / 2) + placement.x(),
+                Math.floor((height - fittedHeight) / 2) + placement.y());
+        transform.scale(fittedWidth / source.getWidth(), fittedHeight / source.getHeight());
+        Graphics2D image = (Graphics2D) graphics.create();
+        try {
+            image.setComposite(AlphaComposite.SrcOver.derive(placement.opacity() / 100f));
+            image.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            image.drawImage(source, transform, null);
+        } finally {
+            image.dispose();
+        }
     }
 
     public static BufferedImage render(Paper paper, int width, int height) {

@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.models;
 
 import java.util.UUID;
+import org.dustyroom.notes.be.services.PaperRenderer;
 import java.util.List;
 import org.dustyroom.notes.be.io.TiffLayers;
 import java.awt.Point;
@@ -28,6 +29,9 @@ public final class Notebook implements AutoCloseable {
     private final Map<Integer, StoredPage> backgrounds = new HashMap<>();
     private final Map<Integer, BufferedImage> backgroundCache = new HashMap<>();
     private final Map<Integer, StoredPage> stagedBackgrounds = new HashMap<>();
+    private final Map<Integer, StoredPage> originals = new HashMap<>();
+    private final Map<Integer, StoredPage> stagedOriginals = new HashMap<>();
+    private final Map<Integer, ImagePlacement> placements = new HashMap<>();
     private Path source;
     private int count;
     private int current;
@@ -80,12 +84,18 @@ public final class Notebook implements AutoCloseable {
 
     public void attachLayers(List<TiffLayers.Page> pages) {
         layout = pages;
+        originals.clear();
+        placements.clear();
         densePages.clear();
         backgrounds.clear();
         for (int i = 0; i < pages.size(); i++) {
             TiffLayers.Page layer = pages.get(i);
             if (layer.density() == NEW_PAGE_DENSITY) {
                 densePages.add(i);
+            }
+            if (layer.original() != 0) {
+                originals.put(i, new StoredPage(source, i, layer.original()));
+                placements.put(i, layer.placement());
             }
             long offset = layer.background();
             if (offset != 0) {
@@ -112,10 +122,64 @@ public final class Notebook implements AutoCloseable {
         return image == null && stored != null ? stored.read(0) : image;
     }
 
+    public ImagePlacement placement(int index) {
+        return placements.getOrDefault(index, ImagePlacement.FIT);
+    }
+
+    public BufferedImage readOriginal(int index) throws IOException {
+        StoredPage stored = originals.get(index);
+        if (stored != null) {
+            return stored.read(0);
+        }
+        // Notebooks saved before adjustable paper carry the original fitted sheet.
+        return readBackground(index);
+    }
+
+    public void fitImagePaper(BufferedImage original) throws IOException {
+        installImage(original, false);
+    }
+
+    private void installImage(BufferedImage original, boolean append) throws IOException {
+        // TIFF palettes have no per-entry alpha. Expand transparent palettes before storing the source.
+        if (original.getColorModel() instanceof java.awt.image.IndexColorModel palette && palette.hasAlpha()) {
+            original = palette.convertToIntDiscrete(original.getRaster(), false);
+        }
+        int index = append ? count : current;
+        int width = append ? original.getWidth() : page.getWidth();
+        int height = append ? original.getHeight() : page.getHeight();
+        BufferedImage paper = PaperRenderer.fitImage(original, width, height);
+        stage(index, original, stagedOriginals);
+        if (append) {
+            appendBlank(width, height);
+        }
+        setImagePaper(paper);
+        originals.put(index, stagedOriginals.get(index));
+    }
+
+    public void adjustImage(BufferedImage original, ImagePlacement placement) throws IOException {
+        if (paper(current) != Paper.IMAGE) {
+            throw new IllegalStateException("Page has no image background");
+        }
+        if (placement(current).equals(placement)) {
+            return;
+        }
+        BufferedImage rendered = PaperRenderer.renderImage(original, page.getWidth(), page.getHeight(), placement);
+        if (!originals.containsKey(current)) {
+            stage(current, original, stagedOriginals);
+            originals.put(current, stagedOriginals.get(current));
+        }
+        placements.put(current, placement);
+        backgrounds.remove(current);
+        backgroundCache.put(current, rendered);
+        modified = true;
+    }
+
     public void setImagePaper(BufferedImage image) {
         if (image.getWidth() != page.getWidth() || image.getHeight() != page.getHeight()) {
             throw new IllegalArgumentException("Background must match the sheet dimensions");
         }
+        originals.remove(current);
+        placements.remove(current);
         papers.put(current, Paper.IMAGE);
         backgrounds.remove(current);
         backgroundCache.put(current, image);
@@ -129,6 +193,8 @@ public final class Notebook implements AutoCloseable {
         boolean changed = defaultPaper != preset || papers.values().stream().anyMatch(paper -> paper != preset);
         if (changed) {
             defaultPaper = preset;
+            originals.clear();
+            placements.clear();
             papers.clear();
             backgrounds.clear();
             backgroundCache.clear();
@@ -141,6 +207,8 @@ public final class Notebook implements AutoCloseable {
             throw new IllegalArgumentException("Use setImagePaper to supply the background");
         }
         if (paper(index) != preset) {
+            originals.remove(index);
+            placements.remove(index);
             papers.put(index, preset);
             backgrounds.remove(index);
             backgroundCache.remove(index);
@@ -241,8 +309,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void appendImage(BufferedImage paper) throws IOException {
-        appendBlank(paper.getWidth(), paper.getHeight());
-        setImagePaper(paper);
+        installImage(paper, true);
     }
 
     private void appendBlank(int width, int height) throws IOException {
@@ -321,6 +388,7 @@ public final class Notebook implements AutoCloseable {
     private void clearStaging() {
         clearStaging(staged);
         clearStaging(stagedBackgrounds);
+        clearStaging(stagedOriginals);
     }
 
     private void clearStaging(Map<Integer, StoredPage> storage) {

@@ -4,7 +4,7 @@ import java.awt.Component;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import javax.imageio.ImageIO;
-import org.dustyroom.notes.be.services.PaperRenderer;
+import org.dustyroom.notes.be.models.ImagePlacement;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.PaperStore;
@@ -138,11 +138,27 @@ final class NotebookFiles extends JMenu {
             return;
         }
         Notebook notebook = page.notebook();
-        int width = notebook.page().getWidth();
-        int height = notebook.page().getHeight();
-        run("load image from", path, () -> PaperRenderer.fitImage(readImage(path), width, height), paper -> {
-            notebook.setImagePaper(paper);
-            page.showNotebook(notebook);
+        run("load image from", path, () -> {
+            notebook.fitImagePaper(readImage(path));
+            return notebook;
+        }, page::showNotebook);
+    }
+
+    void adjustImage() {
+        Notebook notebook = page.notebook();
+        int index = notebook.currentIndex();
+        if (!isEnabled() || notebook.paper(index) != Paper.IMAGE) {
+            return;
+        }
+        run("load background from", currentPath, () -> notebook.readOriginal(index), original -> {
+            ImagePlacement initial = notebook.placement(index);
+            ImagePlacement selected = ImageAdjustment.choose(page, original, notebook.page(), initial);
+            if (selected != null && !selected.equals(initial)) {
+                run("adjust background in", currentPath, () -> {
+                    notebook.adjustImage(original, selected);
+                    return notebook;
+                }, page::showNotebook);
+            }
         });
     }
 
@@ -152,11 +168,7 @@ final class NotebookFiles extends JMenu {
         }
         Notebook notebook = page.notebook();
         run("create page from", path, () -> {
-            BufferedImage image = readImage(path);
-            if (image.getColorModel().hasAlpha()) {
-                image = PaperRenderer.fitImage(image, image.getWidth(), image.getHeight());
-            }
-            notebook.appendImage(image);
+            notebook.appendImage(readImage(path));
             return notebook;
         }, page::showNotebook);
     }

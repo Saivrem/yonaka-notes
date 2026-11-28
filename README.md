@@ -12,6 +12,8 @@ Choose **Paper** above the canvas to display plain, grid, ruled, or dotted paper
 
 Choose **Paper → Fit Image to Page…** to use a local image as a guide on the active sheet. The image is centered on white paper and keeps its proportions. You can write over it and erase back to the guide after reopening the notebook. **Apply to notebook** is available for the built-in paper styles.
 
+Choose **Adjust Image…** beside **Paper** to align an image with existing handwriting. Drag the image in the preview, or set X and Y in sheet raster pixels. **Scale (%)** scales around the image center (100% fits the original to the sheet). **Opacity (%)** fades the image against white. Choose **Apply** to keep the preview or **Cancel** to discard it. The TIFF embeds the source image and settings, so you can restore clipped or faded content after reopening. For image pages saved in version 0.11.0, the stored fitted background serves as the starting image.
+
 Paper choices are part of the notebook. Save and Save As write one opaque composite per page for Preview and other ordinary TIFF viewers. Each page also embeds a protected paper raster and a separate ink raster. Yonaka restores these and the default paper for new sheets from the file alone. Changing paper marks the notebook as modified.
 
 An older ink-only notebook can recover its previous paper choices from an existing local settings database. Save it once to embed the paper in the TIFF. Without the old settings, select the desired paper before saving. A third-party editor that flattens the TIFF can discard its editable layers; keep the original for further editing.

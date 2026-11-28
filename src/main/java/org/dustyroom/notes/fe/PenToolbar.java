@@ -47,6 +47,9 @@ final class PenToolbar extends JPanel {
         JPanel paperTools = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 2));
         paperTools.add(paperLabel);
         paperTools.add(paper);
+        JButton adjust = new JButton("Adjust Image…");
+        adjust.addActionListener(event -> files.adjustImage());
+        paperTools.add(adjust);
         JButton apply = new JButton("Apply to notebook");
         apply.addActionListener(event -> files.applyPaperToNotebook());
         paperTools.add(apply);
@@ -60,6 +63,8 @@ final class PenToolbar extends JPanel {
                 syncingPaper = false;
             }
             paper.setEnabled(files.isEnabled());
+            adjust.setVisible(active == Paper.IMAGE);
+            adjust.setEnabled(files.isEnabled());
             apply.setEnabled(files.isEnabled() && active != Paper.IMAGE);
         };
         paper.addActionListener(event -> {

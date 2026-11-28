@@ -23,7 +23,7 @@ final class PageCanvas extends JComponent {
         MouseAdapter pointer = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                if (SwingUtilities.isLeftMouseButton(event) && pageBounds().contains(event.getPoint())) {
+                if (isEnabled() && SwingUtilities.isLeftMouseButton(event) && pageBounds().contains(event.getPoint())) {
                     strokeWidth = penWidth;
                     previous = pagePoint(event);
                     drawTo(previous);
@@ -60,6 +60,18 @@ final class PageCanvas extends JComponent {
         repaint();
     }
 
+    Notebook notebook() {
+        return notebook;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        if (!enabled) {
+            previous = null;
+        }
+    }
+
     BufferedImage page() {
         return notebook.page();
     }
@@ -82,7 +94,7 @@ final class PageCanvas extends JComponent {
     }
 
     private void drawTo(Point next) {
-        InkPen.draw(page(), previous, next, strokeWidth);
+        notebook.draw(previous, next, strokeWidth);
         Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));

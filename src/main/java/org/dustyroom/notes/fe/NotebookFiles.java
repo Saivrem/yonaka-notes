@@ -1,7 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Component;
-import java.awt.image.BufferedImage;
+import org.dustyroom.notes.be.models.Notebook;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -19,21 +19,49 @@ final class NotebookFiles extends JMenu {
     private final PageCanvas page;
     private final Supplier<Path> chooseSave;
     private final Consumer<String> showError;
+    enum Decision { SAVE, DISCARD, CANCEL }
+
+    private final Supplier<Decision> confirm;
+    private final Runnable quit;
     private Path currentPath;
 
-    NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError) {
+    NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
+                  Supplier<Decision> confirm, Runnable quit) {
         super("File");
         this.page = page;
         this.chooseSave = chooseSave;
         this.showError = showError;
+        this.confirm = confirm;
+        this.quit = quit;
 
-        addItem("New Notebook", () -> {
+        addItem("New Notebook", () -> leave(() -> {
             page.showNotebook(NotebookFactory.createBlank());
             currentPath = null;
-        });
+        }));
         addItem("Open…", () -> open(chooseOpen.get()));
-        addItem("Save", () -> save(currentPath));
-        addItem("Save As…", () -> save(null));
+        addItem("Save", () -> save(currentPath, null));
+        addItem("Save As…", () -> save(null, null));
+        addSeparator();
+        addItem("Quit", this::requestQuit);
+    }
+
+    void requestQuit() {
+        if (isEnabled()) {
+            leave(quit);
+        }
+    }
+
+    private void leave(Runnable action) {
+        if (!page.notebook().isModified()) {
+            action.run();
+            return;
+        }
+
+        switch (confirm.get()) {
+            case SAVE -> save(currentPath, action);
+            case DISCARD -> action.run();
+            case CANCEL -> { }
+        }
     }
 
     private void addItem(String name, Runnable action) {
@@ -69,30 +97,35 @@ final class NotebookFiles extends JMenu {
 
     private void open(Path path) {
         if (path != null) {
-            run("open", path, () -> TiffReader.open(path), notebook -> {
+            leave(() -> run("open", path, () -> TiffReader.open(path), notebook -> {
                 page.showNotebook(notebook);
                 currentPath = path;
-            });
+            }));
         }
     }
 
-    private void save(Path current) {
+    private void save(Path current, Runnable afterSave) {
         Path target = current == null ? chooseSave.get() : current;
         if (target == null) {
             return;
         }
 
-        BufferedImage image = page.page();
-        BufferedImage snapshot = new BufferedImage(image.getColorModel(), image.copyData(null),
-                image.isAlphaPremultiplied(), null);
+        Notebook notebook = page.notebook();
         run("save", target, () -> {
-            TiffWriter.save(snapshot, target);
+            TiffWriter.save(notebook.page(), target);
             return target;
-        }, path -> currentPath = path);
+        }, path -> {
+            currentPath = path;
+            notebook.markSaved();
+            if (afterSave != null) {
+                afterSave.run();
+            }
+        });
     }
 
     private <T> void run(String operation, Path path, Callable<T> task, Consumer<T> success) {
         setEnabled(false);
+        page.setEnabled(false);
         new SwingWorker<T, Void>() {
             @Override
             protected T doInBackground() throws Exception {
@@ -101,17 +134,22 @@ final class NotebookFiles extends JMenu {
 
             @Override
             protected void done() {
+                T result;
                 try {
-                    success.accept(get());
+                    result = get();
                 } catch (ExecutionException exception) {
                     showError.accept("Could not %s %s. %s".formatted(operation, path.getFileName(),
                             exception.getCause().getMessage()));
+                    return;
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                     showError.accept("File operation interrupted.");
+                    return;
                 } finally {
+                    page.setEnabled(true);
                     setEnabled(true);
                 }
+                success.accept(result);
             }
         }.execute();
     }

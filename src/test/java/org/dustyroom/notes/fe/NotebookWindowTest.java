@@ -49,7 +49,8 @@ class NotebookWindowTest {
         AtomicReference<Path> selection = new AtomicReference<>(file);
         AtomicReference<String> error = new AtomicReference<>();
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, selection::get, () -> null, error::set));
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, selection::get, () -> null, error::set,
+                    () -> NotebookFiles.Decision.CANCEL, () -> fail("Unexpected quit")));
 
         clickAndWait(root, 1, "Open…");
         AtomicReference<BufferedImage> loaded = new AtomicReference<>();
@@ -84,7 +85,8 @@ class NotebookWindowTest {
         AtomicReference<String> error = new AtomicReference<>();
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            NotebookWindow.installEditor(root, () -> second, selection::get, error::set);
+            NotebookWindow.installEditor(root, () -> second, selection::get, error::set,
+                    () -> NotebookFiles.Decision.CANCEL, () -> fail("Unexpected quit"));
             currentPage(root).setRGB(5, 7, Color.BLACK.getRGB());
         });
         clickAndWait(root, 2, "Save");

@@ -28,6 +28,11 @@ public final class NotebookWindow {
         NotebookFiles files = installEditor(window.getRootPane());
         window.addWindowListener(new WindowAdapter() {
             @Override
+            public void windowClosed(WindowEvent event) {
+                SwingUtilities.invokeLater(() -> System.exit(0));
+            }
+
+            @Override
             public void windowClosing(WindowEvent event) {
                 files.requestQuit();
             }

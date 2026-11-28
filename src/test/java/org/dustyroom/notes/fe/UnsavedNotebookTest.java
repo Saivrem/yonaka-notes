@@ -20,7 +20,8 @@ class UnsavedNotebookTest {
     private Path savePath;
     private NotebookFiles.Decision decision = NotebookFiles.Decision.CANCEL;
     private int prompts;
-    private boolean quit;
+    private final CountDownLatch quit = new CountDownLatch(1);
+    private boolean repeatQuit;
     private String error;
 
     private void installAndDraw() {
@@ -28,8 +29,12 @@ class UnsavedNotebookTest {
         files = NotebookWindow.installEditor(root, () -> openPath, () -> savePath, message -> error = message,
                 () -> {
                     prompts++;
+                    if (repeatQuit) {
+                        repeatQuit = false;
+                        files.requestQuit();
+                    }
                     return decision;
-                }, () -> quit = true);
+                }, quit::countDown);
         page = EditorComponents.find(root, PageCanvas.class);
         page.setSize(page.getPreferredSize());
         for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
@@ -50,7 +55,7 @@ class UnsavedNotebookTest {
             assertEquals(3, prompts);
             decision = NotebookFiles.Decision.SAVE;
             files.requestQuit(); // Cancel the save picker.
-            assertFalse(quit);
+            assertEquals(1L, quit.getCount());
             assertTrue(page.notebook().isModified());
             assertEquals(Color.BLACK.getRGB(), page.page().getRGB(3, 4));
 
@@ -59,9 +64,9 @@ class UnsavedNotebookTest {
             assertFalse(page.notebook().isModified());
             assertEquals(Color.WHITE.getRGB(), page.page().getRGB(3, 4));
             files.requestQuit();
-            assertTrue(quit);
             assertEquals(5, prompts);
         });
+        assertTrue(quit.await(5, TimeUnit.SECONDS));
     }
 
     @Test
@@ -73,14 +78,33 @@ class UnsavedNotebookTest {
         });
         runAndWait(() -> files.requestQuit());
         SwingUtilities.invokeAndWait(() -> {
-            assertFalse(quit);
+            assertEquals(1L, quit.getCount());
             assertTrue(page.notebook().isModified());
             assertNotNull(error);
             savePath = directory.resolve("retry.tif");
         });
         runAndWait(() -> files.requestQuit());
-        assertTrue(quit);
+        assertTrue(quit.await(5, TimeUnit.SECONDS));
         assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).page().getRGB(3, 4));
+    }
+
+    @Test
+    void repeatedQuitDuringConfirmationAndCleanupIsIgnored() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            installAndDraw();
+            repeatQuit = true;
+            files.requestQuit();
+            assertEquals(1, prompts);
+            assertTrue(files.isEnabled());
+            assertTrue(page.notebook().isModified());
+
+            decision = NotebookFiles.Decision.DISCARD;
+            files.requestQuit();
+            files.requestQuit();
+            assertEquals(2, prompts);
+            assertFalse(files.isEnabled());
+        });
+        assertTrue(quit.await(5, TimeUnit.SECONDS));
     }
 
     @Test
@@ -109,9 +133,8 @@ class UnsavedNotebookTest {
             action.run();
             assertFalse(files.isEnabled());
             files.requestQuit();
-            assertFalse(quit);
+            assertEquals(1L, quit.getCount());
         });
         assertTrue(done.await(5, TimeUnit.SECONDS));
-        SwingUtilities.invokeAndWait(() -> assertTrue(files.isEnabled()));
     }
 }

@@ -10,7 +10,7 @@ Click the page to place a black dot, or hold the primary mouse button and drag t
 
 Choose **Paper** above the canvas to display plain, grid, ruled, or dotted paper on the active sheet. Use **Apply to notebook** beside **Paper** to apply that choice to every sheet and set it as the default for newly appended sheets. You can then override individual sheets, including choosing Plain. Thumbnails use the same guides. The **Eraser** clears ink and reveals the paper underneath. Imported opaque pixels, including white, are editable content. Newly created sheets have transparent ink layers.
 
-Choose **Paper → Image…** to use a local image as a guide on the active sheet. The image is centered on white paper and keeps its proportions. You can write over it and erase back to the guide after reopening the notebook. **Apply to notebook** is available for the built-in paper styles.
+Choose **Paper → Fit Image to Page…** to use a local image as a guide on the active sheet. The image is centered on white paper and keeps its proportions. You can write over it and erase back to the guide after reopening the notebook. **Apply to notebook** is available for the built-in paper styles.
 
 Paper choices are part of the notebook. Save and Save As write one opaque composite per page for Preview and other ordinary TIFF viewers. Each page also embeds a protected paper raster and a separate ink raster. Yonaka restores these and the default paper for new sheets from the file alone. Changing paper marks the notebook as modified.
 

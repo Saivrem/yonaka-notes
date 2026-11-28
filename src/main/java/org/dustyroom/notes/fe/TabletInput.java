@@ -1,0 +1,109 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Component;
+import java.awt.Point;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.geom.AffineTransform;
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+import org.lecturestudio.stylus.StylusAxesData;
+import org.lecturestudio.stylus.StylusButton;
+import org.lecturestudio.stylus.StylusEvent;
+import org.lecturestudio.stylus.StylusListener;
+import org.lecturestudio.stylus.StylusManager;
+
+final class TabletInput extends WindowAdapter implements StylusListener {
+    private enum Phase { DOWN, MOVE, UP }
+
+    // Required by Stylus 0.3.0: its JNI attach/detach methods store their listener handle here.
+    private long nativeHandle;
+    private final JFrame window;
+    private final PageCanvas canvas;
+    private boolean attached;
+
+    TabletInput(JFrame window, PageCanvas canvas) {
+        this.window = window;
+        this.canvas = canvas;
+    }
+
+    @Override
+    public void windowOpened(WindowEvent event) {
+        if (StylusManager.class.getResource("/" + System.mapLibraryName("stylus")) == null) {
+            return;
+        }
+        try {
+            System.loadLibrary("jawt");
+            StylusManager manager = StylusManager.getInstance();
+            manager.attachStylusListener(this, window);
+            manager.enableStylusListener(this, true);
+            attached = true;
+            canvas.setNativeInput(true);
+        } catch (LinkageError | RuntimeException failure) {
+            System.getLogger(TabletInput.class.getName()).log(System.Logger.Level.WARNING,
+                    "Tablet input unavailable; using mouse input", failure);
+        }
+    }
+
+    @Override
+    public void windowLostFocus(WindowEvent event) {
+        canvas.finishStroke();
+    }
+
+    @Override
+    public void windowClosed(WindowEvent event) {
+        if (attached) {
+            attached = false;
+            canvas.setNativeInput(false);
+            StylusManager.getInstance().detachStylusListener(this, window);
+        }
+    }
+
+    @Override
+    public void onCursorChange(StylusEvent event) {
+        // Proximity alone does not apply ink.
+    }
+
+    @Override
+    public void onButtonDown(StylusEvent event) {
+        dispatch(event, Phase.DOWN);
+    }
+
+    @Override
+    public void onCursorMove(StylusEvent event) {
+        dispatch(event, Phase.MOVE);
+    }
+
+    @Override
+    public void onButtonUp(StylusEvent event) {
+        dispatch(event, Phase.UP);
+    }
+
+    private void dispatch(StylusEvent event, Phase phase) {
+        if (event.getButton() != StylusButton.LEFT) {
+            return;
+        }
+        StylusAxesData axes = event.getAxesData();
+        double x = axes.getX();
+        double y = axes.getY();
+        double pressure = axes.getPressure();
+        SwingUtilities.invokeLater(() -> {
+            if (!attached || !window.isFocused() || !canvas.isShowing() || !canvas.isEnabled()) {
+                return;
+            }
+            AffineTransform scale = canvas.getGraphicsConfiguration().getDefaultTransform();
+            Point root = new Point((int) Math.floor(x / scale.getScaleX()), (int) Math.floor(y / scale.getScaleY()));
+            Point local = SwingUtilities.convertPoint(window.getRootPane(), root, canvas);
+            switch (phase) {
+                case DOWN -> {
+                    Component hit = SwingUtilities.getDeepestComponentAt(window.getRootPane(), root.x, root.y);
+                    if (hit == canvas) {
+                        canvas.beginStroke(local, pressure);
+                    }
+                }
+                case MOVE -> canvas.continueStroke(local, pressure);
+                case UP -> canvas.endStroke(local);
+            }
+        });
+    }
+}

@@ -55,7 +55,11 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void draw(Point start, Point end, int width) {
-        InkPen.draw(page, start, end, width);
+        draw(start, end, width, width);
+    }
+
+    public void draw(Point start, Point end, double startWidth, double endWidth) {
+        InkPen.draw(page, start, end, startWidth, endWidth);
         dirty.add(current);
         modified = true;
     }

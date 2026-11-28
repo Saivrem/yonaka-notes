@@ -17,32 +17,30 @@ final class PageCanvas extends JComponent {
     private Point previous;
     private int penWidth = InkPen.DEFAULT_WIDTH;
     private int strokeWidth;
+    private double previousWidth;
+    private boolean nativeInput;
 
     PageCanvas(Notebook notebook) {
         this.notebook = notebook;
         MouseAdapter pointer = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                if (isEnabled() && SwingUtilities.isLeftMouseButton(event) && pageBounds().contains(event.getPoint())) {
-                    strokeWidth = penWidth;
-                    previous = pagePoint(event);
-                    drawTo(previous);
+                if (!nativeInput && SwingUtilities.isLeftMouseButton(event)) {
+                    beginStroke(event.getPoint(), 1);
                 }
             }
 
             @Override
             public void mouseDragged(MouseEvent event) {
-                if (previous != null && (event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
-                    drawTo(pagePoint(event));
+                if (!nativeInput && (event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
+                    continueStroke(event.getPoint(), 1);
                 }
             }
 
             @Override
             public void mouseReleased(MouseEvent event) {
-                if (previous != null && SwingUtilities.isLeftMouseButton(event)) {
-                    drawTo(pagePoint(event));
-                    previous = null;
-                    firePropertyChange("ink", false, true);
+                if (!nativeInput && SwingUtilities.isLeftMouseButton(event)) {
+                    endStroke(event.getPoint());
                 }
             }
         };
@@ -90,13 +88,48 @@ final class PageCanvas extends JComponent {
                 Math.max(0, (getHeight() - height) / 2), width, height);
     }
 
-    private Point pagePoint(MouseEvent event) {
-        Rectangle bounds = pageBounds();
-        return new Point(event.getX() - bounds.x, event.getY() - bounds.y);
+    void setNativeInput(boolean enabled) {
+        nativeInput = enabled;
+        previous = null;
     }
 
-    private void drawTo(Point next) {
-        notebook.draw(previous, next, strokeWidth);
+    void beginStroke(Point point, double pressure) {
+        previous = null;
+        if (isEnabled() && pageBounds().contains(point)) {
+            strokeWidth = penWidth;
+            previous = pagePoint(point);
+            previousWidth = InkPen.diameter(strokeWidth, pressure);
+            drawTo(previous, previousWidth);
+        }
+    }
+
+    void continueStroke(Point point, double pressure) {
+        if (previous != null) {
+            drawTo(pagePoint(point), InkPen.diameter(strokeWidth, pressure));
+        }
+    }
+
+    void endStroke(Point point) {
+        if (previous != null) {
+            drawTo(pagePoint(point), previousWidth);
+            finishStroke();
+        }
+    }
+
+    void finishStroke() {
+        if (previous != null) {
+            previous = null;
+            firePropertyChange("ink", false, true);
+        }
+    }
+
+    private Point pagePoint(Point point) {
+        Rectangle bounds = pageBounds();
+        return new Point(point.x - bounds.x, point.y - bounds.y);
+    }
+
+    private void drawTo(Point next, double width) {
+        notebook.draw(previous, next, previousWidth, width);
         Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
@@ -104,6 +137,7 @@ final class PageCanvas extends JComponent {
         dirty.translate(bounds.x, bounds.y);
         repaint(dirty);
         previous = next;
+        previousWidth = width;
     }
 
     @Override

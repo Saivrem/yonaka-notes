@@ -71,6 +71,11 @@ public final class NotebookWindow {
         editor.add(new PenToolbar(page), BorderLayout.NORTH);
         editor.add(position, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
+        if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
+            TabletInput tablet = new TabletInput(window, page);
+            window.addWindowListener(tablet);
+            window.addWindowFocusListener(tablet);
+        }
         root.getContentPane().add(new PageSidebar(page, files, position), BorderLayout.WEST);
 
         JMenuBar menu = new JMenuBar();

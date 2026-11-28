@@ -9,22 +9,28 @@ import javax.imageio.stream.FileImageInputStream;
 import javax.imageio.stream.FileImageOutputStream;
 import javax.imageio.stream.ImageInputStream;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.ImagePlacement;
 
 /** Classic TIFF directory links. ImageIO handles all pixel encoding and decoding. */
 public final class TiffLayers {
     static final int RASTER_DENSITY = 65000;
+    static final int ORIGINAL_IFD = 65001;
     static final int SUB_IFDS = 330;
     static final String FORMAT = "Yonaka Notes/1 ";
     static final String PAPER = FORMAT + "Paper";
     static final String INK = FORMAT + "Ink";
 
-    public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault, int density) {
+    static final String ORIGINAL = FORMAT + "Original ";
+
+    public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault, int density,
+                       long original, ImagePlacement placement) {
         boolean layered() {
             return background != 0;
         }
     }
 
-    private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height, int density) { }
+    private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height, int density,
+                             long originalField, long original) { }
 
     private TiffLayers() { }
 
@@ -57,12 +63,26 @@ public final class TiffLayers {
                         if (defaultPaper == Paper.IMAGE) {
                             throw new IOException("An image cannot be the notebook default paper");
                         }
-                        pages.add(new Page(offset, paper, ink, Paper.valueOf(fields[0]), defaultPaper, dir.density()));
+                        Paper preset = Paper.valueOf(fields[0]);
+                        ImagePlacement placement = ImagePlacement.FIT;
+                        if (dir.originalField() != 0) {
+                            Directory original = directory(in, dir.original());
+                            if (preset != Paper.IMAGE || !original.description().startsWith(ORIGINAL)) {
+                                throw new IOException("Invalid Yonaka background source");
+                            }
+                            String[] values = original.description().substring(ORIGINAL.length()).split(" ");
+                            if (values.length != 4) {
+                                throw new IOException("Invalid Yonaka image placement");
+                            }
+                            placement = new ImagePlacement(Integer.parseInt(values[0]), Integer.parseInt(values[1]),
+                                    Integer.parseInt(values[2]), Integer.parseInt(values[3]));
+                        }
+                        pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement));
                     } catch (IllegalArgumentException failure) {
-                        throw new IOException("Unknown Yonaka paper preset", failure);
+                        throw new IOException("Invalid Yonaka paper settings", failure);
                     }
                 } else {
-                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1));
+                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT));
                 }
                 offset = dir.next();
             }
@@ -73,7 +93,7 @@ public final class TiffLayers {
         }
     }
 
-    /** ImageIO writes triples as a sequence. Link the two children under their composite before publication. */
+    /** ImageIO writes each page and its layers as a sequence. Link the two children under their composite before publication. */
     static void link(Path path, int count) throws IOException {
         try (FileImageOutputStream file = new FileImageOutputStream(path.toFile())) {
             if (file.length() > 0xffffffffL) {
@@ -90,13 +110,25 @@ public final class TiffLayers {
                 file.seek(page.childrenField());
                 file.writeInt((int) paper.offset());
                 file.writeInt((int) ink.offset());
+                long next = ink.next();
+                if (page.originalField() != 0) {
+                    Directory original = directory(file, next);
+                    if (!original.description().startsWith(ORIGINAL)) {
+                        throw new IOException("Missing Yonaka background source");
+                    }
+                    file.seek(page.originalField());
+                    file.writeInt((int) original.offset());
+                    file.seek(original.nextField());
+                    file.writeInt(0);
+                    next = original.next();
+                }
                 file.seek(page.nextField());
-                file.writeInt((int) ink.next());
+                file.writeInt((int) next);
                 file.seek(paper.nextField());
                 file.writeInt(0);
                 file.seek(ink.nextField());
                 file.writeInt(0);
-                offset = ink.next();
+                offset = next;
             }
             if (offset != 0) {
                 throw new IOException("Unexpected extra TIFF directories");
@@ -131,6 +163,8 @@ public final class TiffLayers {
         in.seek(nextField);
         long next = in.readUnsignedInt();
         long children = 0;
+        long originalField = 0;
+        long original = 0;
         String description = "";
         long width = 0;
         long height = 0;
@@ -152,6 +186,10 @@ public final class TiffLayers {
                     height = size;
                 }
             }
+            if (tag == ORIGINAL_IFD && type == 4 && count == 1) {
+                originalField = in.getStreamPosition() - 4;
+                original = value;
+            }
             if (tag == RASTER_DENSITY && type == 4 && count == 1 && value == 2) {
                 density = 2;
             }
@@ -165,6 +203,6 @@ public final class TiffLayers {
                 description = new String(bytes, StandardCharsets.US_ASCII).stripTrailing().replace("\0", "");
             }
         }
-        return new Directory(offset, nextField, next, children, description, width, height, density);
+        return new Directory(offset, nextField, next, children, description, width, height, density, originalField, original);
     }
 }

@@ -48,7 +48,7 @@ To contribute a bundled language, copy `src/main/resources/i18n/en-US.json`, giv
 
 ## Run from source
 
-Install JDK 25 and run the Gradle wrapper from the repository root.
+In IntelliJ IDEA, open the Gradle project with JDK 25 and select **Yonaka Notes** in the Run/Debug configuration list. To run from a terminal, use the Gradle wrapper from the repository root.
 
 ```sh
 ./gradlew run

@@ -48,7 +48,7 @@ tasks.register('packagedStoreSmoke', JavaExec) {
     classpath = files(fat, smoke.flatMap { it.destinationDirectory })
     mainClass = 'PackageSmoke'
     args root.get().dir('jar-smoke').asFile.absolutePath, includesStylusNative.toString()
-    jvmArgs '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true'
+    jvmArgs '--illegal-native-access=deny', '-Djava.awt.headless=true'
 }
 tasks.named('check') { dependsOn 'packagedStoreSmoke' }
 ['Mac', 'Windows', 'Linux'].each { platform ->

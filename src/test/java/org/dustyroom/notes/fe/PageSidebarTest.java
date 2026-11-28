@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.nio.file.Path;
 import java.nio.file.Files;
@@ -26,39 +27,91 @@ class PageSidebarTest {
     private JList<?> list;
     private JButton append;
     private NotebookFiles files;
+    private JLabel position;
 
     @Test
-    void appendingAndSwitchingPagesKeepsInkAndPreviewInSync() throws Exception {
+    void appendedSheetKeepsItsNumberAndInkAfterSavingAndReopening(@TempDir Path directory) throws Exception {
+        Path target = directory.resolve("two-sheets.tif");
+        try (Notebook existing = Notebook.blank(84, 84)) {
+            NotebookDocuments.save(existing, target, true);
+        }
+
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root);
+            files = NotebookWindow.installEditor(root, () -> target, () -> target, message -> fail(message),
+                    () -> NotebookFiles.Decision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
-            canvas.setSize(canvas.getPreferredSize());
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
             list = EditorComponents.find(sidebar, JList.class);
-            JPanel actions = (JPanel) ((java.awt.BorderLayout) sidebar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
+            JPanel actions = (JPanel) ((BorderLayout) sidebar.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
-            assertEquals(0, list.getSelectedIndex());
+            JPanel editor = (JPanel) ((BorderLayout) root.getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            position = (JLabel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
         });
 
-        navigate(() -> append.doClick());
+        navigate(() -> files.getItem(1).doClick());
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(2, list.getModel().getSize());
-            assertEquals(1, list.getSelectedIndex());
+            assertPage(1, 1);
+            drawDot(21);
+        });
+        navigate(append::doClick);
+        SwingUtilities.invokeAndWait(() -> {
+            assertPage(2, 2);
             assertTrue(canvas.notebook().isModified());
-            canvas.setPenWidth(32);
-            for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
-                canvas.dispatchEvent(new MouseEvent(canvas, type, 0, 0, 240, 320, 1, false, MouseEvent.BUTTON1));
-            }
-            ImageIcon preview = preview(list);
-            BufferedImage thumb = (BufferedImage) preview.getImage();
-            assertEquals(Color.BLACK.getRGB(), thumb.getRGB(thumb.getWidth() / 2, thumb.getHeight() / 2));
+            assertCanvas(false, false);
+            assertPreview(list, 0, true, false);
+            assertPreview(list, 1, false, false);
+            drawDot(63);
+            assertPreview(list, 1, false, true);
         });
         navigate(() -> list.setSelectedIndex(0));
-        SwingUtilities.invokeAndWait(() -> assertEquals(0, canvas.page().getRGB(480, 640)));
+        SwingUtilities.invokeAndWait(() -> {
+            assertPage(1, 2);
+            assertCanvas(true, false);
+            assertPreview(list, 0, true, false);
+            assertPreview(list, 1, false, true);
+        });
         navigate(() -> list.setSelectedIndex(1));
-        SwingUtilities.invokeAndWait(() -> assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(480, 640)));
+        SwingUtilities.invokeAndWait(() -> {
+            assertPage(2, 2);
+            assertCanvas(false, true);
+        });
+        navigate(() -> files.getItem(2).doClick());
+        navigate(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(canvas.notebook().isModified());
+            assertPage(1, 2);
+            assertCanvas(true, false);
+        });
+        navigate(() -> list.setSelectedIndex(1));
+        SwingUtilities.invokeAndWait(() -> {
+            assertPage(2, 2);
+            assertCanvas(false, true);
+            assertPreview(list, 0, true, false);
+            assertPreview(list, 1, false, true);
+        });
+    }
+
+    private void assertPage(int number, int count) {
+        assertEquals(count, list.getModel().getSize());
+        assertEquals(count, canvas.notebook().pageCount());
+        assertEquals(number, list.getSelectedValue());
+        assertEquals(number - 1, canvas.notebook().currentIndex());
+        assertEquals("Page %d / %d".formatted(number, count), position.getText());
+    }
+
+    private void drawDot(int x) {
+        canvas.setSize(canvas.getPreferredSize());
+        canvas.setPenWidth(5);
+        for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+            canvas.dispatchEvent(new MouseEvent(canvas, type, 0, 0, x, 42, 1, false, MouseEvent.BUTTON1));
+        }
+    }
+
+    private void assertCanvas(boolean left, boolean right) {
+        assertEquals(left ? Color.BLACK.getRGB() : 0, canvas.page().getRGB(42, 84));
+        assertEquals(right ? Color.BLACK.getRGB() : 0, canvas.page().getRGB(126, 84));
     }
 
     @Test
@@ -187,10 +240,14 @@ class PageSidebarTest {
         });
     }
 
-    private <T> ImageIcon preview(JList<T> pages) {
-        Component cell = pages.getCellRenderer().getListCellRendererComponent(pages, pages.getSelectedValue(),
-                pages.getSelectedIndex(), true, false);
-        return (ImageIcon) ((JLabel) cell).getIcon();
+    private static <T> void assertPreview(JList<T> pages, int index, boolean left, boolean right) {
+        Component cell = pages.getCellRenderer().getListCellRendererComponent(pages, pages.getModel().getElementAt(index),
+                index, pages.isSelectedIndex(index), false);
+        JLabel thumbnail = (JLabel) cell;
+        assertEquals(Integer.toString(index + 1), thumbnail.getText());
+        BufferedImage image = (BufferedImage) ((ImageIcon) thumbnail.getIcon()).getImage();
+        assertEquals(left ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(21, 42));
+        assertEquals(right ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(63, 42));
     }
 
     private void navigate(Runnable action) throws Exception {

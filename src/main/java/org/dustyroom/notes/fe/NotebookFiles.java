@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Component;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.NotebookPaper;
+import java.util.Map;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.services.NotebookDocuments;
@@ -173,6 +175,22 @@ final class NotebookFiles extends JMenu {
             return preset;
         }, selected -> {
             notebook.setPaper(index, selected);
+            page.showNotebook(notebook);
+        });
+    }
+
+    void applyPaperToNotebook() {
+        if (!isEnabled()) {
+            return;
+        }
+        Notebook notebook = page.notebook();
+        Paper preset = notebook.paper(notebook.currentIndex());
+        run("apply paper to", currentPath, () -> {
+            papers.applyToNotebook(notebook.id(), preset);
+            return new NotebookPaper(preset, Map.of());
+        }, settings -> {
+            notebook.loadPapers(settings);
+            page.firePropertyChange("notebookPaper", false, true);
             page.showNotebook(notebook);
         });
     }

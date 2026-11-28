@@ -19,6 +19,7 @@ import org.dustyroom.notes.be.utils.RasterImages;
 public final class Notebook implements AutoCloseable {
     private UUID id = UUID.randomUUID();
     private final Map<Integer, Paper> papers = new HashMap<>();
+    private Paper defaultPaper = Paper.PLAIN;
     private Path source;
     private int count;
     private int current;
@@ -48,17 +49,22 @@ public final class Notebook implements AutoCloseable {
         this.id = Objects.requireNonNull(id);
     }
 
-    public void loadPapers(Map<Integer, Paper> presets) {
+    public void loadPapers(NotebookPaper presets) {
         papers.clear();
-        papers.putAll(presets);
+        defaultPaper = presets.defaultPaper();
+        papers.putAll(presets.overrides());
     }
 
     public Paper paper(int index) {
-        return papers.getOrDefault(index, Paper.PLAIN);
+        return papers.getOrDefault(index, defaultPaper);
     }
 
     public void setPaper(int index, Paper preset) {
         papers.put(index, preset);
+    }
+
+    public BufferedImage cachedPage(int index) {
+        return cache.get(index);
     }
 
     public BufferedImage page() {

@@ -93,6 +93,6 @@ class NotebookPaperTest {
             assertEquals(Paper.RULED, notebook.paper(2));
             assertEquals(0, notebook.page().getRGB(0, 0));
         }
-        assertEquals(Map.of(0, Paper.GRID, 1, Paper.DOTS, 2, Paper.RULED), reopened.load(originalId));
+        assertEquals(Map.of(0, Paper.GRID, 1, Paper.DOTS, 2, Paper.RULED), reopened.load(originalId).overrides());
     }
 }

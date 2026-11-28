@@ -55,6 +55,10 @@ final class PageSidebar extends JPanel {
         append.addActionListener(event -> files.appendPage());
         add(append, BorderLayout.SOUTH);
         canvas.addPropertyChangeListener("page", event -> refresh());
+        canvas.addPropertyChangeListener("notebookPaper", event -> {
+            previews.clear();
+            generation++;
+        });
         canvas.addPropertyChangeListener("ink", event -> updateActivePreview());
         files.addPropertyChangeListener("enabled", event -> {
             pages.setEnabled(files.isEnabled());
@@ -124,6 +128,12 @@ final class PageSidebar extends JPanel {
         int last = pages.getLastVisibleIndex();
         for (int index = first; index >= 0 && index <= last; index++) {
             if (!previews.containsKey(index)) {
+                BufferedImage cached = notebook.cachedPage(index);
+                if (cached != null) {
+                    previews.put(index, icon(cached, notebook.paper(index), cached.getWidth(), cached.getHeight()));
+                    pages.repaint();
+                    continue;
+                }
                 loadPreview(index);
                 return;
             }

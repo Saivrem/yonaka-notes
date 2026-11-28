@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
+import org.dustyroom.notes.be.models.Paper;
 import java.awt.Component;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -52,6 +53,35 @@ class PageSidebarTest {
         SwingUtilities.invokeAndWait(() -> assertEquals(0, canvas.page().getRGB(240, 320)));
         navigate(() -> list.setSelectedIndex(1));
         SwingUtilities.invokeAndWait(() -> assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(240, 320)));
+    }
+
+    @Test
+    void applyButtonChangesExistingAndFutureSheetsWhileAllowingIndividualOverrides() throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> {
+            files = NotebookWindow.installEditor(root);
+            canvas = EditorComponents.find(root, PageCanvas.class);
+        });
+        navigate(files::appendPage);
+        navigate(() -> files.changePaper(Paper.GRID));
+        navigate(() -> {
+            PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
+            JPanel row = (JPanel) ((java.awt.BorderLayout) toolbar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
+            for (Component control : row.getComponents()) {
+                if (control instanceof JButton button && "Apply to notebook".equals(button.getText())) {
+                    button.doClick();
+                    return;
+                }
+            }
+            fail("Missing Apply to notebook button");
+        });
+        navigate(() -> files.changePaper(Paper.PLAIN));
+        navigate(files::appendPage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(Paper.GRID, canvas.notebook().paper(0));
+            assertEquals(Paper.PLAIN, canvas.notebook().paper(1));
+            assertEquals(Paper.GRID, canvas.notebook().paper(2));
+        });
     }
 
     private <T> ImageIcon preview(JList<T> pages) {

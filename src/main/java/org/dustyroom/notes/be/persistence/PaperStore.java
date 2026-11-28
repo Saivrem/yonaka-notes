@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
 public final class PaperStore {
@@ -33,10 +34,10 @@ public final class PaperStore {
                 row.next();
                 version = row.getInt(1);
             }
-            if (version == 1) {
+            if (version == 2) {
                 return connection;
             }
-            if (version != 0) {
+            if (version < 0 || version > 2) {
                 throw new SQLException("Unsupported paper database version " + version);
             }
             SqliteUtils.inTransaction(connection, () -> {
@@ -49,7 +50,11 @@ public final class PaperStore {
                             document TEXT NOT NULL, page INTEGER NOT NULL, preset TEXT NOT NULL,
                             PRIMARY KEY(document, page))
                         """);
-                schema.execute("PRAGMA user_version = 1");
+                SqliteUtils.update(connection, """
+                        CREATE TABLE IF NOT EXISTS notebook_paper (
+                            document TEXT PRIMARY KEY, preset TEXT NOT NULL)
+                        """);
+                schema.execute("PRAGMA user_version = 2");
             });
             return connection;
         } catch (SQLException | RuntimeException failure) {
@@ -74,15 +79,26 @@ public final class PaperStore {
         }
     }
 
-    public Map<Integer, Paper> load(UUID id) throws IOException {
+    public NotebookPaper load(UUID id) throws IOException {
+        Paper defaultPaper = Paper.PLAIN;
         Map<Integer, Paper> pages = new HashMap<>();
         try (Connection connection = connect();
-             PreparedStatement query = SqliteUtils.prepare(connection, "SELECT page, preset FROM paper WHERE document=?", id.toString());
+             PreparedStatement query = SqliteUtils.prepare(connection, """
+                     SELECT NULL AS page, preset FROM notebook_paper WHERE document=?
+                     UNION ALL
+                     SELECT page, preset FROM paper WHERE document=?
+                     """, id.toString(), id.toString());
              ResultSet rows = query.executeQuery()) {
             while (rows.next()) {
-                pages.put(rows.getInt(1), Paper.valueOf(rows.getString(2)));
+                Paper preset = Paper.valueOf(rows.getString(2));
+                int page = rows.getInt(1);
+                if (rows.wasNull()) {
+                    defaultPaper = preset;
+                } else {
+                    pages.put(page, preset);
+                }
             }
-            return pages;
+            return new NotebookPaper(defaultPaper, pages);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException("Could not read notebook paper", failure);
         }
@@ -90,22 +106,35 @@ public final class PaperStore {
 
     public void set(UUID id, int page, Paper preset) throws IOException {
         try (Connection connection = connect()) {
-            if (preset == Paper.PLAIN) {
-                SqliteUtils.update(connection, "DELETE FROM paper WHERE document=? AND page=?", id.toString(), page);
-            } else {
-                SqliteUtils.update(connection, "INSERT OR REPLACE INTO paper VALUES (?, ?, ?)", id.toString(), page, preset.name());
-            }
+            SqliteUtils.update(connection, "INSERT OR REPLACE INTO paper VALUES (?, ?, ?)", id.toString(), page, preset.name());
         } catch (SQLException failure) {
             throw new IOException("Could not store notebook paper", failure);
         }
     }
 
+    public void applyToNotebook(UUID id, Paper preset) throws IOException {
+        try (Connection connection = connect()) {
+            SqliteUtils.inTransaction(connection, () -> {
+                SqliteUtils.update(connection, "INSERT OR REPLACE INTO notebook_paper VALUES (?, ?)", id.toString(), preset.name());
+                SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
+            });
+        } catch (SQLException failure) {
+            throw new IOException("Could not apply notebook paper", failure);
+        }
+    }
+
     public void copy(UUID original, UUID copy) throws IOException {
         try (Connection connection = connect()) {
-            SqliteUtils.update(connection, """
-                    INSERT INTO paper (document, page, preset)
-                    SELECT ?, page, preset FROM paper WHERE document=?
-                    """, copy.toString(), original.toString());
+            SqliteUtils.inTransaction(connection, () -> {
+                SqliteUtils.update(connection, """
+                        INSERT INTO notebook_paper (document, preset)
+                        SELECT ?, preset FROM notebook_paper WHERE document=?
+                        """, copy.toString(), original.toString());
+                SqliteUtils.update(connection, """
+                        INSERT INTO paper (document, page, preset)
+                        SELECT ?, page, preset FROM paper WHERE document=?
+                        """, copy.toString(), original.toString());
+            });
         } catch (SQLException failure) {
             throw new IOException("Could not copy notebook paper", failure);
         }
@@ -113,7 +142,10 @@ public final class PaperStore {
 
     public void forget(UUID id) throws IOException {
         try (Connection connection = connect()) {
-            SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
+            SqliteUtils.inTransaction(connection, () -> {
+                SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
+                SqliteUtils.update(connection, "DELETE FROM notebook_paper WHERE document=?", id.toString());
+            });
         } catch (SQLException failure) {
             throw new IOException("Could not remove unused paper settings", failure);
         }

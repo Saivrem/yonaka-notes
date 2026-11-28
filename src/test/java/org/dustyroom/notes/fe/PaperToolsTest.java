@@ -27,7 +27,7 @@ class PaperToolsTest {
                 canvas.setSize(canvas.getPreferredSize());
                 canvas.addPropertyChangeListener("page", event -> changed.countDown());
                 PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
-                JPanel tools = EditorComponents.find(toolbar, JPanel.class);
+                JPanel tools = (JPanel) ((java.awt.BorderLayout) toolbar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
                 for (Component control : tools.getComponents()) {
                     if (control instanceof JLabel label && "Paper".equals(label.getText())) {
                         ((JComboBox<?>) label.getLabelFor()).setSelectedItem(preset);
@@ -66,7 +66,7 @@ class PaperToolsTest {
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
             JComboBox<?> size = EditorComponents.find(root, JComboBox.class);
-            int[] maxima = {4, 12, 24};
+            int[] maxima = {3, 8, 16};
             for (int i = 0; i < maxima.length; i++) {
                 size.setSelectedIndex(i);
                 for (boolean erasing : new boolean[]{false, true}) {

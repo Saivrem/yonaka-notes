@@ -86,9 +86,9 @@ class PageCanvasTest {
             width.setSelectedItem(StrokeSize.THIN);
 
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 10));
-            assertEquals(0, canvas.page().getRGB(20, 16));
-            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 41));
-            assertEquals(0, canvas.page().getRGB(20, 42));
+            assertEquals(0, canvas.page().getRGB(20, 14));
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 37));
+            assertEquals(0, canvas.page().getRGB(20, 38));
         });
     }
 

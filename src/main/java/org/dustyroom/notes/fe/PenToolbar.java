@@ -36,21 +36,28 @@ final class PenToolbar extends JPanel {
         tools.add(swatch("Black", Color.BLACK, true));
         tools.add(swatch("Red", new Color(159, 66, 58), false));
         tools.add(swatch("Blue", new Color(65, 102, 151), false));
+        add(tools);
         JComboBox<Paper> paper = new JComboBox<>(Paper.values());
         JLabel paperLabel = new JLabel("Paper");
         paperLabel.setLabelFor(paper);
-        tools.add(paperLabel);
-        tools.add(paper);
+        JPanel paperTools = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 2));
+        paperTools.add(paperLabel);
+        paperTools.add(paper);
+        JButton apply = new JButton("Apply to notebook");
+        apply.addActionListener(event -> files.applyPaperToNotebook());
+        paperTools.add(apply);
+        add(paperTools, BorderLayout.SOUTH);
         paper.addActionListener(event -> files.changePaper((Paper) paper.getSelectedItem()));
         page.addPropertyChangeListener("page", event ->
                 paper.setSelectedItem(page.notebook().paper(page.notebook().currentIndex())));
         files.addPropertyChangeListener("enabled", event -> {
+            apply.setEnabled(files.isEnabled());
             paper.setEnabled(files.isEnabled());
             if (files.isEnabled()) {
                 paper.setSelectedItem(page.notebook().paper(page.notebook().currentIndex()));
             }
         });
-        add(tools);
+
         JLabel zoom = new JLabel("100%");
         zoom.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 10));
         add(zoom, BorderLayout.EAST);

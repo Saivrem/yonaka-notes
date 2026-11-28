@@ -1,7 +1,7 @@
 package org.dustyroom.notes.be.models;
 
 public enum StrokeSize {
-    THIN("Thin", 4), MEDIUM("Medium", 12), THICK("Thick", 24);
+    THIN("Thin", 3), MEDIUM("Medium", 8), THICK("Thick", 16);
 
     private final String label;
     private final int maximum;

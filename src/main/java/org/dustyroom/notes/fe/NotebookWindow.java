@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
 import java.awt.Desktop;
 import java.awt.event.WindowAdapter;
@@ -38,7 +40,7 @@ public final class NotebookWindow {
         } else {
             JMenu edit = window.getJMenuBar().getMenu(1);
             edit.addSeparator();
-            edit.add("Settings…").addActionListener(event -> appearance.choose(window));
+            edit.add(UiText.item("ui.settings")).addActionListener(event -> appearance.choose(window));
         }
         window.addWindowListener(new WindowAdapter() {
             @Override
@@ -65,13 +67,13 @@ public final class NotebookWindow {
 
     static NotebookFiles installEditor(JRootPane root) {
         return installEditor(root, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
-                message -> JOptionPane.showMessageDialog(root, message, "Notebook file", JOptionPane.ERROR_MESSAGE),
+                message -> JOptionPane.showMessageDialog(root, message, I18n.text("file.title"), JOptionPane.ERROR_MESSAGE),
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }
 
     private static NotebookFiles.Decision confirmLeaving(JRootPane root) {
-        String[] options = {"Save", "Discard", "Cancel"};
-        int answer = JOptionPane.showOptionDialog(root, "Save changes to this notebook?", "Unsaved changes",
+        String[] options = {I18n.text("file.save"), I18n.text("file.discard"), I18n.text("ui.cancel")};
+        int answer = JOptionPane.showOptionDialog(root, I18n.text("file.confirm"), I18n.text("file.unsaved"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
         return switch (answer) {
             case 0 -> NotebookFiles.Decision.SAVE;
@@ -105,7 +107,7 @@ public final class NotebookWindow {
 
         JMenuBar menu = new JMenuBar();
         menu.add(files);
-        JMenu edit = new JMenu("Edit");
+        JMenu edit = UiText.menu("menu.edit");
         edit.add(page.undo);
         edit.add(page.redo);
         edit.addSeparator();
@@ -113,11 +115,15 @@ public final class NotebookWindow {
         edit.add(toolbar.ink);
         menu.add(edit);
         menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root), showError));
-        JMenu view = new JMenu("View");
-        view.add("Fit Window").addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
-        view.add("Fit Width").addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
-        view.add("Actual size").addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.MANUAL, 100));
+        JMenu view = UiText.menu("menu.view");
+        view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
+        view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
+        view.add(UiText.item("zoom.actual")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.MANUAL, 100));
         menu.add(view);
+        JMenu help = UiText.menu("menu.help");
+        help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,
+                I18n.text("about.description"), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE));
+        menu.add(help);
         root.setJMenuBar(menu);
         return files;
     }

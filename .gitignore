@@ -2,4 +2,5 @@
 build/
 .idea/
 *.iml
+*.log
 .DS_Store

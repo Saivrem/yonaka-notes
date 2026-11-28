@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.io;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.io.IOException;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -42,14 +43,14 @@ public final class TiffLayers {
             Set<Long> visited = new HashSet<>();
             while (offset != 0) {
                 if (!visited.add(offset)) {
-                    throw new IOException("Circular TIFF page directory");
+                    throw new IOException(I18n.text("error.cycle"));
                 }
                 Directory dir = directory(in, offset);
                 String description = dir.description();
                 if (description.startsWith(FORMAT) && dir.childrenField() != 0) {
                     String[] fields = description.substring(FORMAT.length()).split(" ");
                     if (fields.length != 2) {
-                        throw new IOException("Invalid Yonaka page description");
+                        throw new IOException(I18n.text("error.description"));
                     }
                     in.seek(dir.childrenField());
                     long paper = in.readUnsignedInt();
@@ -57,30 +58,30 @@ public final class TiffLayers {
                     Directory background = directory(in, paper);
                     Directory strokes = directory(in, ink);
                     if (!matches(background, dir, PAPER) || !matches(strokes, dir, INK)) {
-                        throw new IOException("Invalid Yonaka page layers");
+                        throw new IOException(I18n.text("error.layers"));
                     }
                     try {
                         Paper defaultPaper = Paper.valueOf(fields[1]);
                         if (defaultPaper == Paper.IMAGE) {
-                            throw new IOException("An image cannot be the notebook default paper");
+                            throw new IOException(I18n.text("error.defaultImage"));
                         }
                         Paper preset = Paper.valueOf(fields[0]);
                         ImagePlacement placement = ImagePlacement.FIT;
                         if (dir.originalField() != 0) {
                             Directory original = directory(in, dir.original());
                             if (preset != Paper.IMAGE || !original.description().startsWith(ORIGINAL)) {
-                                throw new IOException("Invalid Yonaka background source");
+                                throw new IOException(I18n.text("error.source"));
                             }
                             String[] values = original.description().substring(ORIGINAL.length()).split(" ");
                             if (values.length != 4) {
-                                throw new IOException("Invalid Yonaka image placement");
+                                throw new IOException(I18n.text("error.placement"));
                             }
                             placement = new ImagePlacement(Integer.parseInt(values[0]), Integer.parseInt(values[1]),
                                     Integer.parseInt(values[2]), Integer.parseInt(values[3]));
                         }
                         pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement, dir.resolution()));
                     } catch (IllegalArgumentException failure) {
-                        throw new IOException("Invalid Yonaka paper settings", failure);
+                        throw new IOException(I18n.text("error.paper"), failure);
                     }
                 } else {
                     pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.resolution()));
@@ -88,7 +89,7 @@ public final class TiffLayers {
                 offset = dir.next();
             }
             if (pages.isEmpty()) {
-                throw new IOException("TIFF contains no pages");
+                throw new IOException(I18n.text("error.empty"));
             }
             return List.copyOf(pages);
         }
@@ -98,7 +99,7 @@ public final class TiffLayers {
     static void link(Path path, int count) throws IOException {
         try (FileImageOutputStream file = new FileImageOutputStream(path.toFile())) {
             if (file.length() > 0xffffffffL) {
-                throw new IOException("Notebook exceeds classic TIFF size limit");
+                throw new IOException(I18n.text("error.limit"));
             }
             long offset = first(file);
             for (int index = 0; index < count; index++) {
@@ -106,7 +107,7 @@ public final class TiffLayers {
                 Directory paper = directory(file, page.next());
                 Directory ink = directory(file, paper.next());
                 if (page.childrenField() == 0 || !PAPER.equals(paper.description()) || !INK.equals(ink.description())) {
-                    throw new IOException("Could not link TIFF layers");
+                    throw new IOException(I18n.text("error.link"));
                 }
                 file.seek(page.childrenField());
                 file.writeInt((int) paper.offset());
@@ -115,7 +116,7 @@ public final class TiffLayers {
                 if (page.originalField() != 0) {
                     Directory original = directory(file, next);
                     if (!original.description().startsWith(ORIGINAL)) {
-                        throw new IOException("Missing Yonaka background source");
+                        throw new IOException(I18n.text("error.missing"));
                     }
                     file.seek(page.originalField());
                     file.writeInt((int) original.offset());
@@ -132,7 +133,7 @@ public final class TiffLayers {
                 offset = next;
             }
             if (offset != 0) {
-                throw new IOException("Unexpected extra TIFF directories");
+                throw new IOException(I18n.text("error.extra"));
             }
         }
     }
@@ -146,17 +147,17 @@ public final class TiffLayers {
         if (order == 0x4949) {
             in.setByteOrder(ByteOrder.LITTLE_ENDIAN);
         } else if (order != 0x4d4d) {
-            throw new IOException("Invalid TIFF byte order");
+            throw new IOException(I18n.text("error.byteOrder"));
         }
         if (in.readUnsignedShort() != 42) {
-            throw new IOException("Unsupported TIFF header");
+            throw new IOException(I18n.text("error.header"));
         }
         return in.readUnsignedInt();
     }
 
     private static Directory directory(ImageInputStream in, long offset) throws IOException {
         if (offset < 8 || offset >= in.length()) {
-            throw new IOException("Invalid TIFF directory offset");
+            throw new IOException(I18n.text("error.offset"));
         }
         in.seek(offset);
         int entries = in.readUnsignedShort();

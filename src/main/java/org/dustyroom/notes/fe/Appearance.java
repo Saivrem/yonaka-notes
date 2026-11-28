@@ -3,7 +3,14 @@ package org.dustyroom.notes.fe;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatPropertiesLaf;
 import com.formdev.flatlaf.util.SystemInfo;
-import java.awt.Window;
+import java.awt.*;
+import java.nio.file.Path;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.TranslationFiles;
+import org.dustyroom.notes.be.models.i18n.Language;
+import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.fe.i18n.UiText;
+import org.dustyroom.notes.fe.settings.TranslationPanel;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
 import javax.swing.*;
 
-final class Appearance {
+public final class Appearance {
     enum Mode { System, Light, Dark }
     private final Preferences settings = Preferences.userNodeForPackage(Appearance.class);
     private volatile Mode mode = Mode.valueOf(settings.get("theme", Mode.System.name()));
@@ -25,6 +32,7 @@ final class Appearance {
 
     void start() {
         apply(mode == Mode.Dark);
+        UiText.installDefaults();
         worker.scheduleWithFixedDelay(() -> {
             if (mode == Mode.System) {
                 boolean detected = systemDark();
@@ -68,16 +76,91 @@ final class Appearance {
         return false;
     }
 
+    private static Path profile() {
+        return PaperStore.localDatabase().getParent();
+    }
+
+    public static void loadLanguage() {
+        String selected = Preferences.userNodeForPackage(Appearance.class).get("language", "en-US");
+        I18n.loadProfile(new TranslationFiles(profile()).load(), selected);
+    }
+
     void choose(Window parent) {
-        Mode selected = (Mode) JOptionPane.showInputDialog(parent, "Appearance", "Settings",
-                JOptionPane.PLAIN_MESSAGE, null, Mode.values(), mode);
-        if (selected != null) {
-            mode = selected;
-            settings.put("theme", selected.name());
+        DefaultComboBoxModel<Language> languages = new DefaultComboBoxModel<>(I18n.languages().toArray(Language[]::new));
+        languages.setSelectedItem(I18n.language());
+        JComboBox<Language> language = new JComboBox<>(languages);
+        JComboBox<String> themes = UiText.combo("theme.system", "theme.light", "theme.dark");
+        themes.setSelectedIndex(mode.ordinal());
+        JPanel appearance = new JPanel(new GridLayout(0, 1, 0, 6));
+        JLabel themeLabel = UiText.label("settings.theme");
+        themeLabel.setLabelFor(themes);
+        appearance.add(themeLabel);
+        appearance.add(themes);
+        JLabel languageLabel = UiText.label("ui.language");
+        languageLabel.setLabelFor(language);
+        appearance.add(languageLabel);
+        appearance.add(language);
+        JPanel appearancePage = new JPanel(new BorderLayout());
+        appearancePage.add(appearance, BorderLayout.NORTH);
+        String[] sections = {"ui.appearance", "translations.title"};
+        CardLayout layout = new CardLayout();
+        JPanel pages = new JPanel(layout);
+        pages.add(appearancePage, sections[0]);
+        pages.add(new TranslationPanel(profile(), languages), sections[1]);
+        JList<String> sidebar = new JList<>(sections);
+        sidebar.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        sidebar.setFixedCellHeight(36);
+        sidebar.setFixedCellWidth(165);
+        sidebar.setCellRenderer(new org.dustyroom.notes.fe.i18n.TranslationRenderer());
+        UiText.accessible(sidebar, "settings.sections");
+        sidebar.addListSelectionListener(event -> {
+            if (sidebar.getSelectedValue() != null) {
+                layout.show(pages, sidebar.getSelectedValue());
+            }
+        });
+        sidebar.setSelectedIndex(0);
+
+        JDialog dialog = new JDialog(parent, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        UiText.bind(dialog, "title", target -> target.setTitle(I18n.text("ui.settings_label")));
+        JButton cancel = UiText.button("ui.cancel");
+        JButton apply = UiText.button("ui.apply");
+        JButton ok = UiText.button("swing.OptionPane.okButtonText");
+        Runnable save = () -> {
+            mode = Mode.values()[themes.getSelectedIndex()];
+            settings.put("theme", mode.name());
+            Language selected = (Language) languages.getSelectedItem();
+            I18n.select(selected.id());
+            settings.put("language", selected.id());
             if (mode != Mode.System) {
                 apply(mode == Mode.Dark);
             }
-        }
+            UiText.refresh();
+        };
+        cancel.addActionListener(event -> dialog.dispose());
+        apply.addActionListener(event -> save.run());
+        ok.addActionListener(event -> {
+            save.run();
+            dialog.dispose();
+        });
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 0));
+        buttons.add(cancel);
+        buttons.add(apply);
+        buttons.add(ok);
+        JPanel body = new JPanel(new BorderLayout(16, 18));
+        body.setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
+        body.add(sidebar, BorderLayout.WEST);
+        body.add(pages, BorderLayout.CENTER);
+        body.add(buttons, BorderLayout.SOUTH);
+        dialog.setContentPane(body);
+        dialog.getRootPane().setDefaultButton(ok);
+        dialog.getRootPane().registerKeyboardAction(event -> dialog.dispose(),
+                KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        dialog.setMinimumSize(dialog.getSize());
+        dialog.setSize(Math.max(740, dialog.getWidth()), Math.max(440, dialog.getHeight()));
+        dialog.setLocationRelativeTo(parent);
+        dialog.setVisible(true);
     }
 
     void close() {

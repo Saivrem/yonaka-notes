@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -20,8 +21,8 @@ final class ImageAdjustment extends JPanel {
         JPanel controls = new JPanel(new FlowLayout());
         x = field(controls, "X", initial.x(), Integer.MIN_VALUE, Integer.MAX_VALUE);
         y = field(controls, "Y", initial.y(), Integer.MIN_VALUE, Integer.MAX_VALUE);
-        scale = field(controls, "Scale (%)", initial.scale(), 1, 1600);
-        opacity = field(controls, "Opacity (%)", initial.opacity(), 0, 100);
+        scale = field(controls, I18n.text("image.scale"), initial.scale(), 1, 1600);
+        opacity = field(controls, I18n.text("ink.percent"), initial.opacity(), 0, 100);
         Preview preview = new Preview(source, ink);
         for (JSpinner field : new JSpinner[]{x, y, scale, opacity}) {
             field.addChangeListener(event -> preview.repaint());
@@ -32,8 +33,8 @@ final class ImageAdjustment extends JPanel {
 
     static ImagePlacement choose(Component parent, BufferedImage source, BufferedImage ink, ImagePlacement initial) {
         ImageAdjustment editor = new ImageAdjustment(source, ink, initial);
-        String[] actions = {"Apply", "Cancel"};
-        while (JOptionPane.showOptionDialog(parent, editor, "Adjust Image", JOptionPane.DEFAULT_OPTION,
+        String[] actions = {I18n.text("ui.apply"), I18n.text("ui.cancel")};
+        while (JOptionPane.showOptionDialog(parent, editor, I18n.text("image.adjust"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]) == 0) {
             try {
                 for (JSpinner field : new JSpinner[]{editor.x, editor.y, editor.scale, editor.opacity}) {
@@ -41,7 +42,7 @@ final class ImageAdjustment extends JPanel {
                 }
                 return editor.placement();
             } catch (ParseException invalid) {
-                JOptionPane.showMessageDialog(parent, "Enter a valid value for each field.");
+                JOptionPane.showMessageDialog(parent, I18n.text("image.invalid"));
             }
         }
         return null;
@@ -70,7 +71,7 @@ final class ImageAdjustment extends JPanel {
             this.ink = ink;
             setPreferredSize(new Dimension(520, 310));
             setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
-            setToolTipText("Drag to align the background with the ink");
+            setToolTipText(I18n.text("image.drag"));
             MouseAdapter drag = new MouseAdapter() {
                 private Point anchor;
                 private ImagePlacement start;

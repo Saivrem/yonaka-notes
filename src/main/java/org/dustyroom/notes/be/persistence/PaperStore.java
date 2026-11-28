@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.persistence;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,10 +20,13 @@ public final class PaperStore {
     }
 
     public static PaperStore local() {
+        return new PaperStore(localDatabase());
+    }
+
+    public static Path localDatabase() {
         String override = System.getProperty("yonaka.notes.database");
-        Path path = override == null ? Path.of(System.getProperty("user.home"), ".yonaka-notes", "settings.sqlite3")
-                : Path.of(override);
-        return new PaperStore(path);
+        return override == null ? Path.of(System.getProperty("user.home"), ".yonaka-notes", "settings.sqlite3")
+                : Path.of(override).toAbsolutePath();
     }
 
     private Connection connect() throws SQLException, IOException {
@@ -73,7 +77,7 @@ public final class PaperStore {
              ResultSet row = query.executeQuery()) {
             return row.next() ? UUID.fromString(row.getString(1)) : null;
         } catch (SQLException failure) {
-            throw new IOException("Could not read legacy import identity", failure);
+            throw new IOException(I18n.text("error.legacyId"), failure);
         }
     }
 
@@ -89,7 +93,7 @@ public final class PaperStore {
                 return UUID.fromString(row.getString(1));
             }
         } catch (SQLException failure) {
-            throw new IOException("Could not identify imported notebook", failure);
+            throw new IOException(I18n.text("error.identify"), failure);
         }
     }
 
@@ -97,7 +101,7 @@ public final class PaperStore {
         try (Connection connection = connect()) {
             return readPaper(connection, id, true);
         } catch (SQLException | IllegalArgumentException failure) {
-            throw new IOException("Could not read notebook paper", failure);
+            throw new IOException(I18n.text("error.loadPaper"), failure);
         }
     }
 
@@ -108,7 +112,7 @@ public final class PaperStore {
             version.next();
             return readPaper(connection, id, version.getInt(1) == 2);
         } catch (SQLException | IllegalArgumentException failure) {
-            throw new IOException("Could not read legacy notebook paper", failure);
+            throw new IOException(I18n.text("error.legacyPaper"), failure);
         }
     }
 
@@ -138,7 +142,7 @@ public final class PaperStore {
         try (Connection connection = connect()) {
             SqliteUtils.update(connection, "INSERT OR REPLACE INTO paper VALUES (?, ?, ?)", id.toString(), page, preset.name());
         } catch (SQLException failure) {
-            throw new IOException("Could not store notebook paper", failure);
+            throw new IOException(I18n.text("error.savePaper"), failure);
         }
     }
 
@@ -149,7 +153,7 @@ public final class PaperStore {
                 SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
             });
         } catch (SQLException failure) {
-            throw new IOException("Could not apply notebook paper", failure);
+            throw new IOException(I18n.text("error.applyPaper"), failure);
         }
     }
 
@@ -166,7 +170,7 @@ public final class PaperStore {
                         """, copy.toString(), original.toString());
             });
         } catch (SQLException failure) {
-            throw new IOException("Could not copy notebook paper", failure);
+            throw new IOException(I18n.text("error.copyPaper"), failure);
         }
     }
 
@@ -177,7 +181,7 @@ public final class PaperStore {
                 SqliteUtils.update(connection, "DELETE FROM notebook_paper WHERE document=?", id.toString());
             });
         } catch (SQLException failure) {
-            throw new IOException("Could not remove unused paper settings", failure);
+            throw new IOException(I18n.text("error.removePaper"), failure);
         }
     }
 }

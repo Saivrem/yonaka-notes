@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.function.Consumer;
@@ -9,18 +11,18 @@ import org.dustyroom.notes.be.models.Paper;
 
 final class PageMenu extends JMenu {
     PageMenu(PageCanvas page, NotebookFiles files, Supplier<Path> chooseImage, Consumer<String> error) {
-        super("Page");
-        add("Append page").addActionListener(event -> files.appendPage());
-        add("Новая страница по размеру…").addActionListener(event -> files.appendSizedPage(SheetSizeDialog.choose(page)));
-        add("Новая страница из изображения…").addActionListener(event -> files.appendImage(chooseImage.get()));
-        add("Новая страница с такой же подложкой").addActionListener(event -> files.appendPage(true));
+        UiText.text(this, "menu.page");
+        add(UiText.item("page.append")).addActionListener(event -> files.appendPage());
+        add(UiText.item("page.size")).addActionListener(event -> files.appendSizedPage(SheetSizeDialog.choose(page)));
+        add(UiText.item("page.image")).addActionListener(event -> files.appendImage(chooseImage.get()));
+        add(UiText.item("page.same")).addActionListener(event -> files.appendPage(true));
         addSeparator();
-        JMenu paper = new JMenu("Paper");
+        JMenu paper = UiText.menu("page.paper");
         add(paper);
         EnumMap<Paper, JRadioButtonMenuItem> styles = new EnumMap<>(Paper.class);
         ButtonGroup group = new ButtonGroup();
         for (Paper style : Paper.values()) {
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(style.toString());
+            JRadioButtonMenuItem item = UiText.radioItem("paper." + style.name().toLowerCase(java.util.Locale.ROOT));
             styles.put(style, item);
             group.add(item);
             paper.add(item);
@@ -33,16 +35,16 @@ final class PageMenu extends JMenu {
                 styles.get(page.notebook().paper(page.notebook().currentIndex())).setSelected(true);
             });
         }
-        JMenuItem adjust = add("Adjust Image…");
+        JMenuItem adjust = add(UiText.item("page.adjust"));
         adjust.addActionListener(event -> files.adjustImage());
-        JMenuItem apply = add("Apply to notebook");
+        JMenuItem apply = add(UiText.item("page.apply"));
         apply.addActionListener(event -> files.applyPaperToNotebook());
         addSeparator();
-        add("Clear page ink").addActionListener(event -> {
+        add(UiText.item("page.clear")).addActionListener(event -> {
             try {
                 page.clearInk();
             } catch (IllegalStateException failure) {
-                error.accept(failure.getMessage());
+                error.accept(I18n.text("page.limit"));
             }
         });
         Runnable sync = () -> {

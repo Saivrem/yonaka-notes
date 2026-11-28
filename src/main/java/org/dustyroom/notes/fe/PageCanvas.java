@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.util.EnumMap;
@@ -126,7 +128,10 @@ final class PageCanvas extends JComponent {
             }
         };
         action.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(key, modifiers));
-        action.putValue(Action.SHORT_DESCRIPTION, name);
+        UiText.bind(action, "text", target -> {
+            target.putValue(Action.NAME, I18n.text(name));
+            target.putValue(Action.SHORT_DESCRIPTION, I18n.text(name));
+        });
         return action;
     }
 
@@ -154,8 +159,8 @@ final class PageCanvas extends JComponent {
         int shortcut = GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
                 : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         boolean mac = shortcut == InputEvent.META_DOWN_MASK;
-        undo = historyAction("Undo", KeyEvent.VK_Z, shortcut, () -> this.notebook.undo());
-        redo = historyAction("Redo", mac ? KeyEvent.VK_Z : KeyEvent.VK_Y,
+        undo = historyAction("edit.undo", KeyEvent.VK_Z, shortcut, () -> this.notebook.undo());
+        redo = historyAction("edit.redo", mac ? KeyEvent.VK_Z : KeyEvent.VK_Y,
                 mac ? shortcut | InputEvent.SHIFT_DOWN_MASK : shortcut, () -> this.notebook.redo());
         addPropertyChangeListener("ink", event -> updateHistory());
         addPropertyChangeListener("page", event -> updateHistory());

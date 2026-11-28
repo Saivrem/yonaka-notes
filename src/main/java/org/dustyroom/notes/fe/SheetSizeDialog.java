@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.Component;
 import java.awt.GridLayout;
 import javax.swing.*;
@@ -8,21 +9,21 @@ import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.models.SheetSize;
 
 final class SheetSizeDialog extends JPanel {
-    private final JComboBox<String> format = new JComboBox<>(new String[]{"A4", "A5", "Letter", "Свой размер"});
+    private final JComboBox<String> format = new JComboBox<>(new String[]{"A4", "A5", "Letter", I18n.text("size.custom")});
     private final JTextField width = new JTextField("210");
     private final JTextField height = new JTextField("297");
     private final JTextField dpi = new JTextField("300");
     private final JLabel preview = new JLabel();
-    private final JButton create = new JButton("Создать");
+    private final JButton create = new JButton(I18n.text("size.create"));
     private SheetSize size;
 
     SheetSizeDialog() {
         super(new GridLayout(0, 2, 8, 6));
-        field("Формат", format);
-        field("Ширина, мм", width);
-        field("Высота, мм", height);
-        field("Разрешение, DPI", dpi);
-        field("Растр", preview);
+        field(I18n.text("size.format"), format);
+        field(I18n.text("size.width"), width);
+        field(I18n.text("size.height"), height);
+        field(I18n.text("size.dpi"), dpi);
+        field(I18n.text("size.raster"), preview);
         DocumentListener listener = new DocumentListener() {
             public void insertUpdate(DocumentEvent event) { updatePreview(); }
             public void removeUpdate(DocumentEvent event) { updatePreview(); }
@@ -62,10 +63,10 @@ final class SheetSizeDialog extends JPanel {
         try {
             size = SheetSize.millimetres(Double.parseDouble(width.getText().strip().replace(',', '.')),
                     Double.parseDouble(height.getText().strip().replace(',', '.')), Integer.parseInt(dpi.getText().strip()));
-            preview.setText("%d × %d пикс.".formatted(size.width(), size.height()));
+            preview.setText(I18n.text("size.preview", size.width(), size.height()));
         } catch (NumberFormatException invalid) {
             size = null;
-            preview.setText("Введите размеры и целое DPI.");
+            preview.setText(I18n.text("size.invalid"));
         } catch (IllegalArgumentException invalid) {
             size = null;
             preview.setText(invalid.getMessage());
@@ -76,9 +77,9 @@ final class SheetSizeDialog extends JPanel {
     static SheetSize choose(Component parent) {
         SheetSizeDialog form = new SheetSizeDialog();
         JOptionPane pane = new JOptionPane(form, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION,
-                null, new Object[]{form.create, "Отмена"}, form.create);
+                null, new Object[]{form.create, I18n.text("ui.cancel")}, form.create);
         form.create.addActionListener(event -> pane.setValue(form.create));
-        JDialog dialog = pane.createDialog(parent, "Новая страница по размеру");
+        JDialog dialog = pane.createDialog(parent, I18n.text("page.size"));
         try {
             dialog.setVisible(true);
             return pane.getValue() == form.create ? form.size : null;

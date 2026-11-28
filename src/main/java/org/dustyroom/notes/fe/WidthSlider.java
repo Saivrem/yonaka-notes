@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
 import javax.swing.JSlider;
 import javax.swing.plaf.basic.BasicSliderUI;
@@ -11,8 +12,8 @@ final class WidthSlider extends JSlider {
         super(1, 8, PageCanvas.DEFAULT_WIDTH);
         this.page = page;
         setPreferredSize(new Dimension(132, 38));
-        setToolTipText("Stroke width");
-        getAccessibleContext().setAccessibleName("Stroke width");
+        UiText.tooltip(this, "ink.width");
+        UiText.accessible(this, "ink.width");
         addChangeListener(event -> page.setPenWidth(getValue()));
     }
 

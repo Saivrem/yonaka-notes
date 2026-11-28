@@ -127,8 +127,8 @@
     "size.limit": "The sheet exceeds 36 megapixels.",
     "size.minimum": "Choose dimensions of at least one pixel.",
     "theme.system": "System",
-    "theme.light": "Light",
-    "theme.dark": "Dark",
+    "theme.light": "Ayu Light",
+    "theme.dark": "Ayu Dark",
     "error.singleRaster": "A single raster cannot replace a multipage notebook.",
     "error.cycle": "Circular TIFF page directory",
     "error.description": "Invalid Yonaka page description",
@@ -155,6 +155,11 @@
     "error.copyPaper": "Could not copy notebook paper",
     "error.removePaper": "Could not remove unused paper settings",
     "error.backgroundOffset": "Background offset exceeds the new page coordinates",
-    "error.resolutionLimit": "Page is too large for a double-resolution raster"
+    "error.resolutionLimit": "Page is too large for a double-resolution raster",
+    "menu.help": "Help",
+    "help.about": "About Yonaka Notes",
+    "about.description": "Yonaka Notes\nA handwriting notebook for local TIFF files.",
+    "settings.theme": "Theme",
+    "settings.sections": "Settings sections"
   }
 }

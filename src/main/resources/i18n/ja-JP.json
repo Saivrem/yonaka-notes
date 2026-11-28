@@ -127,8 +127,8 @@
     "size.limit": "用紙サイズが3600万画素を超えています。",
     "size.minimum": "1ピクセル以上の寸法を指定してください。",
     "theme.system": "システム",
-    "theme.light": "ライト",
-    "theme.dark": "ダーク",
+    "theme.light": "Ayu Light",
+    "theme.dark": "Ayu Dark",
     "error.singleRaster": "複数ページのノートは単一の画像で置き換えられません。",
     "error.cycle": "TIFF のページディレクトリが循環しています",
     "error.description": "Yonaka ページの説明が無効です",
@@ -155,6 +155,11 @@
     "error.copyPaper": "用紙設定をコピーできませんでした",
     "error.removePaper": "未使用の用紙設定を削除できませんでした",
     "error.backgroundOffset": "背景の位置が新しいページの範囲外です",
-    "error.resolutionLimit": "ページが大きすぎるため倍解像度の画像を作成できません"
+    "error.resolutionLimit": "ページが大きすぎるため倍解像度の画像を作成できません",
+    "menu.help": "ヘルプ",
+    "help.about": "Yonaka Notes について",
+    "about.description": "Yonaka Notes\n手書きノートをローカルの TIFF ファイルに保存できます。",
+    "settings.theme": "テーマ",
+    "settings.sections": "設定カテゴリ"
   }
 }

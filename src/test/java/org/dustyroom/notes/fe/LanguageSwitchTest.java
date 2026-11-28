@@ -22,6 +22,9 @@ class LanguageSwitchTest {
             try {
                 I18n.select("ru-RU");
                 UiText.refresh();
+                JMenu help = root.getJMenuBar().getMenu(root.getJMenuBar().getMenuCount() - 1);
+                assertEquals("Справка", help.getText());
+                assertEquals("О Yonaka Notes", help.getItem(0).getText());
                 assertEquals("Файл", root.getJMenuBar().getMenu(0).getText());
                 assertEquals("Новая тетрадь", root.getJMenuBar().getMenu(0).getItem(0).getText());
                 assertEquals("Отменить", canvas.undo.getValue(Action.NAME));

@@ -38,6 +38,8 @@ Use **Page → Clear page ink** to erase the active sheet in one undoable edit. 
 
 Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.
 
+**Help → About Yonaka Notes** introduces the application. Settings groups Appearance and Translations in a sidebar. **Apply** keeps the dialog open, **OK** saves and closes it, and **Cancel** discards pending appearance changes.
+
 ## Interface languages
 
 Choose **Settings… → Appearance → Language**, then **Apply** or **OK**. English, Russian and Japanese are included. The open notebook keeps its unsaved ink when the language changes.

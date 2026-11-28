@@ -120,6 +120,10 @@ public final class NotebookWindow {
         view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
         view.add(UiText.item("zoom.actual")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.MANUAL, 100));
         menu.add(view);
+        JMenu help = UiText.menu("menu.help");
+        help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,
+                I18n.text("about.description"), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE));
+        menu.add(help);
         root.setJMenuBar(menu);
         return files;
     }

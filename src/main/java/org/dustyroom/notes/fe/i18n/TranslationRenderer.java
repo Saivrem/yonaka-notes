@@ -5,7 +5,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import javax.swing.*;
 import java.awt.*;
 
-final class TranslationRenderer extends DefaultListCellRenderer {
+public final class TranslationRenderer extends DefaultListCellRenderer {
     @Override
     public Component getListCellRendererComponent(JList<?> list, Object value, int index,
                                                   boolean selected, boolean focused) {

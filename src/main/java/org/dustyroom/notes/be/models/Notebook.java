@@ -1,6 +1,6 @@
 package org.dustyroom.notes.be.models;
 
-import java.awt.Color;
+import java.util.UUID;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -17,6 +17,8 @@ import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 public final class Notebook implements AutoCloseable {
+    private UUID id = UUID.randomUUID();
+    private final Map<Integer, Paper> papers = new HashMap<>();
     private Path source;
     private int count;
     private int current;
@@ -36,6 +38,27 @@ public final class Notebook implements AutoCloseable {
         this.count = count;
         page = Objects.requireNonNull(first);
         cache.put(0, first);
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = Objects.requireNonNull(id);
+    }
+
+    public void loadPapers(Map<Integer, Paper> presets) {
+        papers.clear();
+        papers.putAll(presets);
+    }
+
+    public Paper paper(int index) {
+        return papers.getOrDefault(index, Paper.PLAIN);
+    }
+
+    public void setPaper(int index, Paper preset) {
+        papers.put(index, preset);
     }
 
     public BufferedImage page() {
@@ -60,6 +83,16 @@ public final class Notebook implements AutoCloseable {
 
     public void draw(Point start, Point end, double startWidth, double endWidth) {
         InkPen.draw(page, start, end, startWidth, endWidth);
+        dirty.add(current);
+        modified = true;
+    }
+
+    public void erase(Point start, Point end, int width) {
+        if (!page.getColorModel().hasAlpha() || page.getColorModel().getTransparency() != java.awt.Transparency.TRANSLUCENT) {
+            page = RasterImages.withAlpha(page);
+            cache.put(current, page);
+        }
+        InkPen.erase(page, start, end, width);
         dirty.add(current);
         modified = true;
     }
@@ -94,7 +127,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void append() throws IOException {
-        BufferedImage blank = RasterImages.filled(page.getWidth(), page.getHeight(), Color.WHITE);
+        BufferedImage blank = RasterImages.blank(page.getWidth(), page.getHeight());
         activate(count, blank);
         count++;
         dirty.add(current);

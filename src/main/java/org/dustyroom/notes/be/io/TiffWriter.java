@@ -4,6 +4,9 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriter;
@@ -26,17 +29,21 @@ public final class TiffWriter {
     }
 
     public static void save(Notebook notebook, Path destination) throws IOException {
+        save(notebook, destination, notebook.id());
+    }
+
+    public static void save(Notebook notebook, Path destination, UUID id) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
-            encode(notebook, staging);
+            encode(notebook, staging, id);
             Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(staging);
         }
     }
 
-    private static void encode(Notebook notebook, Path staging) throws IOException {
+    private static void encode(Notebook notebook, Path staging, UUID id) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(staging.toFile())) {
             writer.setOutput(output);
@@ -46,7 +53,12 @@ public final class TiffWriter {
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
                 BufferedImage page = notebook.readPage(index);
-                writer.writeToSequence(new IIOImage(page, null, null), parameters);
+                IIOMetadata metadata = null;
+                if (index == 0) {
+                    ImageTypeSpecifier type = ImageTypeSpecifier.createFromRenderedImage(page);
+                    metadata = NotebookXmp.write(writer.getDefaultImageMetadata(type, parameters), id);
+                }
+                writer.writeToSequence(new IIOImage(page, null, metadata), parameters);
             }
             writer.endWriteSequence();
         } finally {

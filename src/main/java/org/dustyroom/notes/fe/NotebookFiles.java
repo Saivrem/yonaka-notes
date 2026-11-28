@@ -2,6 +2,9 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Component;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -14,7 +17,6 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import org.dustyroom.notes.be.io.TiffReader;
-import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 final class NotebookFiles extends JMenu {
@@ -28,6 +30,7 @@ final class NotebookFiles extends JMenu {
     private final ExecutorService cleanup = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("notebook-cleanup").factory());
     private boolean handlingCommand;
+    private final PaperStore papers = PaperStore.local();
     private Path currentPath;
 
     NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
@@ -45,7 +48,7 @@ final class NotebookFiles extends JMenu {
         }));
         addItem("Open…", () -> open(chooseOpen.get()));
         addItem("Save", () -> save(currentPath, null));
-        addItem("Save As…", () -> save(null, null));
+        addItem("Save As…", () -> save(null, null, true));
         addSeparator();
         addItem("Quit", this::confirmQuit);
     }
@@ -122,7 +125,7 @@ final class NotebookFiles extends JMenu {
 
     private void open(Path path) {
         if (path != null) {
-            leave(() -> run("open", path, () -> TiffReader.open(path), notebook -> {
+            leave(() -> run("open", path, () -> TiffReader.open(path, papers), notebook -> {
                 replace(notebook);
                 currentPath = path;
             }));
@@ -159,7 +162,26 @@ final class NotebookFiles extends JMenu {
         }
     }
 
+    void changePaper(Paper preset) {
+        Notebook notebook = page.notebook();
+        int index = notebook.currentIndex();
+        if (!isEnabled() || preset == notebook.paper(index)) {
+            return;
+        }
+        run("set paper for", currentPath, () -> {
+            papers.set(notebook.id(), index, preset);
+            return preset;
+        }, selected -> {
+            notebook.setPaper(index, selected);
+            page.showNotebook(notebook);
+        });
+    }
+
     private void save(Path current, Runnable afterSave) {
+        save(current, afterSave, false);
+    }
+
+    private void save(Path current, Runnable afterSave, boolean copy) {
         Path target = current == null ? chooseSave.get() : current;
         if (target == null) {
             return;
@@ -167,8 +189,7 @@ final class NotebookFiles extends JMenu {
 
         Notebook notebook = page.notebook();
         run("save", target, () -> {
-            TiffWriter.save(notebook, target);
-            notebook.savedTo(target);
+            NotebookDocuments.save(notebook, target, papers, copy);
             return target;
         }, path -> {
             currentPath = path;

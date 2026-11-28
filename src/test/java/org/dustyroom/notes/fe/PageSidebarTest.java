@@ -49,7 +49,7 @@ class PageSidebarTest {
             assertEquals(Color.BLACK.getRGB(), thumb.getRGB(thumb.getWidth() / 2, thumb.getHeight() / 2));
         });
         navigate(() -> list.setSelectedIndex(0));
-        SwingUtilities.invokeAndWait(() -> assertEquals(Color.WHITE.getRGB(), canvas.page().getRGB(240, 320)));
+        SwingUtilities.invokeAndWait(() -> assertEquals(0, canvas.page().getRGB(240, 320)));
         navigate(() -> list.setSelectedIndex(1));
         SwingUtilities.invokeAndWait(() -> assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(240, 320)));
     }

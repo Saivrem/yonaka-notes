@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.9.0'
+version = '0.10.0'
 
 java {
     toolchain {
@@ -32,6 +32,7 @@ if (os.startsWith('mac')) {
 }
 
 dependencies {
+    runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
     implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
     if (nativePlatform != null) {
         runtimeOnly("org.lecturestudio.stylus:stylus:0.3.0:${nativePlatform}") { transitive = false }
@@ -44,4 +45,6 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    jvmArgs "--enable-native-access=ALL-UNNAMED"
+    systemProperty 'yonaka.notes.database', layout.buildDirectory.file("test-settings/paper.sqlite3").get().asFile.absolutePath
 }

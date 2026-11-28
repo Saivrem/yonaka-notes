@@ -1,0 +1,42 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import org.dustyroom.notes.be.models.Paper;
+
+final class PaperRenderer {
+    private static final int SPACING = 24;
+    private static final Color GUIDE = new Color(170, 190, 208);
+
+    private PaperRenderer() {
+    }
+
+    static void paint(Graphics2D graphics, BufferedImage ink, Paper paper, int width, int height) {
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setColor(GUIDE);
+        Rectangle clip = graphics.getClipBounds();
+        int left = clip == null ? 0 : Math.max(0, clip.x / SPACING * SPACING);
+        int top = clip == null ? 0 : Math.max(0, clip.y / SPACING * SPACING);
+        int right = clip == null ? width : Math.min(width, clip.x + clip.width);
+        int bottom = clip == null ? height : Math.min(height, clip.y + clip.height);
+        if (paper == Paper.GRID || paper == Paper.RULED) {
+            for (int y = top; y < bottom; y += SPACING) {
+                graphics.drawLine(left, y, right - 1, y);
+            }
+        }
+        if (paper == Paper.GRID) {
+            for (int x = left; x < right; x += SPACING) {
+                graphics.drawLine(x, top, x, bottom - 1);
+            }
+        }
+        if (paper == Paper.DOTS) {
+            for (int y = top; y < bottom; y += SPACING) {
+                for (int x = left; x < right; x += SPACING) {
+                    graphics.fillRect(x, y, 2, 2);
+                }
+            }
+        }
+        graphics.drawImage(ink, 0, 0, width, height, null);
+    }
+}

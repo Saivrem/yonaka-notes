@@ -3,9 +3,10 @@ package org.dustyroom.notes.fe;
 import java.awt.*;
 import javax.swing.*;
 import org.dustyroom.notes.be.services.InkPen;
+import org.dustyroom.notes.be.models.Paper;
 
 final class PenToolbar extends JPanel {
-    PenToolbar(PageCanvas page) {
+    PenToolbar(PageCanvas page, NotebookFiles files) {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 4));
         JToggleButton pen = new JToggleButton("✎", true);
@@ -13,21 +14,41 @@ final class PenToolbar extends JPanel {
         pen.getAccessibleContext().setAccessibleName("Pen");
         ButtonGroup toolSelection = new ButtonGroup();
         toolSelection.add(pen);
+        pen.addActionListener(event -> page.setEraser(false));
         tools.add(pen);
 
         JSpinner width = new JSpinner(new SpinnerNumberModel(InkPen.DEFAULT_WIDTH, 1, InkPen.MAX_WIDTH, 1));
         width.addChangeListener(event -> page.setPenWidth((int) width.getValue()));
-        JLabel label = new JLabel("Pen width (px)");
+        JLabel label = new JLabel("Width (px)");
         label.setLabelFor(width);
         tools.add(label);
         tools.add(width);
         placeholder(tools, "▰", "Marker");
-        placeholder(tools, "⌫", "Eraser");
+        JToggleButton eraser = new JToggleButton("⌫");
+        eraser.setToolTipText("Eraser");
+        eraser.getAccessibleContext().setAccessibleName("Eraser");
+        eraser.addActionListener(event -> page.setEraser(true));
+        toolSelection.add(eraser);
+        tools.add(eraser);
         placeholder(tools, "↶", "Undo");
         placeholder(tools, "↷", "Redo");
         tools.add(swatch("Black", Color.BLACK, true));
         tools.add(swatch("Red", new Color(159, 66, 58), false));
         tools.add(swatch("Blue", new Color(65, 102, 151), false));
+        JComboBox<Paper> paper = new JComboBox<>(Paper.values());
+        JLabel paperLabel = new JLabel("Paper");
+        paperLabel.setLabelFor(paper);
+        tools.add(paperLabel);
+        tools.add(paper);
+        paper.addActionListener(event -> files.changePaper((Paper) paper.getSelectedItem()));
+        page.addPropertyChangeListener("page", event ->
+                paper.setSelectedItem(page.notebook().paper(page.notebook().currentIndex())));
+        files.addPropertyChangeListener("enabled", event -> {
+            paper.setEnabled(files.isEnabled());
+            if (files.isEnabled()) {
+                paper.setSelectedItem(page.notebook().paper(page.notebook().currentIndex()));
+            }
+        });
         add(tools);
         JLabel zoom = new JLabel("100%");
         zoom.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 10));

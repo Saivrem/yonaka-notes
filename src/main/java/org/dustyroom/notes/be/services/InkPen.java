@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.services;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -29,12 +30,22 @@ public final class InkPen {
     }
 
     public static void draw(BufferedImage page, Point start, Point end, double startWidth, double width) {
+        stroke(page, start, end, startWidth, width, AlphaComposite.SrcOver);
+    }
+
+    public static void erase(BufferedImage page, Point start, Point end, int width) {
+        stroke(page, start, end, width, width, AlphaComposite.Clear);
+    }
+
+    private static void stroke(BufferedImage page, Point start, Point end, double startWidth, double width,
+                               AlphaComposite composite) {
         if (!(startWidth >= 1 && startWidth <= MAX_WIDTH && width >= 1 && width <= MAX_WIDTH)) {
             throw new IllegalArgumentException("Pen width must be between 1 and " + MAX_WIDTH);
         }
 
         Graphics2D ink = page.createGraphics();
         try {
+            ink.setComposite(composite);
             ink.setColor(Color.BLACK);
             ink.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             double offset = pixelCenter(width);

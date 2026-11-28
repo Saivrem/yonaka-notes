@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
@@ -19,6 +20,12 @@ final class PageCanvas extends JComponent {
     private int strokeWidth;
     private double previousWidth;
     private boolean nativeInput;
+    private boolean eraserSelected;
+    private boolean erasing;
+
+    void setEraser(boolean eraser) {
+        eraserSelected = eraser;
+    }
 
     PageCanvas(Notebook notebook) {
         this.notebook = notebook;
@@ -96,6 +103,7 @@ final class PageCanvas extends JComponent {
     void beginStroke(Point point, double pressure) {
         previous = null;
         if (isEnabled() && pageBounds().contains(point)) {
+            erasing = eraserSelected;
             strokeWidth = penWidth;
             previous = pagePoint(point);
             previousWidth = InkPen.diameter(strokeWidth, pressure);
@@ -129,7 +137,11 @@ final class PageCanvas extends JComponent {
     }
 
     private void drawTo(Point next, double width) {
-        notebook.draw(previous, next, previousWidth, width);
+        if (erasing) {
+            notebook.erase(previous, next, strokeWidth);
+        } else {
+            notebook.draw(previous, next, previousWidth, width);
+        }
         Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
@@ -144,6 +156,11 @@ final class PageCanvas extends JComponent {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         Rectangle bounds = pageBounds();
-        graphics.drawImage(page(), bounds.x, bounds.y, this);
+        Graphics2D sheet = (Graphics2D) graphics.create(bounds.x, bounds.y, bounds.width, bounds.height);
+        try {
+            PaperRenderer.paint(sheet, page(), notebook.paper(notebook.currentIndex()), bounds.width, bounds.height);
+        } finally {
+            sheet.dispose();
+        }
     }
 }

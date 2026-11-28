@@ -35,7 +35,7 @@ final class NotebookFiles extends JMenu {
         this.quit = quit;
 
         addItem("New Notebook", () -> leave(() -> {
-            page.showNotebook(NotebookFactory.createBlank());
+            replace(NotebookFactory.createBlank());
             currentPath = null;
         }));
         addItem("Open…", () -> open(chooseOpen.get()));
@@ -47,7 +47,10 @@ final class NotebookFiles extends JMenu {
 
     void requestQuit() {
         if (isEnabled()) {
-            leave(quit);
+            leave(() -> {
+                release(page.notebook());
+                quit.run();
+            });
         }
     }
 
@@ -98,9 +101,39 @@ final class NotebookFiles extends JMenu {
     private void open(Path path) {
         if (path != null) {
             leave(() -> run("open", path, () -> TiffReader.open(path), notebook -> {
-                page.showNotebook(notebook);
+                replace(notebook);
                 currentPath = path;
             }));
+        }
+    }
+
+    private void replace(Notebook notebook) {
+        Notebook previous = page.notebook();
+        page.showNotebook(notebook);
+        release(previous);
+    }
+
+    private static void release(Notebook notebook) {
+        Thread.ofPlatform().name("notebook-cleanup").start(notebook::close);
+    }
+
+    void selectPage(int index) {
+        Notebook notebook = page.notebook();
+        if (isEnabled() && index >= 0 && index != notebook.currentIndex()) {
+            run("load page from", currentPath, () -> {
+                notebook.select(index);
+                return notebook;
+            }, page::showNotebook);
+        }
+    }
+
+    void appendPage() {
+        Notebook notebook = page.notebook();
+        if (isEnabled()) {
+            run("append page to", currentPath, () -> {
+                notebook.append();
+                return notebook;
+            }, page::showNotebook);
         }
     }
 
@@ -112,11 +145,11 @@ final class NotebookFiles extends JMenu {
 
         Notebook notebook = page.notebook();
         run("save", target, () -> {
-            TiffWriter.save(notebook.page(), target);
+            TiffWriter.save(notebook, target);
+            notebook.savedTo(target);
             return target;
         }, path -> {
             currentPath = path;
-            notebook.markSaved();
             if (afterSave != null) {
                 afterSave.run();
             }
@@ -138,7 +171,7 @@ final class NotebookFiles extends JMenu {
                 try {
                     result = get();
                 } catch (ExecutionException exception) {
-                    showError.accept("Could not %s %s. %s".formatted(operation, path.getFileName(),
+                    showError.accept("Could not %s %s. %s".formatted(operation, path == null ? "notebook" : path.getFileName(),
                             exception.getCause().getMessage()));
                     return;
                 } catch (InterruptedException exception) {

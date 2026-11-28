@@ -42,6 +42,7 @@ final class PageCanvas extends JComponent {
                 if (previous != null && SwingUtilities.isLeftMouseButton(event)) {
                     drawTo(pagePoint(event));
                     previous = null;
+                    firePropertyChange("ink", false, true);
                 }
             }
         };
@@ -56,6 +57,7 @@ final class PageCanvas extends JComponent {
     void showNotebook(Notebook notebook) {
         previous = null;
         this.notebook = notebook;
+        firePropertyChange("page", false, true);
         revalidate();
         repaint();
     }

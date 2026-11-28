@@ -1,0 +1,71 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.*;
+import javax.swing.*;
+import org.dustyroom.notes.be.services.InkPen;
+
+final class PenToolbar extends JPanel {
+    PenToolbar(PageCanvas page) {
+        super(new BorderLayout());
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 4));
+        JToggleButton pen = new JToggleButton("✎", true);
+        pen.setToolTipText("Pen");
+        pen.getAccessibleContext().setAccessibleName("Pen");
+        ButtonGroup toolSelection = new ButtonGroup();
+        toolSelection.add(pen);
+        tools.add(pen);
+
+        JSpinner width = new JSpinner(new SpinnerNumberModel(InkPen.DEFAULT_WIDTH, 1, InkPen.MAX_WIDTH, 1));
+        width.addChangeListener(event -> page.setPenWidth((int) width.getValue()));
+        JLabel label = new JLabel("Pen width (px)");
+        label.setLabelFor(width);
+        tools.add(label);
+        tools.add(width);
+        placeholder(tools, "▰", "Marker");
+        placeholder(tools, "⌫", "Eraser");
+        placeholder(tools, "↶", "Undo");
+        placeholder(tools, "↷", "Redo");
+        tools.add(swatch("Black", Color.BLACK, true));
+        tools.add(swatch("Red", new Color(159, 66, 58), false));
+        tools.add(swatch("Blue", new Color(65, 102, 151), false));
+        add(tools);
+        JLabel zoom = new JLabel("100%");
+        zoom.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 10));
+        add(zoom, BorderLayout.EAST);
+    }
+
+    private static void placeholder(JPanel tools, String glyph, String name) {
+        JButton button = new JButton(glyph);
+        button.setEnabled(false);
+        button.setToolTipText(name);
+        button.getAccessibleContext().setAccessibleName(name);
+        tools.add(button);
+    }
+
+    private static JComponent swatch(String name, Color color, boolean selected) {
+        Icon icon = new Icon() {
+            public int getIconWidth() { return 24; }
+            public int getIconHeight() { return 24; }
+            public void paintIcon(Component c, Graphics graphics, int x, int y) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                try {
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    if (selected) {
+                        g.setColor(c.getForeground());
+                        g.drawOval(x + 1, y + 1, 21, 21);
+                    }
+                    g.setColor(color);
+                    g.fillOval(x + 4, y + 4, 16, 16);
+                } finally {
+                    g.dispose();
+                }
+            }
+        };
+        JLabel sample = new JLabel(icon);
+        sample.setToolTipText(name);
+        sample.getAccessibleContext().setAccessibleName(name);
+        sample.setEnabled(selected);
+        sample.setDisabledIcon(icon);
+        return sample;
+    }
+}

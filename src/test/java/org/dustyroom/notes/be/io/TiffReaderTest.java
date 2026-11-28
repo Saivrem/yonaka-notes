@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.io;
 
+import org.dustyroom.notes.be.models.Notebook;
 import java.awt.Color;
 import java.awt.Point;
 import java.awt.image.IndexColorModel;
@@ -23,7 +24,7 @@ class TiffReaderTest {
     Path directory;
 
     @Test
-    void readsOnlyTheFirstPageAtItsOriginalSize() throws IOException {
+    void opensOnTheFirstPageAndRetainsOriginalPageDimensions() throws IOException {
         Path file = directory.resolve("two-pages.tiff");
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(file.toFile())) {
@@ -44,6 +45,13 @@ class TiffReaderTest {
         byte[] original = Files.readAllBytes(file);
         assertThrows(IOException.class, () -> TiffWriter.save(page, file));
         assertArrayEquals(original, Files.readAllBytes(file));
+
+        try (Notebook notebook = TiffReader.open(file)) {
+            assertEquals(2, notebook.pageCount());
+            notebook.select(1);
+            assertEquals(Color.BLUE.getRGB(), notebook.page().getRGB(1, 6));
+        }
+
     }
 
     @Test

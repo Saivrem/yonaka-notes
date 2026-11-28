@@ -30,8 +30,7 @@ class UnsavedNotebookTest {
                     prompts++;
                     return decision;
                 }, () -> quit = true);
-        JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
-        page = (PageCanvas) scroll.getViewport().getView();
+        page = EditorComponents.find(root, PageCanvas.class);
         page.setSize(page.getPreferredSize());
         for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
             page.dispatchEvent(new MouseEvent(page, type, 0, 0, 3, 4, 1, false, MouseEvent.BUTTON1));

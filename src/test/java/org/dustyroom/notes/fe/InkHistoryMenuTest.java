@@ -28,7 +28,7 @@ class InkHistoryMenuTest {
             assertFalse(edit.getItem(0).isEnabled());
             edit.getItem(1).doClick();
             assertArrayEquals(drawn, pixels(page));
-            page.setEraser(true);
+            page.selectTool(org.dustyroom.notes.be.models.DrawingTool.ERASER);
             page.beginStroke(new Point(25, 20), 1);
             page.endStroke(new Point(25, 20));
             assertNotEquals(drawn[40 * 96 + 50], page.page().getRGB(50, 40));

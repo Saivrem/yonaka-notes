@@ -1,6 +1,8 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
+import java.util.EnumMap;
+import org.dustyroom.notes.be.models.DrawingTool;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -32,21 +34,22 @@ final class PageCanvas extends JComponent {
     private int strokeWidth;
     private double previousWidth;
     private boolean nativeInput;
-    private boolean eraserSelected;
-    private Color penColor = Color.BLACK;
-    private int opacity = 100;
+    private DrawingTool tool = DrawingTool.PEN;
+    private final EnumMap<DrawingTool, Color> colors = new EnumMap<>(DrawingTool.class);
+    private final EnumMap<DrawingTool, Integer> opacities = new EnumMap<>(DrawingTool.class);
+    private double previousPressure;
     private InkPen stroke;
 
     Color penColor() {
-        return penColor;
+        return colors.getOrDefault(tool, tool.defaultColor);
     }
 
     void setPenColor(Color color) {
-        penColor = color;
+        colors.put(tool, color);
     }
 
     void setOpacity(int percent) {
-        opacity = percent;
+        opacities.put(tool, Math.clamp(percent, 0, tool.maximumOpacity));
     }
     final Action undo;
     final Action redo;
@@ -73,8 +76,12 @@ final class PageCanvas extends JComponent {
         redo.setEnabled(available && notebook.canRedo());
     }
 
-    void setEraser(boolean eraser) {
-        eraserSelected = eraser;
+    int opacity() {
+        return opacities.getOrDefault(tool, tool.defaultOpacity);
+    }
+
+    void selectTool(DrawingTool selected) {
+        tool = selected;
     }
 
     PageCanvas(Notebook notebook) {
@@ -171,26 +178,28 @@ final class PageCanvas extends JComponent {
         if (isEnabled() && point.getX() >= 0 && point.getX() < getWidth()
                 && point.getY() >= 0 && point.getY() < getHeight()) {
             notebook.beginGesture();
+            Color penColor = penColor();
             Color ink = new Color(penColor.getRed(), penColor.getGreen(), penColor.getBlue(),
-                    Math.round(opacity * 255 / 100f));
-            stroke = eraserSelected ? new InkPen(true) : new InkPen(ink);
+                    Math.round(opacity() * 255 / 100f));
+            stroke = new InkPen(tool, ink);
             updateHistory();
             strokeWidth = penWidth;
             previous = pagePoint(point);
-            previousWidth = InkPen.diameter(strokeWidth, pressure) * density();
-            drawTo(previous, previousWidth);
+            previousPressure = pressure;
+            previousWidth = stroke.width(strokeWidth, pressure) * density();
+            drawTo(previous, pressure);
         }
     }
 
     void continueStroke(Point2D point, double pressure) {
         if (previous != null) {
-            drawTo(pagePoint(point), InkPen.diameter(strokeWidth, pressure) * density());
+            drawTo(pagePoint(point), pressure);
         }
     }
 
     void endStroke(Point2D point) {
         if (previous != null) {
-            drawTo(pagePoint(point), previousWidth);
+            drawTo(pagePoint(point), previousPressure);
             finishStroke();
         }
     }
@@ -209,11 +218,14 @@ final class PageCanvas extends JComponent {
         return new Point((int) Math.floor(point.getX() / scale), (int) Math.floor(point.getY() / verticalScale()));
     }
 
-    private void drawTo(Point next, double width) {
+    private void drawTo(Point next, double pressure) {
+        double width = stroke.width(strokeWidth, pressure) * density();
+        stroke.setSegmentPressure(previousPressure, pressure);
         notebook.stroke(stroke, previous, next, previousWidth, width);
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
-        dirty.grow(strokeWidth * density() / 2 + 1, strokeWidth * density() / 2 + 1);
+        int margin = (int) Math.ceil(Math.max(previousWidth, width) / 2) + 1;
+        dirty.grow(margin, margin);
         double scale = scale();
         int left = (int) Math.floor(dirty.x * scale);
         int top = (int) Math.floor(dirty.y * verticalScale());
@@ -221,6 +233,7 @@ final class PageCanvas extends JComponent {
                 (int) Math.ceil(dirty.getMaxY() * verticalScale()) - top);
         previous = next;
         previousWidth = width;
+        previousPressure = pressure;
     }
 
     @Override

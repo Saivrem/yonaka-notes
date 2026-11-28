@@ -39,6 +39,13 @@ final class PageCanvas extends JComponent {
     private final EnumMap<DrawingTool, Integer> opacities = new EnumMap<>(DrawingTool.class);
     private double previousPressure;
     private InkPen stroke;
+    private final InkSelection selection = new InkSelection();
+    private boolean selecting;
+
+    void selectInk() {
+        finishStroke();
+        selecting = true;
+    }
 
     Color penColor() {
         return colors.getOrDefault(tool, tool.defaultColor);
@@ -59,6 +66,7 @@ final class PageCanvas extends JComponent {
             @Override
             public void actionPerformed(ActionEvent event) {
                 if (isEnabled()) {
+                    selection.reset();
                     edit.run();
                     repaint();
                     PageCanvas.this.firePropertyChange("ink", false, true);
@@ -71,7 +79,7 @@ final class PageCanvas extends JComponent {
     }
 
     private void updateHistory() {
-        boolean available = isEnabled() && stroke == null;
+        boolean available = isEnabled() && stroke == null && !selection.dragging();
         undo.setEnabled(available && notebook.canUndo());
         redo.setEnabled(available && notebook.canRedo());
     }
@@ -81,6 +89,10 @@ final class PageCanvas extends JComponent {
     }
 
     void selectTool(DrawingTool selected) {
+        selecting = false;
+        selection.reset();
+        updateHistory();
+        repaint();
         tool = selected;
     }
 
@@ -118,6 +130,19 @@ final class PageCanvas extends JComponent {
                 }
             }
         };
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelSelection");
+        getActionMap().put("cancelSelection", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (selection.dragging()) {
+                    selection.cancelDrag();
+                } else {
+                    selection.reset();
+                }
+                updateHistory();
+                repaint();
+            }
+        });
         addMouseListener(pointer);
         addMouseMotionListener(pointer);
     }
@@ -128,6 +153,7 @@ final class PageCanvas extends JComponent {
 
     void showNotebook(Notebook notebook) {
         finishStroke();
+        selection.reset();
         this.notebook = notebook;
         firePropertyChange("page", false, true);
         revalidate();
@@ -177,6 +203,12 @@ final class PageCanvas extends JComponent {
         finishStroke();
         if (isEnabled() && point.getX() >= 0 && point.getX() < getWidth()
                 && point.getY() >= 0 && point.getY() < getHeight()) {
+            if (selecting) {
+                selection.press(pagePoint(point));
+                updateHistory();
+                repaint();
+                return;
+            }
             notebook.beginGesture();
             Color penColor = penColor();
             Color ink = new Color(penColor.getRed(), penColor.getGreen(), penColor.getBlue(),
@@ -192,19 +224,34 @@ final class PageCanvas extends JComponent {
     }
 
     void continueStroke(Point2D point, double pressure) {
-        if (previous != null) {
+        if (selection.dragging()) {
+            selection.drag(pagePoint(point), page().getRaster().getBounds());
+            repaint();
+        } else if (previous != null) {
             drawTo(pagePoint(point), pressure);
         }
     }
 
     void endStroke(Point2D point) {
-        if (previous != null) {
+        if (selection.dragging()) {
+            selection.drag(pagePoint(point), page().getRaster().getBounds());
+            if (selection.release(notebook)) {
+                firePropertyChange("ink", false, true);
+            }
+            updateHistory();
+            repaint();
+        } else if (previous != null) {
             drawTo(pagePoint(point), previousPressure);
             finishStroke();
         }
     }
 
     void finishStroke() {
+        if (selection.dragging()) {
+            selection.cancelDrag();
+            updateHistory();
+            repaint();
+        }
         if (previous != null) {
             stroke = null;
             previous = null;
@@ -242,9 +289,19 @@ final class PageCanvas extends JComponent {
         Graphics2D sheet = (Graphics2D) graphics.create();
         try {
             sheet.scale(scale(), verticalScale());
-            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight(), density());
+            PaperRenderer.paintBackground(sheet, notebook.cachedBackground(notebook.currentIndex()),
+                    notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight(), density());
+            selection.paintInk(sheet, page());
         } finally {
             sheet.dispose();
+        }
+        if (selecting) {
+            Graphics2D overlay = (Graphics2D) graphics.create();
+            try {
+                selection.paintFrame(overlay, scale(), verticalScale());
+            } finally {
+                overlay.dispose();
+            }
         }
     }
 }

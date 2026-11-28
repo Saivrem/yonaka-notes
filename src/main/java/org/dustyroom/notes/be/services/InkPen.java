@@ -46,6 +46,10 @@ public final class InkPen {
     }
 
     public double width(int size, double pressure) {
+        return width(tool, size, pressure);
+    }
+
+    public static double width(DrawingTool tool, int size, double pressure) {
         return switch (tool) {
             case PENCIL -> Math.max(1, size / 2.0);
             case HIGHLIGHTER -> Math.min(MAX_WIDTH / 2, size * 4);

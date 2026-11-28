@@ -26,13 +26,7 @@ class PaperToolsTest {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.setSize(canvas.getPreferredSize());
                 canvas.addPropertyChangeListener("page", event -> changed.countDown());
-                PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
-                JPanel tools = (JPanel) ((java.awt.BorderLayout) toolbar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
-                for (Component control : tools.getComponents()) {
-                    if (control instanceof JLabel label && "Paper".equals(label.getText())) {
-                        ((JComboBox<?>) label.getLabelFor()).setSelectedItem(preset);
-                    }
-                }
+                InkColorControlsTest.button(root, preset.toString()).doClick();
             });
             assertTrue(changed.await(5, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
@@ -65,10 +59,10 @@ class PaperToolsTest {
             NotebookWindow.installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
-            JComboBox<?> size = EditorComponents.find(root, JComboBox.class);
+            JSlider size = EditorComponents.find(root, JSlider.class);
             int[] maxima = {2, 3, 5};
             for (int i = 0; i < maxima.length; i++) {
-                size.setSelectedIndex(i);
+                size.setValue(maxima[i]);
                 for (boolean erasing : new boolean[]{false, true}) {
                     Graphics2D ink = canvas.page().createGraphics();
                     try {
@@ -104,18 +98,12 @@ class PaperToolsTest {
     }
 
     private static void selectTool(JRootPane root, String name) {
-        PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
-        JPanel tools = EditorComponents.find(toolbar, JPanel.class);
-        for (Component component : tools.getComponents()) {
-            if (component instanceof JToggleButton button && name.equals(button.getToolTipText())) {
-                button.doClick();
-                return;
-            }
-        }
-        fail("Missing tool " + name);
+        InkColorControlsTest.button(root, name).doClick();
     }
 
     private static BufferedImage painted(PageCanvas canvas) {
+        canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_EXITED,
+                0, 0, -1, -1, 0, false));
         BufferedImage image = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
         try {

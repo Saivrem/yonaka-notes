@@ -17,12 +17,11 @@ class InkColorControlsTest {
             NotebookWindow.installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
-            JSpinner opacity = EditorComponents.find(root, JSpinner.class);
-            assertEquals(100, opacity.getValue());
+            assertEquals(100, page.opacity());
             button(root, "Red").doClick();
             page.beginStroke(new Point(10, 10), 1);
             button(root, "Blue").doClick();
-            opacity.setValue(50);
+            page.setOpacity(50);
             page.endStroke(new Point(30, 10));
             assertEquals(new Color(159, 66, 58).getRGB(), page.page().getRGB(50, 20));
             Point dot = new Point(20, 30);
@@ -40,7 +39,7 @@ class InkColorControlsTest {
             page.endStroke(dot);
             assertEquals(blue, page.page().getRGB(40, 60));
             page.undo.actionPerformed(null);
-            opacity.setValue(0);
+            page.setOpacity(0);
             page.beginStroke(dot, 1);
             page.endStroke(dot);
             assertEquals(0, page.page().getRGB(40, 60));
@@ -49,7 +48,14 @@ class InkColorControlsTest {
     }
 
     static AbstractButton button(Container root, String name) {
-        for (Component child : root.getComponents()) {
+        Component[] children = root instanceof JMenu menu ? menu.getMenuComponents() : root.getComponents();
+        for (Component child : children) {
+            if (child instanceof JButton picker && picker.getComponentPopupMenu() != null) {
+                AbstractButton found = button(picker.getComponentPopupMenu(), name);
+                if (found != null) {
+                    return found;
+                }
+            }
             if (child instanceof AbstractButton item && name.equals(item.getAccessibleContext().getAccessibleName())) {
                 return item;
             }

@@ -47,7 +47,8 @@ class PageSidebarTest {
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
             JPanel editor = (JPanel) ((BorderLayout) root.getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);
-            position = (JLabel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            JPanel status = (JPanel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            position = EditorComponents.find(status, JLabel.class);
         });
 
         navigate(() -> files.getItem(1).doClick());
@@ -124,15 +125,7 @@ class PageSidebarTest {
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
         SwingUtilities.invokeAndWait(() -> {
-            PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
-            JPanel row = (JPanel) ((java.awt.BorderLayout) toolbar.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
-            for (Component control : row.getComponents()) {
-                if (control instanceof JButton button && "Apply to notebook".equals(button.getText())) {
-                    button.doClick();
-                    return;
-                }
-            }
-            fail("Missing Apply to notebook button");
+            InkColorControlsTest.button(root, "Apply to notebook").doClick();
         });
         SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.PLAIN));
         navigate(files::appendPage);

@@ -9,9 +9,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
-import javax.swing.JComboBox;
+import javax.swing.JSlider;
 import org.dustyroom.notes.be.models.DrawingTool;
-import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.PaperRenderer;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
@@ -80,15 +79,15 @@ class PageCanvasTest {
             NotebookWindow.installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
-            JComboBox<?> width = EditorComponents.find(root, JComboBox.class);
-            assertEquals(StrokeSize.THIN, width.getSelectedItem());
+            JSlider width = EditorComponents.find(root, JSlider.class);
+            assertEquals(2, width.getValue());
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 10);
-            width.setSelectedItem(StrokeSize.THICK);
+            width.setValue(5);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 10);
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 30);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 30);
-            width.setSelectedItem(StrokeSize.THIN);
+            width.setValue(2);
 
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(40, 20));
             assertEquals(128, canvas.page().getRGB(40, 18) >>> 24, 1);
@@ -148,7 +147,32 @@ class PageCanvasTest {
         });
     }
 
+    @Test
+    void hoveringPreviewsTheZoomedDiameterWithoutEditingInk() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try (Notebook notebook = Notebook.blank(64, 64)) {
+                PageCanvas canvas = new PageCanvas(notebook);
+                canvas.setSize(128, 128);
+                canvas.setPenWidth(4);
+                pointer(canvas, MouseEvent.MOUSE_MOVED, MouseEvent.NOBUTTON, 32, 32);
+                BufferedImage screen = new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB);
+                Graphics2D graphics = screen.createGraphics();
+                try {
+                    canvas.paint(graphics);
+                } finally {
+                    graphics.dispose();
+                }
+                assertEquals(Color.DARK_GRAY.getRGB(), screen.getRGB(32, 32));
+                assertEquals(Color.WHITE.getRGB(), screen.getRGB(38, 32));
+                assertFalse(notebook.isModified());
+                assertEquals(0, notebook.page().getRGB(16, 16));
+                assertCanvasMatchesPage(canvas);
+            }
+        });
+    }
+
     private static void assertCanvasMatchesPage(PageCanvas canvas) {
+        pointer(canvas, MouseEvent.MOUSE_EXITED, MouseEvent.NOBUTTON, -1, -1);
         Notebook notebook = canvas.notebook();
         int width = canvas.getWidth();
         int height = canvas.getHeight();

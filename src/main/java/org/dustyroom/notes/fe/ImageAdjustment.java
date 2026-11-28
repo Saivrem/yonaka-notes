@@ -116,10 +116,12 @@ final class ImageAdjustment extends JPanel {
             Rectangle sheet = sheet();
             Graphics2D layers = (Graphics2D) graphics.create(sheet.x, sheet.y, sheet.width, sheet.height);
             try {
-                layers.scale((double) sheet.width / ink.getWidth(), (double) sheet.height / ink.getHeight());
-                PaperRenderer.paintImage(layers, source, ink.getWidth(), ink.getHeight(), placement());
-                layers.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                layers.drawImage(ink, 0, 0, null);
+                SheetDisplay.paint(layers, sheet.width, sheet.height, display -> {
+                    display.scale((double) sheet.width / ink.getWidth(), (double) sheet.height / ink.getHeight());
+                    PaperRenderer.paintImage(display, source, ink.getWidth(), ink.getHeight(), placement());
+                    display.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    display.drawImage(ink, 0, 0, null);
+                });
             } finally {
                 layers.dispose();
             }

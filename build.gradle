@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.18.1'
+version = '0.19.0'
 
 java {
     toolchain {
@@ -32,6 +32,7 @@ if (os.startsWith('mac')) {
 }
 
 dependencies {
+    implementation 'com.formdev:flatlaf:3.8'
     runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
     implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
     if (nativePlatform != null) {

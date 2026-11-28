@@ -81,7 +81,8 @@ final class TabletInput extends WindowAdapter implements StylusListener {
     }
 
     private void dispatch(StylusEvent event, Phase phase) {
-        if (event.getButton() != StylusButton.LEFT) {
+        boolean contact = event.getButton() == StylusButton.LEFT;
+        if (!contact && phase != Phase.MOVE) {
             return;
         }
         StylusAxesData axes = event.getAxesData();
@@ -98,6 +99,11 @@ final class TabletInput extends WindowAdapter implements StylusListener {
             Point root = new Point((int) Math.floor(rootX), (int) Math.floor(rootY));
             Point origin = SwingUtilities.convertPoint(canvas, 0, 0, window.getRootPane());
             Point2D local = new Point2D.Double(rootX - origin.x, rootY - origin.y);
+            if (!contact) {
+                Component hit = SwingUtilities.getDeepestComponentAt(window.getRootPane(), root.x, root.y);
+                canvas.pointerAt(hit == canvas ? local : null);
+                return;
+            }
             switch (phase) {
                 case DOWN -> {
                     Component hit = SwingUtilities.getDeepestComponentAt(window.getRootPane(), root.x, root.y);

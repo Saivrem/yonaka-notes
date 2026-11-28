@@ -37,9 +37,9 @@ class ImagePaperTest {
             SwingUtilities.invokeAndWait(() -> {
                 NotebookFiles files = new NotebookFiles(canvas, () -> null, () -> target, message -> fail(message),
                         () -> NotebookFiles.Decision.CANCEL, () -> {});
-                PenToolbar toolbar = new PenToolbar(canvas, files, () -> source);
+                PageMenu menu = new PageMenu(canvas, files, () -> source, message -> fail(message));
                 canvas.addPropertyChangeListener("page", event -> imported.countDown());
-                paperSelector(toolbar).setSelectedItem(Paper.IMAGE);
+                InkColorControlsTest.button(menu, Paper.IMAGE.toString()).doClick();
             });
             assertTrue(imported.await(5, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
@@ -101,16 +101,11 @@ class ImagePaperTest {
             PageCanvas canvas = new PageCanvas(notebook);
             NotebookFiles files = new NotebookFiles(canvas, () -> null, () -> null, message -> failed.countDown(),
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
-            PenToolbar toolbar = new PenToolbar(canvas, files, selected::get);
-            JComboBox<?> selector = paperSelector(toolbar);
-            JButton apply = java.util.Arrays.stream(selector.getParent().getComponents())
-                    .filter(JButton.class::isInstance)
-                    .map(JButton.class::cast)
-                    .filter(button -> "Apply to notebook".equals(button.getText()))
-                    .findFirst()
-                    .orElseThrow();
-            selector.setSelectedItem(Paper.IMAGE);
-            assertEquals(Paper.PLAIN, selector.getSelectedItem());
+            PageMenu menu = new PageMenu(canvas, files, selected::get, message -> fail(message));
+            javax.swing.AbstractButton selector = InkColorControlsTest.button(menu, Paper.IMAGE.toString());
+            javax.swing.AbstractButton apply = InkColorControlsTest.button(menu, "Apply to notebook");
+            selector.doClick();
+            assertTrue(InkColorControlsTest.button(menu, Paper.PLAIN.toString()).isSelected());
             assertFalse(notebook.isModified());
 
             BufferedImage guide = RasterImages.filled(20, 20, Color.RED);
@@ -121,18 +116,13 @@ class ImagePaperTest {
             verify.set(() -> {
                 assertTrue(files.isEnabled());
                 assertSame(guide, notebook.cachedBackground(0));
-                assertEquals(Paper.IMAGE, selector.getSelectedItem());
+                assertTrue(selector.isSelected());
                 assertFalse(apply.isEnabled());
             });
-            selector.setSelectedItem(Paper.IMAGE);
+            selector.doClick();
         });
         assertTrue(failed.await(5, TimeUnit.SECONDS));
         SwingUtilities.invokeAndWait(verify.get());
     }
 
-    private static JComboBox<?> paperSelector(PenToolbar toolbar) {
-        BorderLayout layout = (BorderLayout) toolbar.getLayout();
-        JPanel paperTools = (JPanel) layout.getLayoutComponent(BorderLayout.SOUTH);
-        return EditorComponents.find(paperTools, JComboBox.class);
-    }
 }

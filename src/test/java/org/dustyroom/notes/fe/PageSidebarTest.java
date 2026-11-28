@@ -145,6 +145,24 @@ class PageSidebarTest {
         }
     }
 
+    @Test
+    void appendsCurrentPaperOverrideAndKeepsTheNotebookDefault() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane root = new JRootPane();
+            files = NotebookWindow.installEditor(root);
+            canvas = EditorComponents.find(root, PageCanvas.class);
+            files.changePaper(Paper.DOTS);
+        });
+        navigate(() -> files.appendPage(true));
+        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
+        navigate(files::appendPage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(Paper.DOTS, canvas.notebook().paper(0));
+            assertEquals(Paper.GRID, canvas.notebook().paper(1));
+            assertEquals(Paper.PLAIN, canvas.notebook().paper(2));
+        });
+    }
+
     private <T> ImageIcon preview(JList<T> pages) {
         Component cell = pages.getCellRenderer().getListCellRendererComponent(pages, pages.getSelectedValue(),
                 pages.getSelectedIndex(), true, false);

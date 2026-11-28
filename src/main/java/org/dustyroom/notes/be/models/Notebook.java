@@ -300,12 +300,54 @@ public final class Notebook implements AutoCloseable {
         warmNeighbors();
     }
 
+    public void appendWithSamePaper() throws IOException {
+        Paper preset = paper(current);
+        if (preset != Paper.IMAGE) {
+            append();
+            setPaper(current, preset);
+            return;
+        }
+
+        int factor = appendFactor();
+        int width = page.getWidth() * factor;
+        int height = page.getHeight() * factor;
+        ImagePlacement placement = placement(current);
+        if (factor != 1) {
+            try {
+                placement = new ImagePlacement(Math.multiplyExact(placement.x(), factor),
+                        Math.multiplyExact(placement.y(), factor), placement.scale(), placement.opacity());
+            } catch (ArithmeticException failure) {
+                throw new IOException("Background offset exceeds the new page coordinates", failure);
+            }
+        }
+        BufferedImage original = readOriginal(current);
+        BufferedImage paper;
+        if (factor == 1) {
+            BufferedImage rendered = readBackground(current);
+            paper = new BufferedImage(rendered.getColorModel(), rendered.copyData(null),
+                    rendered.isAlphaPremultiplied(), null);
+        } else {
+            paper = PaperRenderer.renderImage(original, width, height, placement);
+        }
+
+        stage(count, original, stagedOriginals);
+        appendBlank(width, height);
+        setImagePaper(paper);
+        originals.put(current, stagedOriginals.get(current));
+        placements.put(current, placement);
+    }
+
     public void append() throws IOException {
+        int factor = appendFactor();
+        appendBlank(page.getWidth() * factor, page.getHeight() * factor);
+    }
+
+    private int appendFactor() throws IOException {
         int factor = NEW_PAGE_DENSITY / density(current);
         if ((long) page.getWidth() * page.getHeight() > Integer.MAX_VALUE / (factor * factor)) {
             throw new IOException("Page is too large for a double-resolution raster");
         }
-        appendBlank(page.getWidth() * factor, page.getHeight() * factor);
+        return factor;
     }
 
     public void appendImage(BufferedImage paper) throws IOException {

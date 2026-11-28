@@ -63,6 +63,9 @@ final class PageSidebar extends JPanel {
         JMenuItem image = new JMenuItem("Новая страница из изображения…");
         image.addActionListener(event -> files.appendImage(NotebookFiles.chooseImage(this)));
         menu.add(image);
+        JMenuItem samePaper = new JMenuItem("Новая страница с такой же подложкой");
+        samePaper.addActionListener(event -> files.appendPage(true));
+        menu.add(samePaper);
         options.addActionListener(event -> menu.show(options, 0, -menu.getPreferredSize().height));
         addPage.add(options, BorderLayout.EAST);
         add(addPage, BorderLayout.SOUTH);

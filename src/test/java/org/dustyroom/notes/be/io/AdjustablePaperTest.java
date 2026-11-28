@@ -18,6 +18,54 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AdjustablePaperTest {
     @Test
+    void copiedImagePaperRemainsIndependentAfterEvictionAndReopening(@TempDir Path directory) throws Exception {
+        Path target = directory.resolve("practice.tif");
+        Point mark = new Point(3, 4);
+        ImagePlacement placement = new ImagePlacement(5, -3, 150, 60);
+        int[] expectedPaper;
+        try (Notebook book = Notebook.blank(20, 15)) {
+            book.fitImagePaper(RasterImages.filled(12, 8, Color.BLUE));
+            book.adjustImage(book.readOriginal(0), placement);
+            book.draw(mark, mark, 3);
+            expectedPaper = book.readBackground(0).getRGB(0, 0, 40, 30, null, 0, 40);
+            book.appendWithSamePaper();
+            assertEquals(1, book.currentIndex());
+            assertEquals(placement, book.placement(1));
+            assertEquals(0, book.page().getRGB(3, 4));
+            assertArrayEquals(expectedPaper, book.readBackground(1).getRGB(0, 0, 40, 30, null, 0, 40));
+            book.select(0);
+            book.fitImagePaper(RasterImages.filled(4, 5, Color.RED));
+            book.append();
+            book.append();
+            NotebookDocuments.save(book, target, false);
+        }
+        try (Notebook book = TiffReader.open(target)) {
+            book.select(1);
+            assertEquals(placement, book.placement(1));
+            BufferedImage original = book.readOriginal(1);
+            assertEquals(12, original.getWidth());
+            assertEquals(Color.BLUE.getRGB(), original.getRGB(0, 0));
+            assertArrayEquals(expectedPaper, book.readBackground(1).getRGB(0, 0, 40, 30, null, 0, 40));
+            book.adjustImage(original, ImagePlacement.FIT);
+            book.select(0);
+            assertEquals(Color.BLACK.getRGB(), book.page().getRGB(3, 4));
+            assertEquals(Color.RED.getRGB(), book.readOriginal(0).getRGB(0, 0));
+        }
+    }
+
+    @Test
+    void copiesLegacyPlacementAtTheSameLogicalOffset() throws Exception {
+        try (Notebook book = new Notebook(RasterImages.blank(15, 9))) {
+            book.fitImagePaper(RasterImages.filled(15, 9, Color.BLUE));
+            book.adjustImage(book.readOriginal(0), new ImagePlacement(2, 1, 100, 50));
+            book.appendWithSamePaper();
+            assertEquals(30, book.page().getWidth());
+            assertEquals(18, book.page().getHeight());
+            assertEquals(new ImagePlacement(4, 2, 100, 50), book.placement(1));
+        }
+    }
+
+    @Test
     void restoresOriginalPixelsPlacementAndInkAfterEvictionAndSaveAs(@TempDir Path directory) throws Exception {
         Path target = directory.resolve("exercise.tif");
         Path copy = directory.resolve("copy.tif");

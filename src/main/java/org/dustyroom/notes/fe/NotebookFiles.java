@@ -211,10 +211,18 @@ final class NotebookFiles extends JMenu {
     }
 
     void appendPage() {
+        appendPage(false);
+    }
+
+    void appendPage(boolean samePaper) {
         Notebook notebook = page.notebook();
         if (isEnabled()) {
             run("append page to", currentPath, () -> {
-                notebook.append();
+                if (samePaper) {
+                    notebook.appendWithSamePaper();
+                } else {
+                    notebook.append();
+                }
                 return notebook;
             }, page::showNotebook);
         }

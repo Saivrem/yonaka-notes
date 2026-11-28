@@ -9,6 +9,14 @@ import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.awt.GraphicsEnvironment;
+import java.awt.Toolkit;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import javax.swing.AbstractAction;
+import javax.swing.Action;
+import javax.swing.KeyStroke;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
@@ -25,6 +33,30 @@ final class PageCanvas extends JComponent {
     private boolean nativeInput;
     private boolean eraserSelected;
     private InkPen stroke;
+    final Action undo;
+    final Action redo;
+
+    private Action historyAction(String name, int key, int modifiers, Runnable edit) {
+        Action action = new AbstractAction(name) {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (isEnabled()) {
+                    edit.run();
+                    repaint();
+                    PageCanvas.this.firePropertyChange("ink", false, true);
+                }
+            }
+        };
+        action.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(key, modifiers));
+        action.putValue(Action.SHORT_DESCRIPTION, name);
+        return action;
+    }
+
+    private void updateHistory() {
+        boolean available = isEnabled() && stroke == null;
+        undo.setEnabled(available && notebook.canUndo());
+        redo.setEnabled(available && notebook.canRedo());
+    }
 
     void setEraser(boolean eraser) {
         eraserSelected = eraser;
@@ -32,6 +64,16 @@ final class PageCanvas extends JComponent {
 
     PageCanvas(Notebook notebook) {
         this.notebook = notebook;
+        int shortcut = GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
+                : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        boolean mac = shortcut == InputEvent.META_DOWN_MASK;
+        undo = historyAction("Undo", KeyEvent.VK_Z, shortcut, () -> this.notebook.undo());
+        redo = historyAction("Redo", mac ? KeyEvent.VK_Z : KeyEvent.VK_Y,
+                mac ? shortcut | InputEvent.SHIFT_DOWN_MASK : shortcut, () -> this.notebook.redo());
+        addPropertyChangeListener("ink", event -> updateHistory());
+        addPropertyChangeListener("page", event -> updateHistory());
+        addPropertyChangeListener("enabled", event -> updateHistory());
+        updateHistory();
         MouseAdapter pointer = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
@@ -63,8 +105,7 @@ final class PageCanvas extends JComponent {
     }
 
     void showNotebook(Notebook notebook) {
-        stroke = null;
-        previous = null;
+        finishStroke();
         this.notebook = notebook;
         firePropertyChange("page", false, true);
         revalidate();
@@ -79,8 +120,7 @@ final class PageCanvas extends JComponent {
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         if (!enabled) {
-            stroke = null;
-            previous = null;
+            finishStroke();
         }
     }
 
@@ -108,16 +148,16 @@ final class PageCanvas extends JComponent {
 
     void setNativeInput(boolean enabled) {
         nativeInput = enabled;
-        stroke = null;
-        previous = null;
+        finishStroke();
     }
 
     void beginStroke(Point2D point, double pressure) {
-        stroke = null;
-        previous = null;
+        finishStroke();
         if (isEnabled() && point.getX() >= 0 && point.getX() < getWidth()
                 && point.getY() >= 0 && point.getY() < getHeight()) {
+            notebook.beginGesture();
             stroke = new InkPen(eraserSelected);
+            updateHistory();
             strokeWidth = penWidth;
             previous = pagePoint(point);
             previousWidth = InkPen.diameter(strokeWidth, pressure) * density();
@@ -142,6 +182,7 @@ final class PageCanvas extends JComponent {
         if (previous != null) {
             stroke = null;
             previous = null;
+            notebook.finishGesture();
             firePropertyChange("ink", false, true);
         }
     }

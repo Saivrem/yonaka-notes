@@ -35,8 +35,8 @@ final class PenToolbar extends JPanel {
         eraser.addActionListener(event -> page.setEraser(true));
         toolSelection.add(eraser);
         tools.add(eraser);
-        placeholder(tools, "↶", "Undo");
-        placeholder(tools, "↷", "Redo");
+        historyButton(tools, "↶", page.undo);
+        historyButton(tools, "↷", page.redo);
         tools.add(swatch("Black", Color.BLACK, true));
         tools.add(swatch("Red", new Color(159, 66, 58), false));
         tools.add(swatch("Blue", new Color(65, 102, 151), false));
@@ -83,6 +83,13 @@ final class PenToolbar extends JPanel {
         syncPaper.run();
 
         page.addPropertyChangeListener("page", event -> syncPaper.run());
+    }
+
+    private static void historyButton(JPanel tools, String glyph, Action action) {
+        JButton button = new JButton(action);
+        button.setText(glyph);
+        button.getAccessibleContext().setAccessibleName((String) action.getValue(Action.NAME));
+        tools.add(button);
     }
 
     private static void placeholder(JPanel tools, String glyph, String name) {

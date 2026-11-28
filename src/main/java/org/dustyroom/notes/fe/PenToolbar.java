@@ -2,7 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.*;
 import javax.swing.*;
-import org.dustyroom.notes.be.services.InkPen;
+import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.models.Paper;
 
 final class PenToolbar extends JPanel {
@@ -17,12 +17,13 @@ final class PenToolbar extends JPanel {
         pen.addActionListener(event -> page.setEraser(false));
         tools.add(pen);
 
-        JSpinner width = new JSpinner(new SpinnerNumberModel(InkPen.DEFAULT_WIDTH, 1, InkPen.MAX_WIDTH, 1));
-        width.addChangeListener(event -> page.setPenWidth((int) width.getValue()));
-        JLabel label = new JLabel("Width (px)");
-        label.setLabelFor(width);
+        JComboBox<StrokeSize> size = new JComboBox<>(StrokeSize.values());
+        size.setSelectedItem(StrokeSize.MEDIUM);
+        size.addActionListener(event -> page.setPenWidth(((StrokeSize) size.getSelectedItem()).maximum()));
+        JLabel label = new JLabel("Size");
+        label.setLabelFor(size);
         tools.add(label);
-        tools.add(width);
+        tools.add(size);
         placeholder(tools, "▰", "Marker");
         JToggleButton eraser = new JToggleButton("⌫");
         eraser.setToolTipText("Eraser");

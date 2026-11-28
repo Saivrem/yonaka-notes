@@ -88,11 +88,15 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void erase(Point start, Point end, int width) {
+        erase(start, end, width, width);
+    }
+
+    public void erase(Point start, Point end, double startWidth, double endWidth) {
         if (!page.getColorModel().hasAlpha() || page.getColorModel().getTransparency() != java.awt.Transparency.TRANSLUCENT) {
             page = RasterImages.withAlpha(page);
             cache.put(current, page);
         }
-        InkPen.erase(page, start, end, width);
+        InkPen.erase(page, start, end, startWidth, endWidth);
         dirty.add(current);
         modified = true;
     }

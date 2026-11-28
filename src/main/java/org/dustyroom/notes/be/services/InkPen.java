@@ -12,7 +12,6 @@ import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 
 public final class InkPen {
-    public static final int DEFAULT_WIDTH = 1;
     public static final int MAX_WIDTH = 64;
 
     private InkPen() {
@@ -33,8 +32,8 @@ public final class InkPen {
         stroke(page, start, end, startWidth, width, AlphaComposite.SrcOver);
     }
 
-    public static void erase(BufferedImage page, Point start, Point end, int width) {
-        stroke(page, start, end, width, width, AlphaComposite.Clear);
+    public static void erase(BufferedImage page, Point start, Point end, double startWidth, double endWidth) {
+        stroke(page, start, end, startWidth, endWidth, AlphaComposite.Clear);
     }
 
     private static void stroke(BufferedImage page, Point start, Point end, double startWidth, double width,

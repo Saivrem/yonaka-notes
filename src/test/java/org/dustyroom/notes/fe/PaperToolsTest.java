@@ -26,7 +26,13 @@ class PaperToolsTest {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.setSize(canvas.getPreferredSize());
                 canvas.addPropertyChangeListener("page", event -> changed.countDown());
-                EditorComponents.find(root, JComboBox.class).setSelectedItem(preset);
+                PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
+                JPanel tools = EditorComponents.find(toolbar, JPanel.class);
+                for (Component control : tools.getComponents()) {
+                    if (control instanceof JLabel label && "Paper".equals(label.getText())) {
+                        ((JComboBox<?>) label.getLabelFor()).setSelectedItem(preset);
+                    }
+                }
             });
             assertTrue(changed.await(5, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
@@ -44,12 +50,58 @@ class PaperToolsTest {
                 canvas.endStroke(point);
                 assertEquals(Color.BLACK.getRGB(), painted(canvas).getRGB(24, 24));
                 selectTool(root, "Eraser");
-                canvas.beginStroke(point, 0);
+                canvas.beginStroke(point, 1);
                 canvas.endStroke(point);
                 assertEquals(0, canvas.page().getRGB(26, 24));
                 assertEquals(before.getRGB(24, 24), painted(canvas).getRGB(24, 24));
             });
         }
+    }
+
+    @Test
+    void allSizesTaperPenAndEraserAcrossOneGesture() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane root = new JRootPane();
+            NotebookWindow.installEditor(root);
+            PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
+            canvas.setSize(canvas.getPreferredSize());
+            JComboBox<?> size = EditorComponents.find(root, JComboBox.class);
+            int[] maxima = {4, 12, 24};
+            for (int i = 0; i < maxima.length; i++) {
+                size.setSelectedIndex(i);
+                for (boolean erasing : new boolean[]{false, true}) {
+                    Graphics2D ink = canvas.page().createGraphics();
+                    try {
+                        ink.setColor(erasing ? Color.BLACK : Color.WHITE);
+                        ink.fillRect(0, 0, 240, 64);
+                    } finally {
+                        ink.dispose();
+                    }
+                    selectTool(root, erasing ? "Eraser" : "Pen");
+                    canvas.beginStroke(new Point(24, 32), 0);
+                    canvas.continueStroke(new Point(64, 32), 0);
+                    canvas.continueStroke(new Point(96, 32), 0.5);
+                    canvas.continueStroke(new Point(144, 32), 0.5);
+                    canvas.continueStroke(new Point(176, 32), 1);
+                    canvas.endStroke(new Point(224, 32));
+                    int mark = erasing ? 0 : Color.BLACK.getRGB();
+                    assertEquals(1, markedHeight(canvas, 40, mark));
+                    int middle = markedHeight(canvas, 120, mark);
+                    assertTrue(Math.abs(middle - (1 + maxima[i]) / 2.0) <= 0.5);
+                    assertEquals(maxima[i], markedHeight(canvas, 200, mark));
+                }
+            }
+        });
+    }
+
+    private static int markedHeight(PageCanvas canvas, int x, int mark) {
+        int height = 0;
+        for (int y = 0; y < 64; y++) {
+            if (canvas.page().getRGB(x, y) == mark) {
+                height++;
+            }
+        }
+        return height;
     }
 
     private static void selectTool(JRootPane root, String name) {

@@ -8,7 +8,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
+import javax.swing.JComboBox;
+import org.dustyroom.notes.be.models.StrokeSize;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.utils.RasterImages;
@@ -24,6 +25,7 @@ class PageCanvasTest {
             BufferedImage page = RasterImages.filled(24, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
             canvas.setSize(44, 20);
+            canvas.setPenWidth(1);
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 11, 8);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 24, 8);
@@ -49,6 +51,7 @@ class PageCanvasTest {
             BufferedImage page = RasterImages.filled(8, 8, Color.WHITE);
             PageCanvas canvas = new PageCanvas(new Notebook(page));
             canvas.setSize(12, 12);
+            canvas.setPenWidth(1);
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 0, 0);
             pointer(canvas, MOUSE_DRAGGED, NOBUTTON, 3, 3);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 3, 3);
@@ -72,20 +75,20 @@ class PageCanvasTest {
             NotebookWindow.installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
-            JSpinner width = EditorComponents.find(root, JSpinner.class);
-            assertEquals(1, width.getValue());
+            JComboBox<?> width = EditorComponents.find(root, JComboBox.class);
+            assertEquals(StrokeSize.MEDIUM, width.getSelectedItem());
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 10);
-            width.setValue(8);
+            width.setSelectedItem(StrokeSize.THICK);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 10);
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 30);
             pointer(canvas, MOUSE_RELEASED, BUTTON1, 30, 30);
-            width.setValue(1);
+            width.setSelectedItem(StrokeSize.THIN);
 
             assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 10));
-            assertEquals(0, canvas.page().getRGB(20, 11));
-            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 33));
-            assertEquals(0, canvas.page().getRGB(20, 35));
+            assertEquals(0, canvas.page().getRGB(20, 16));
+            assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(20, 41));
+            assertEquals(0, canvas.page().getRGB(20, 42));
         });
     }
 

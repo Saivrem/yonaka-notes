@@ -11,12 +11,13 @@ import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.InkPen;
 
 final class PageCanvas extends JComponent {
     private Notebook notebook;
     private Point previous;
-    private int penWidth = InkPen.DEFAULT_WIDTH;
+    private int penWidth = StrokeSize.MEDIUM.maximum();
     private int strokeWidth;
     private double previousWidth;
     private boolean nativeInput;
@@ -138,7 +139,7 @@ final class PageCanvas extends JComponent {
 
     private void drawTo(Point next, double width) {
         if (erasing) {
-            notebook.erase(previous, next, strokeWidth);
+            notebook.erase(previous, next, previousWidth, width);
         } else {
             notebook.draw(previous, next, previousWidth, width);
         }

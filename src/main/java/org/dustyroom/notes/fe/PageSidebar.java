@@ -1,0 +1,155 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import javax.swing.*;
+import org.dustyroom.notes.be.models.Notebook;
+
+final class PageSidebar extends JPanel {
+    private static final int SIZE = 84;
+    private final PageCanvas canvas;
+    private final JList<Integer> pages = new JList<>();
+    private final JButton append = new JButton("+");
+    private final JLabel position;
+    private final Map<Integer, Icon> previews = new HashMap<>();
+    private Notebook notebook;
+    private int generation;
+    private boolean updating;
+    private boolean loading;
+
+    PageSidebar(PageCanvas canvas, NotebookFiles files, JLabel position) {
+        super(new BorderLayout());
+        this.canvas = canvas;
+        this.position = position;
+        pages.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        pages.setFixedCellHeight(112);
+        pages.setFixedCellWidth(110);
+        pages.getAccessibleContext().setAccessibleName("Notebook pages");
+        pages.setCellRenderer((list, number, index, selected, focus) -> {
+            JLabel cell = new JLabel(number.toString(), previews.get(index), SwingConstants.CENTER);
+            cell.setHorizontalTextPosition(SwingConstants.CENTER);
+            cell.setVerticalTextPosition(SwingConstants.BOTTOM);
+            cell.setForeground(list.getForeground());
+            if (selected) {
+                cell.setBorder(BorderFactory.createLineBorder(list.getSelectionBackground(), 2));
+            }
+            return cell;
+        });
+        pages.addListSelectionListener(event -> {
+            if (!updating && !event.getValueIsAdjusting()) {
+                files.selectPage(pages.getSelectedIndex());
+            }
+        });
+        JScrollPane strip = new JScrollPane(pages);
+        strip.setPreferredSize(new Dimension(136, 220));
+        strip.getViewport().addChangeListener(event -> loadVisible());
+        add(strip);
+        append.setToolTipText("Append a blank page");
+        append.getAccessibleContext().setAccessibleName("Append a blank page");
+        append.setBorder(BorderFactory.createDashedBorder(UIManager.getColor("Label.foreground")));
+        append.addActionListener(event -> files.appendPage());
+        add(append, BorderLayout.SOUTH);
+        canvas.addPropertyChangeListener("page", event -> refresh());
+        canvas.addPropertyChangeListener("ink", event -> updateActivePreview());
+        files.addPropertyChangeListener("enabled", event -> {
+            pages.setEnabled(files.isEnabled());
+            append.setEnabled(files.isEnabled());
+            if (files.isEnabled()) {
+                SwingUtilities.invokeLater(this::refresh);
+            }
+        });
+        refresh();
+    }
+
+    private void refresh() {
+        if (!canvas.isEnabled()) {
+            return;
+        }
+        updating = true;
+        try {
+            if (notebook != canvas.notebook()) {
+                notebook = canvas.notebook();
+                previews.clear();
+                generation++;
+            }
+            int count = notebook.pageCount();
+            if (pages.getModel().getSize() != count) {
+                pages.setModel(new AbstractListModel<>() {
+                    public int getSize() { return count; }
+                    public Integer getElementAt(int index) { return index + 1; }
+                });
+            }
+            int index = notebook.currentIndex();
+            pages.setSelectedIndex(index);
+            pages.ensureIndexIsVisible(index);
+            position.setText("Page %d / %d".formatted(index + 1, count));
+            updateActivePreview();
+        } finally {
+            updating = false;
+        }
+        loadVisible();
+    }
+
+    private void updateActivePreview() {
+        previews.put(notebook.currentIndex(), icon(notebook.page()));
+        pages.repaint();
+    }
+
+    private static ImageIcon icon(BufferedImage page) {
+        double scale = Math.min((double) SIZE / page.getWidth(), (double) SIZE / page.getHeight());
+        int width = Math.max(1, (int) Math.round(page.getWidth() * scale));
+        int height = Math.max(1, (int) Math.round(page.getHeight() * scale));
+        BufferedImage thumb = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = thumb.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(page, 0, 0, width, height, null);
+        } finally {
+            graphics.dispose();
+        }
+        return new ImageIcon(thumb);
+    }
+
+    private void loadVisible() {
+        if (loading || updating || notebook == null || !canvas.isEnabled()) {
+            return;
+        }
+        int first = pages.getFirstVisibleIndex();
+        int last = pages.getLastVisibleIndex();
+        for (int index = first; index >= 0 && index <= last; index++) {
+            if (!previews.containsKey(index)) {
+                loadPreview(index);
+                return;
+            }
+        }
+    }
+
+    private void loadPreview(int index) {
+        int requested = generation;
+        Notebook.StoredPage source = notebook.storedPage(index);
+        loading = true;
+        new SwingWorker<ImageIcon, Void>() {
+            protected ImageIcon doInBackground() throws Exception {
+                return icon(source.read(SIZE));
+            }
+            protected void done() {
+                try {
+                    if (requested == generation && !previews.containsKey(index)) {
+                        previews.put(index, get());
+                    }
+                } catch (ExecutionException failure) {
+                    previews.put(index, null);
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    loading = false;
+                    pages.repaint();
+                    loadVisible();
+                }
+            }
+        }.execute();
+    }
+}

@@ -69,12 +69,9 @@ class PageCanvasTest {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
             NotebookWindow.installEditor(root);
-            JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
-            PageCanvas canvas = (PageCanvas) scroll.getViewport().getView();
+            PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
-            JPanel tools = (JPanel) root.getContentPane().getComponent(1);
-            JLabel label = (JLabel) tools.getComponent(0);
-            JSpinner width = (JSpinner) label.getLabelFor();
+            JSpinner width = EditorComponents.find(root, JSpinner.class);
             assertEquals(1, width.getValue());
 
             pointer(canvas, MOUSE_PRESSED, BUTTON1, 10, 10);

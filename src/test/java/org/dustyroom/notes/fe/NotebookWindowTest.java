@@ -130,7 +130,6 @@ class NotebookWindowTest {
     }
 
     private static BufferedImage currentPage(JRootPane root) {
-        JScrollPane scroll = (JScrollPane) root.getContentPane().getComponent(0);
-        return ((PageCanvas) scroll.getViewport().getView()).page();
+        return (EditorComponents.find(root, PageCanvas.class)).page();
     }
 }

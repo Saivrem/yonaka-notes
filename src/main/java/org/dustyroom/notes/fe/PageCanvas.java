@@ -9,13 +9,16 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
+import javax.swing.JViewport;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
 
-final class PageCanvas extends JComponent {
+final class PageCanvas extends JComponent implements Scrollable {
     private Notebook notebook;
     private Point previous;
     private int penWidth = StrokeSize.DEFAULT.maximum();
@@ -89,14 +92,44 @@ final class PageCanvas extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(page().getWidth(), page().getHeight());
+        int width = page().getWidth();
+        if (getParent() instanceof JViewport viewport && viewport.getExtentSize().width > 0) {
+            width = viewport.getExtentSize().width;
+        }
+        return new Dimension(width, scaledHeight(width));
     }
 
-    private Rectangle pageBounds() {
-        int width = page().getWidth();
-        int height = page().getHeight();
-        return new Rectangle(Math.max(0, (getWidth() - width) / 2),
-                Math.max(0, (getHeight() - height) / 2), width, height);
+    private int scaledHeight(int width) {
+        return Math.max(1, (int) Math.round((double) width / page().getWidth() * page().getHeight()));
+    }
+
+    double scale() {
+        return (double) getWidth() / page().getWidth();
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return false;
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        return 16;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        return orientation == SwingConstants.VERTICAL ? visible.height : visible.width;
     }
 
     void setNativeInput(boolean enabled) {
@@ -108,7 +141,8 @@ final class PageCanvas extends JComponent {
     void beginStroke(Point point, double pressure) {
         stroke = null;
         previous = null;
-        if (isEnabled() && pageBounds().contains(point)) {
+        if (isEnabled() && point.x >= 0 && point.x < getWidth()
+                && point.y >= 0 && point.y < scaledHeight(getWidth())) {
             stroke = new InkPen(eraserSelected);
             strokeWidth = penWidth;
             previous = pagePoint(point);
@@ -139,18 +173,20 @@ final class PageCanvas extends JComponent {
     }
 
     private Point pagePoint(Point point) {
-        Rectangle bounds = pageBounds();
-        return new Point(point.x - bounds.x, point.y - bounds.y);
+        double scale = scale();
+        return new Point((int) Math.floor(point.x / scale), (int) Math.floor(point.y / scale));
     }
 
     private void drawTo(Point next, double width) {
         notebook.stroke(stroke, previous, next, previousWidth, width);
-        Rectangle bounds = pageBounds();
         Rectangle dirty = new Rectangle(previous.x, previous.y, 1, 1);
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
         dirty.grow(strokeWidth / 2 + 1, strokeWidth / 2 + 1);
-        dirty.translate(bounds.x, bounds.y);
-        repaint(dirty);
+        double scale = scale();
+        int left = (int) Math.floor(dirty.x * scale);
+        int top = (int) Math.floor(dirty.y * scale);
+        repaint(left, top, (int) Math.ceil(dirty.getMaxX() * scale) - left,
+                (int) Math.ceil(dirty.getMaxY() * scale) - top);
         previous = next;
         previousWidth = width;
     }
@@ -158,10 +194,10 @@ final class PageCanvas extends JComponent {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        Rectangle bounds = pageBounds();
-        Graphics2D sheet = (Graphics2D) graphics.create(bounds.x, bounds.y, bounds.width, bounds.height);
+        Graphics2D sheet = (Graphics2D) graphics.create();
         try {
-            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), bounds.width, bounds.height);
+            sheet.scale(scale(), scale());
+            PaperRenderer.paint(sheet, page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight());
         } finally {
             sheet.dispose();
         }

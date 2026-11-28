@@ -52,7 +52,11 @@ public final class TiffLayers {
                         throw new IOException("Invalid Yonaka page layers");
                     }
                     try {
-                        pages.add(new Page(offset, paper, ink, Paper.valueOf(fields[0]), Paper.valueOf(fields[1])));
+                        Paper defaultPaper = Paper.valueOf(fields[1]);
+                        if (defaultPaper == Paper.IMAGE) {
+                            throw new IOException("An image cannot be the notebook default paper");
+                        }
+                        pages.add(new Page(offset, paper, ink, Paper.valueOf(fields[0]), defaultPaper));
                     } catch (IllegalArgumentException failure) {
                         throw new IOException("Unknown Yonaka paper preset", failure);
                     }

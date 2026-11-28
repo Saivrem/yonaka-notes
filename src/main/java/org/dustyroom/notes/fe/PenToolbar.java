@@ -1,12 +1,18 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.nio.file.Path;
+import java.util.function.Supplier;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.StrokeSize;
 import org.dustyroom.notes.be.models.Paper;
 
 final class PenToolbar extends JPanel {
-    PenToolbar(PageCanvas page, NotebookFiles files) {
+    private boolean syncingPaper;
+
+    PenToolbar(PageCanvas page, NotebookFiles files, Supplier<Path> chooseImage) {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 4));
         JToggleButton pen = new JToggleButton("✎", true);
@@ -47,18 +53,45 @@ final class PenToolbar extends JPanel {
         apply.addActionListener(event -> files.applyPaperToNotebook());
         paperTools.add(apply);
         add(paperTools, BorderLayout.SOUTH);
-        paper.addActionListener(event -> files.changePaper((Paper) paper.getSelectedItem()));
-        page.addPropertyChangeListener("page", event ->
-                paper.setSelectedItem(page.notebook().paper(page.notebook().currentIndex())));
-        files.addPropertyChangeListener("enabled", event -> {
-            apply.setEnabled(files.isEnabled());
+        Runnable syncPaper = () -> {
+            Paper active = page.notebook().paper(page.notebook().currentIndex());
+            syncingPaper = true;
+            try {
+                paper.setSelectedItem(active);
+            } finally {
+                syncingPaper = false;
+            }
             paper.setEnabled(files.isEnabled());
-            if (files.isEnabled()) {
-                paper.setSelectedItem(page.notebook().paper(page.notebook().currentIndex()));
+            apply.setEnabled(files.isEnabled() && active != Paper.IMAGE);
+        };
+        paper.addActionListener(event -> {
+            if (syncingPaper) {
+                return;
+            }
+            Paper selected = (Paper) paper.getSelectedItem();
+            if (selected == Paper.IMAGE) {
+                files.importPaper(chooseImage.get());
+                syncPaper.run();
+            } else {
+                files.changePaper(selected);
             }
         });
+        files.addPropertyChangeListener("enabled", event -> syncPaper.run());
+        syncPaper.run();
 
-        JLabel zoom = new JLabel("100%");
+        JLabel zoom = new JLabel();
+        Runnable updateZoom = () -> zoom.setText("%d%%".formatted(Math.round(page.scale() * 100)));
+        page.addPropertyChangeListener("page", event -> {
+            syncPaper.run();
+            updateZoom.run();
+        });
+        page.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                updateZoom.run();
+            }
+        });
+        updateZoom.run();
         zoom.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 10));
         add(zoom, BorderLayout.EAST);
     }

@@ -25,6 +25,7 @@ public final class Notebook implements AutoCloseable {
     private List<TiffLayers.Page> layout = List.of();
     private final Map<Integer, StoredPage> backgrounds = new HashMap<>();
     private final Map<Integer, BufferedImage> backgroundCache = new HashMap<>();
+    private final Map<Integer, StoredPage> stagedBackgrounds = new HashMap<>();
     private Path source;
     private int count;
     private int current;
@@ -93,7 +94,20 @@ public final class Notebook implements AutoCloseable {
         return image == null && stored != null ? stored.read(0) : image;
     }
 
+    public void setImagePaper(BufferedImage image) {
+        if (image.getWidth() != page.getWidth() || image.getHeight() != page.getHeight()) {
+            throw new IllegalArgumentException("Background must match the sheet dimensions");
+        }
+        papers.put(current, Paper.IMAGE);
+        backgrounds.remove(current);
+        backgroundCache.put(current, image);
+        modified = true;
+    }
+
     public void applyPaper(Paper preset) {
+        if (preset == Paper.IMAGE) {
+            throw new IllegalArgumentException("An image is specific to its sheet");
+        }
         boolean changed = defaultPaper != preset || papers.values().stream().anyMatch(paper -> paper != preset);
         if (changed) {
             defaultPaper = preset;
@@ -105,6 +119,9 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void setPaper(int index, Paper preset) {
+        if (preset == Paper.IMAGE) {
+            throw new IllegalArgumentException("Use setImagePaper to supply the background");
+        }
         if (paper(index) != preset) {
             papers.put(index, preset);
             backgrounds.remove(index);
@@ -211,7 +228,12 @@ public final class Notebook implements AutoCloseable {
                 continue;
             }
             if (dirty.contains(cached)) {
-                stage(cached);
+                stage(cached, cache.get(cached), staged);
+                dirty.remove(cached);
+            }
+            if (paper(cached) == Paper.IMAGE && !backgrounds.containsKey(cached)) {
+                stage(cached, backgroundCache.get(cached), stagedBackgrounds);
+                backgrounds.put(cached, stagedBackgrounds.get(cached));
             }
         }
         backgroundCache.keySet().removeIf(cached -> Math.abs(cached - index) > 1);
@@ -238,19 +260,18 @@ public final class Notebook implements AutoCloseable {
         }
     }
 
-    private void stage(int index) throws IOException {
-        StoredPage previous = staged.get(index);
+    private void stage(int index, BufferedImage image, Map<Integer, StoredPage> storage) throws IOException {
+        StoredPage previous = storage.get(index);
         Path file = previous == null ? Files.createTempFile("yonaka-page-", ".tif") : previous.file();
         try {
-            long offset = TiffWriter.stageInk(cache.get(index), file);
-            staged.put(index, new StoredPage(file, 0, offset));
+            long offset = TiffWriter.stageRaster(image, file);
+            storage.put(index, new StoredPage(file, 0, offset));
         } catch (IOException | RuntimeException failure) {
             if (previous == null) {
                 Files.deleteIfExists(file);
             }
             throw failure;
         }
-        dirty.remove(index);
     }
 
     public void savedTo(Path target) throws IOException {
@@ -266,7 +287,12 @@ public final class Notebook implements AutoCloseable {
     }
 
     private void clearStaging() {
-        for (StoredPage entry : staged.values()) {
+        clearStaging(staged);
+        clearStaging(stagedBackgrounds);
+    }
+
+    private void clearStaging(Map<Integer, StoredPage> storage) {
+        for (StoredPage entry : storage.values()) {
             Path file = entry.file();
             try {
                 Files.deleteIfExists(file);
@@ -274,7 +300,7 @@ public final class Notebook implements AutoCloseable {
                 file.toFile().deleteOnExit();
             }
         }
-        staged.clear();
+        storage.clear();
     }
 
     @Override

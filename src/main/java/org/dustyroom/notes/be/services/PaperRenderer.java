@@ -20,6 +20,22 @@ public final class PaperRenderer {
         graphics.drawImage(ink, 0, 0, width, height, null);
     }
 
+    public static BufferedImage fitImage(BufferedImage source, int width, int height) {
+        BufferedImage paper = render(Paper.PLAIN, width, height);
+        double scale = Math.min((double) width / source.getWidth(), (double) height / source.getHeight());
+        int fittedWidth = Math.max(1, (int) Math.round(source.getWidth() * scale));
+        int fittedHeight = Math.max(1, (int) Math.round(source.getHeight() * scale));
+        Graphics2D graphics = paper.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(source, (width - fittedWidth) / 2, (height - fittedHeight) / 2,
+                    fittedWidth, fittedHeight, null);
+        } finally {
+            graphics.dispose();
+        }
+        return paper;
+    }
+
     public static BufferedImage render(Paper paper, int width, int height) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();

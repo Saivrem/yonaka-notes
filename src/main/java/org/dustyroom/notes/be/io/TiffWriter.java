@@ -100,10 +100,10 @@ public final class TiffWriter {
         writer.writeToSequence(new IIOImage(image, null, metadata), params);
     }
 
-    public static long stageInk(BufferedImage ink, Path target) throws IOException {
+    public static long stageRaster(BufferedImage image, Path target) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "yonaka-stage-", ".tif");
         try {
-            if (!ImageIO.write(ink, "TIFF", temporary.toFile())) {
+            if (!ImageIO.write(image, "TIFF", temporary.toFile())) {
                 throw new IOException("No TIFF writer available");
             }
             long offset = TiffLayers.read(temporary).getFirst().image();

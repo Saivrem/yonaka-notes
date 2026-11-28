@@ -1,7 +1,7 @@
 package org.dustyroom.notes.be.models;
 
 public enum Paper {
-    PLAIN("Plain"), GRID("Grid"), RULED("Ruled"), DOTS("Dots");
+    PLAIN("Plain"), GRID("Grid"), RULED("Ruled"), DOTS("Dots"), IMAGE("Image…");
 
     private final String label;
 

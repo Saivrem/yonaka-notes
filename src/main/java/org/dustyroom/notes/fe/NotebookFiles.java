@@ -1,6 +1,10 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Component;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import javax.imageio.ImageIO;
+import org.dustyroom.notes.be.services.PaperRenderer;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.PaperStore;
@@ -121,6 +125,31 @@ final class NotebookFiles extends JMenu {
             }
         }
         return path;
+    }
+
+    static Path chooseImage(Component parent) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new FileNameExtensionFilter("Images", ImageIO.getReaderFileSuffixes()));
+        return chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile().toPath() : null;
+    }
+
+    void importPaper(Path path) {
+        if (path == null || !isEnabled()) {
+            return;
+        }
+        Notebook notebook = page.notebook();
+        int width = notebook.page().getWidth();
+        int height = notebook.page().getHeight();
+        run("load image from", path, () -> {
+            BufferedImage image = ImageIO.read(path.toFile());
+            if (image == null) {
+                throw new IOException("Unsupported image format");
+            }
+            return PaperRenderer.fitImage(image, width, height);
+        }, paper -> {
+            notebook.setImagePaper(paper);
+            page.showNotebook(notebook);
+        });
     }
 
     private void open(Path path) {

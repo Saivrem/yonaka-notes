@@ -101,11 +101,11 @@ final class PageSidebar extends JPanel {
     }
 
     private void updateActivePreview() {
-        previews.put(notebook.currentIndex(), icon(notebook.page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), notebook.page().getWidth(), notebook.page().getHeight()));
+        previews.put(notebook.currentIndex(), icon(notebook.page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), notebook.density(notebook.currentIndex()), notebook.page().getWidth(), notebook.page().getHeight()));
         pages.repaint();
     }
 
-    private static ImageIcon icon(BufferedImage page, BufferedImage background, Paper paper, int pageWidth, int pageHeight) {
+    private static ImageIcon icon(BufferedImage page, BufferedImage background, Paper paper, int density, int pageWidth, int pageHeight) {
         double scale = Math.min((double) SIZE / pageWidth, (double) SIZE / pageHeight);
         int width = Math.max(1, (int) Math.round(pageWidth * scale));
         int height = Math.max(1, (int) Math.round(pageHeight * scale));
@@ -114,7 +114,7 @@ final class PageSidebar extends JPanel {
         try {
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             graphics.scale((double) width / pageWidth, (double) height / pageHeight);
-            PaperRenderer.paint(graphics, page, background, paper, pageWidth, pageHeight);
+            PaperRenderer.paint(graphics, page, background, paper, pageWidth, pageHeight, density);
         } finally {
             graphics.dispose();
         }
@@ -131,7 +131,7 @@ final class PageSidebar extends JPanel {
             if (!previews.containsKey(index)) {
                 BufferedImage cached = notebook.cachedPage(index);
                 if (cached != null) {
-                    previews.put(index, icon(cached, notebook.cachedBackground(index), notebook.paper(index), cached.getWidth(), cached.getHeight()));
+                    previews.put(index, icon(cached, notebook.cachedBackground(index), notebook.paper(index), notebook.density(index), cached.getWidth(), cached.getHeight()));
                     pages.repaint();
                     continue;
                 }
@@ -146,11 +146,12 @@ final class PageSidebar extends JPanel {
         Notebook.StoredPage source = notebook.storedPage(index);
         Notebook.StoredPage background = notebook.storedBackground(index);
         Paper paper = notebook.paper(index);
+        int density = notebook.density(index);
         loading = true;
         new SwingWorker<ImageIcon, Void>() {
             protected ImageIcon doInBackground() throws Exception {
                 TiffReader.Preview preview = source.preview(SIZE);
-                return icon(preview.image(), background == null ? null : background.read(SIZE), paper, preview.width(), preview.height());
+                return icon(preview.image(), background == null ? null : background.read(SIZE), paper, density, preview.width(), preview.height());
             }
             protected void done() {
                 try {

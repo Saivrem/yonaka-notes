@@ -83,11 +83,11 @@ final class PageWorkspace extends JPanel implements Scrollable {
             page.finishStroke();
         }
         page.setBounds(x, y, sheet.width, sheet.height);
-        firePropertyChange("displayScale", null, page.scale());
+        firePropertyChange("displayScale", null, displayScale());
     }
 
     double displayScale() {
-        return page.scale();
+        return page.scale() * page.density();
     }
 
     @Override

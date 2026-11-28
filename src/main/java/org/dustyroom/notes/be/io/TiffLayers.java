@@ -12,18 +12,19 @@ import org.dustyroom.notes.be.models.Paper;
 
 /** Classic TIFF directory links. ImageIO handles all pixel encoding and decoding. */
 public final class TiffLayers {
+    static final int RASTER_DENSITY = 65000;
     static final int SUB_IFDS = 330;
     static final String FORMAT = "Yonaka Notes/1 ";
     static final String PAPER = FORMAT + "Paper";
     static final String INK = FORMAT + "Ink";
 
-    public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault) {
+    public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault, int density) {
         boolean layered() {
             return background != 0;
         }
     }
 
-    private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height) { }
+    private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height, int density) { }
 
     private TiffLayers() { }
 
@@ -43,6 +44,9 @@ public final class TiffLayers {
                     if (fields.length != 2) {
                         throw new IOException("Invalid Yonaka page description");
                     }
+                    if (dir.width() % dir.density() != 0 || dir.height() % dir.density() != 0) {
+                        throw new IOException("Page dimensions do not match the Yonaka raster density");
+                    }
                     in.seek(dir.childrenField());
                     long paper = in.readUnsignedInt();
                     long ink = in.readUnsignedInt();
@@ -56,12 +60,12 @@ public final class TiffLayers {
                         if (defaultPaper == Paper.IMAGE) {
                             throw new IOException("An image cannot be the notebook default paper");
                         }
-                        pages.add(new Page(offset, paper, ink, Paper.valueOf(fields[0]), defaultPaper));
+                        pages.add(new Page(offset, paper, ink, Paper.valueOf(fields[0]), defaultPaper, dir.density()));
                     } catch (IllegalArgumentException failure) {
                         throw new IOException("Unknown Yonaka paper preset", failure);
                     }
                 } else {
-                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN));
+                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1));
                 }
                 offset = dir.next();
             }
@@ -133,6 +137,7 @@ public final class TiffLayers {
         String description = "";
         long width = 0;
         long height = 0;
+        int density = 1;
         for (int i = 0; i < entries; i++) {
             in.seek(offset + 2L + 12L * i);
             int tag = in.readUnsignedShort();
@@ -150,6 +155,9 @@ public final class TiffLayers {
                     height = size;
                 }
             }
+            if (tag == RASTER_DENSITY && type == 4 && count == 1 && value == 2) {
+                density = 2;
+            }
             if (tag == SUB_IFDS && (type == 4 || type == 13) && count == 2) {
                 children = value;
             }
@@ -160,6 +168,6 @@ public final class TiffLayers {
                 description = new String(bytes, StandardCharsets.US_ASCII).stripTrailing().replace("\0", "");
             }
         }
-        return new Directory(offset, nextField, next, children, description, width, height);
+        return new Directory(offset, nextField, next, children, description, width, height, density);
     }
 }

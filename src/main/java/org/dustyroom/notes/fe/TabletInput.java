@@ -5,6 +5,7 @@ import java.awt.Point;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import org.lecturestudio.stylus.StylusAxesData;
@@ -92,8 +93,11 @@ final class TabletInput extends WindowAdapter implements StylusListener {
                 return;
             }
             AffineTransform scale = canvas.getGraphicsConfiguration().getDefaultTransform();
-            Point root = new Point((int) Math.floor(x / scale.getScaleX()), (int) Math.floor(y / scale.getScaleY()));
-            Point local = SwingUtilities.convertPoint(window.getRootPane(), root, canvas);
+            double rootX = x / scale.getScaleX();
+            double rootY = y / scale.getScaleY();
+            Point root = new Point((int) Math.floor(rootX), (int) Math.floor(rootY));
+            Point origin = SwingUtilities.convertPoint(canvas, 0, 0, window.getRootPane());
+            Point2D local = new Point2D.Double(rootX - origin.x, rootY - origin.y);
             switch (phase) {
                 case DOWN -> {
                     Component hit = SwingUtilities.getDeepestComponentAt(window.getRootPane(), root.x, root.y);

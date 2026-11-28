@@ -57,12 +57,12 @@ class UnsavedNotebookTest {
             files.requestQuit(); // Cancel the save picker.
             assertEquals(1L, quit.getCount());
             assertTrue(page.notebook().isModified());
-            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(3, 4));
+            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
 
             decision = NotebookFiles.Decision.DISCARD;
             files.getItem(0).doClick();
             assertFalse(page.notebook().isModified());
-            assertEquals(0, page.page().getRGB(3, 4));
+            assertEquals(0, page.page().getRGB(6, 8));
             files.requestQuit();
             assertEquals(5, prompts);
         });
@@ -85,7 +85,7 @@ class UnsavedNotebookTest {
         });
         runAndWait(() -> files.requestQuit());
         assertTrue(quit.await(5, TimeUnit.SECONDS));
-        assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).page().getRGB(3, 4));
+        assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).page().getRGB(6, 8));
     }
 
     @Test
@@ -117,7 +117,7 @@ class UnsavedNotebookTest {
         runAndWait(() -> files.getItem(1).doClick());
         SwingUtilities.invokeAndWait(() -> {
             assertTrue(page.notebook().isModified());
-            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(3, 4));
+            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
             assertNotNull(error);
         });
     }

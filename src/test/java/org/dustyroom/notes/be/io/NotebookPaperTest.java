@@ -58,12 +58,12 @@ class NotebookPaperTest {
         try (Notebook reopened = TiffReader.open(target)) {
             assertEquals(Paper.DOTS, reopened.defaultPaper());
             assertEquals(Paper.GRID, reopened.paper(0));
-            int guide = reopened.cachedBackground(0).getRGB(24, 13);
+            int guide = reopened.cachedBackground(0).getRGB(48, 26);
             assertNotEquals(Color.WHITE.getRGB(), guide);
             reopened.select(2);
             reopened.select(0);
-            assertEquals(guide, reopened.cachedBackground(0).getRGB(24, 13));
-            assertEquals(0, reopened.page().getRGB(24, 13));
+            assertEquals(guide, reopened.cachedBackground(0).getRGB(48, 26));
+            assertEquals(0, reopened.page().getRGB(48, 26));
             assertFalse(reopened.isModified());
         }
     }
@@ -90,9 +90,9 @@ class NotebookPaperTest {
             notebook.append();
             notebook.applyPaper(Paper.RULED);
             notebook.setPaper(1, Paper.GRID);
-            Point mark = new Point(24, 24);
+            Point mark = new Point(48, 48);
             notebook.draw(mark, mark, 5);
-            edge = notebook.page().getRGB(26, 25);
+            edge = notebook.page().getRGB(50, 49);
             assertTrue((edge >>> 24) > 0 && (edge >>> 24) < 255);
             notebook.append();
             NotebookDocuments.save(notebook, renamed, false);
@@ -110,14 +110,14 @@ class NotebookPaperTest {
                 assertEquals(Paper.RULED, notebook.defaultPaper());
                 notebook.select(1);
                 assertEquals(Paper.GRID, notebook.paper(1));
-                int guide = notebook.cachedBackground(1).getRGB(24, 24);
+                int guide = notebook.cachedBackground(1).getRGB(48, 48);
                 assertNotEquals(Color.WHITE.getRGB(), guide);
-                assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(24, 24));
-                assertEquals(edge, notebook.page().getRGB(26, 25));
-                Point mark = new Point(24, 24);
+                assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(48, 48));
+                assertEquals(edge, notebook.page().getRGB(50, 49));
+                Point mark = new Point(48, 48);
                 notebook.erase(mark, mark, 9);
-                assertEquals(0, notebook.page().getRGB(24, 24));
-                assertEquals(guide, notebook.cachedBackground(1).getRGB(24, 24));
+                assertEquals(0, notebook.page().getRGB(48, 48));
+                assertEquals(guide, notebook.cachedBackground(1).getRGB(48, 48));
                 notebook.append();
                 assertEquals(Paper.RULED, notebook.paper(3));
                 NotebookDocuments.save(notebook, saved, false);
@@ -126,7 +126,7 @@ class NotebookPaperTest {
                     try {
                         viewer.setInput(stream);
                         assertEquals(4, viewer.getNumImages(true));
-                        assertEquals(guide, viewer.read(1).getRGB(24, 24));
+                        assertEquals(guide, viewer.read(1).getRGB(48, 48));
                         assertEquals(Color.WHITE.getRGB(), viewer.read(3).getRGB(5, 5));
                     } finally {
                         viewer.dispose();

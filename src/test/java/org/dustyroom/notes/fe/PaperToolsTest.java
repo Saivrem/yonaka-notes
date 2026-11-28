@@ -52,7 +52,7 @@ class PaperToolsTest {
                 selectTool(root, "Eraser");
                 canvas.beginStroke(point, 1);
                 canvas.endStroke(point);
-                assertEquals(0, canvas.page().getRGB(26, 24));
+                assertEquals(0, canvas.page().getRGB(52, 48));
                 assertEquals(before.getRGB(24, 24), painted(canvas).getRGB(24, 24));
             });
         }
@@ -73,7 +73,7 @@ class PaperToolsTest {
                     Graphics2D ink = canvas.page().createGraphics();
                     try {
                         ink.setColor(erasing ? Color.BLACK : Color.WHITE);
-                        ink.fillRect(0, 0, 240, 64);
+                        ink.fillRect(0, 0, 480, 128);
                     } finally {
                         ink.dispose();
                     }
@@ -96,11 +96,11 @@ class PaperToolsTest {
 
     private static double markedHeight(PageCanvas canvas, int x, boolean erasing) {
         double height = 0;
-        for (int y = 0; y < 64; y++) {
-            int pixel = canvas.page().getRGB(x, y);
+        for (int y = 0; y < 128; y++) {
+            int pixel = canvas.page().getRGB(2 * x, y);
             height += 1 - (erasing ? pixel >>> 24 : pixel & 255) / 255.0;
         }
-        return height;
+        return height / 2;
     }
 
     private static void selectTool(JRootPane root, String name) {

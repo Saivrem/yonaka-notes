@@ -19,6 +19,8 @@ import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 public final class Notebook implements AutoCloseable {
+    public static final int NEW_PAGE_DENSITY = 2;
+    private final Set<Integer> densePages = new HashSet<>();
     private UUID id = UUID.randomUUID();
     private final Map<Integer, Paper> papers = new HashMap<>();
     private Paper defaultPaper = Paper.PLAIN;
@@ -38,6 +40,17 @@ public final class Notebook implements AutoCloseable {
     public Notebook(BufferedImage page) {
         this(null, 1, page);
         dirty.add(0);
+    }
+
+    public static Notebook blank(int width, int height) {
+        Notebook notebook = new Notebook(RasterImages.blank(Math.multiplyExact(width, NEW_PAGE_DENSITY),
+                Math.multiplyExact(height, NEW_PAGE_DENSITY)));
+        notebook.densePages.add(0);
+        return notebook;
+    }
+
+    public int density(int index) {
+        return densePages.contains(index) ? NEW_PAGE_DENSITY : 1;
     }
 
     public Notebook(Path source, int count, BufferedImage first) {
@@ -67,9 +80,14 @@ public final class Notebook implements AutoCloseable {
 
     public void attachLayers(List<TiffLayers.Page> pages) {
         layout = pages;
+        densePages.clear();
         backgrounds.clear();
         for (int i = 0; i < pages.size(); i++) {
-            long offset = pages.get(i).background();
+            TiffLayers.Page layer = pages.get(i);
+            if (layer.density() == NEW_PAGE_DENSITY) {
+                densePages.add(i);
+            }
+            long offset = layer.background();
             if (offset != 0) {
                 backgrounds.put(i, new StoredPage(source, i, offset));
             }
@@ -215,8 +233,13 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void append() throws IOException {
-        BufferedImage blank = RasterImages.blank(page.getWidth(), page.getHeight());
+        int factor = NEW_PAGE_DENSITY / density(current);
+        if ((long) page.getWidth() * page.getHeight() > Integer.MAX_VALUE / (factor * factor)) {
+            throw new IOException("Page is too large for a double-resolution raster");
+        }
+        BufferedImage blank = RasterImages.blank(page.getWidth() * factor, page.getHeight() * factor);
         activate(count, blank);
+        densePages.add(current);
         count++;
         dirty.add(current);
         modified = true;

@@ -41,7 +41,7 @@ class PageSidebarTest {
             assertEquals(2, list.getModel().getSize());
             assertEquals(1, list.getSelectedIndex());
             assertTrue(canvas.notebook().isModified());
-            canvas.setPenWidth(48);
+            canvas.setPenWidth(32);
             for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
                 canvas.dispatchEvent(new MouseEvent(canvas, type, 0, 0, 240, 320, 1, false, MouseEvent.BUTTON1));
             }
@@ -50,9 +50,9 @@ class PageSidebarTest {
             assertEquals(Color.BLACK.getRGB(), thumb.getRGB(thumb.getWidth() / 2, thumb.getHeight() / 2));
         });
         navigate(() -> list.setSelectedIndex(0));
-        SwingUtilities.invokeAndWait(() -> assertEquals(0, canvas.page().getRGB(240, 320)));
+        SwingUtilities.invokeAndWait(() -> assertEquals(0, canvas.page().getRGB(480, 640)));
         navigate(() -> list.setSelectedIndex(1));
-        SwingUtilities.invokeAndWait(() -> assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(240, 320)));
+        SwingUtilities.invokeAndWait(() -> assertEquals(Color.BLACK.getRGB(), canvas.page().getRGB(480, 640)));
     }
 
     @Test

@@ -24,6 +24,14 @@ An older ink-only notebook can recover its previous paper choices from an existi
 
 Choose **File → Save** to write all pages in order as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves.
 
+| File command | macOS | Windows / Linux |
+| --- | --- | --- |
+| New Notebook | ⌘N | Ctrl+N |
+| Open… | ⌘O | Ctrl+O |
+| Save | ⌘S | Ctrl+S |
+| Save As… | ⇧⌘S | Ctrl+Shift+S |
+
+
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
 Choose **Pencil** for a narrow graphite-gray line. Pressure changes its darkness continuously while its width stays fixed for the gesture. With a mouse the tone stays constant. **Highlighter** draws a broad, pressure-independent stroke. It starts yellow at 25% opacity and accepts up to 50%. Size controls the width of both tools. Each pencil or highlighter gesture is one Undo step.
@@ -64,9 +72,9 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 | Host | Gradle tasks | Output under `build/` |
 |---|---|---|
-| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.20.0-all.jar` and script distributions |
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.21.0-all.jar` and script distributions |
 | macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
 | Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
-Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.20.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.21.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.

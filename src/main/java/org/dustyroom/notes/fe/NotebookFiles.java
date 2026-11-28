@@ -3,6 +3,8 @@ package org.dustyroom.notes.fe;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.Component;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import javax.imageio.ImageIO;
@@ -49,13 +51,17 @@ final class NotebookFiles extends JMenu {
         this.confirm = confirm;
         this.quit = quit;
 
+        int shortcut = NotebookWindow.menuShortcutMask();
         addItem("file.new", () -> leave(() -> {
             replace(NotebookFactory.createBlank());
             currentPath = null;
-        }));
-        addItem("file.open", () -> open(chooseOpen.get()));
-        addItem("file.save", () -> save(currentPath, null));
-        addItem("file.saveAs", () -> save(null, null, true));
+        })).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
+        addItem("file.open", () -> open(chooseOpen.get()))
+                .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
+        addItem("file.save", () -> save(currentPath, null))
+                .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcut));
+        addItem("file.saveAs", () -> save(null, null, true))
+                .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcut | InputEvent.SHIFT_DOWN_MASK));
         addSeparator();
         addItem("file.quit", this::confirmQuit);
     }
@@ -99,10 +105,10 @@ final class NotebookFiles extends JMenu {
         }
     }
 
-    private void addItem(String name, Runnable action) {
+    private JMenuItem addItem(String name, Runnable action) {
         JMenuItem item = UiText.item(name);
         item.addActionListener(event -> handleCommand(action));
-        add(item);
+        return add(item);
     }
 
     static Path chooseFile(Component parent, boolean save) {

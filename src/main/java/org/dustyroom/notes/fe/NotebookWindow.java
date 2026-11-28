@@ -4,6 +4,9 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
 import java.awt.Desktop;
+import java.awt.GraphicsEnvironment;
+import java.awt.Toolkit;
+import java.awt.event.InputEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.SwingUtilities;
@@ -23,6 +26,11 @@ import org.dustyroom.notes.be.services.NotebookFactory;
 
 public final class NotebookWindow {
     private NotebookWindow() {
+    }
+
+    static int menuShortcutMask() {
+        return GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
+                : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
     }
 
     public static void open() {

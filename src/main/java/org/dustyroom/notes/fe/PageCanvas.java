@@ -156,8 +156,7 @@ final class PageCanvas extends JComponent {
 
     PageCanvas(Notebook notebook) {
         this.notebook = notebook;
-        int shortcut = GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
-                : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        int shortcut = NotebookWindow.menuShortcutMask();
         boolean mac = shortcut == InputEvent.META_DOWN_MASK;
         undo = historyAction("edit.undo", KeyEvent.VK_Z, shortcut, () -> this.notebook.undo());
         redo = historyAction("edit.redo", mac ? KeyEvent.VK_Z : KeyEvent.VK_Y,

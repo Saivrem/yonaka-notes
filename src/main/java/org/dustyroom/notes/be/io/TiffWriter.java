@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.io;
 
 import java.awt.image.BufferedImage;
+import java.awt.color.ICC_ColorSpace;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -108,6 +109,11 @@ public final class TiffWriter {
                     1, new long[][]{{resolution.yNumerator(), resolution.yDenominator()}}));
             directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_RESOLUTION_UNIT), resolution.unit()));
         }
+        if (image.getColorModel().getColorSpace() instanceof ICC_ColorSpace space && !space.isCS_sRGB()) {
+            byte[] profile = space.getProfile().getData();
+            TIFFTag icc = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_ICC_PROFILE);
+            directory.addTIFFField(new TIFFField(icc, TIFFTag.TIFF_UNDEFINED, profile.length, profile));
+        }
         if (hasOriginal) {
             TIFFTag original = new TIFFTag("YonakaOriginalIFD", TiffLayers.ORIGINAL_IFD, 1 << TIFFTag.TIFF_LONG);
             directory.addTIFFField(new TIFFField(original, TIFFTag.TIFF_LONG, 1, new long[1]));
@@ -130,8 +136,14 @@ public final class TiffWriter {
     public static long stageRaster(BufferedImage image, Path target) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "yonaka-stage-", ".tif");
         try {
-            if (!ImageIO.write(image, "TIFF", temporary.toFile())) {
-                throw new IOException("No TIFF writer available");
+            ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
+            try (FileImageOutputStream output = new FileImageOutputStream(temporary.toFile())) {
+                writer.setOutput(output);
+                writer.prepareWriteSequence(null);
+                writeImage(writer, writer.getDefaultWriteParam(), image, TiffLayers.INK, 0, null, false, null);
+                writer.endWriteSequence();
+            } finally {
+                writer.dispose();
             }
             long offset = TiffLayers.read(temporary).getFirst().image();
             Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING);

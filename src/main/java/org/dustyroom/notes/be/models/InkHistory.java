@@ -106,7 +106,9 @@ final class InkHistory {
 
         void apply(BufferedImage page, boolean forward) {
             BufferedImage source = forward ? after : before;
-            if (!source.getColorModel().hasAlpha() && page.getColorModel().hasAlpha()) {
+            if (RasterImages.isGray(source) && !RasterImages.isGray(page)) {
+                source = RasterImages.colorizeGray(source);
+            } else if (!source.getColorModel().hasAlpha() && page.getColorModel().hasAlpha()) {
                 source = RasterImages.withAlpha(source);
             }
             page.getRaster().setRect(x, y, source.getRaster());

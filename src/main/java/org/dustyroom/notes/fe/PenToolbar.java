@@ -37,10 +37,45 @@ final class PenToolbar extends JPanel {
         tools.add(eraser);
         historyButton(tools, "↶", page.undo);
         historyButton(tools, "↷", page.redo);
-        tools.add(swatch("Black", Color.BLACK, true));
-        tools.add(swatch("Red", new Color(159, 66, 58), false));
-        tools.add(swatch("Blue", new Color(65, 102, 151), false));
-        add(tools);
+        add(tools, BorderLayout.NORTH);
+
+        JPanel colors = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 2));
+        ButtonGroup palette = new ButtonGroup();
+        JButton custom = new JButton("Другой цвет…");
+        for (JToggleButton sample : new JToggleButton[]{
+                swatch("Black", Color.BLACK), swatch("Red", new Color(159, 66, 58)),
+                swatch("Blue", new Color(65, 102, 151))}) {
+            palette.add(sample);
+            colors.add(sample);
+            sample.setSelected(sample.getBackground().equals(page.penColor()));
+            sample.addActionListener(event -> {
+                page.setPenColor(sample.getBackground());
+                custom.setIcon(null);
+            });
+        }
+        custom.addActionListener(event -> {
+            Color selected = JColorChooser.showDialog(this, "Другой цвет", page.penColor(), false);
+            if (selected != null) {
+                page.setPenColor(selected);
+                palette.clearSelection();
+                custom.setIcon(colorIcon(selected));
+                for (AbstractButton sample : java.util.Collections.list(palette.getElements())) {
+                    if (selected.equals(sample.getBackground())) {
+                        sample.setSelected(true);
+                        custom.setIcon(null);
+                        break;
+                    }
+                }
+            }
+        });
+        colors.add(custom);
+        JSpinner opacity = new JSpinner(new SpinnerNumberModel(100, 0, 100, 1));
+        opacity.addChangeListener(event -> page.setOpacity((int) opacity.getValue()));
+        JLabel opacityLabel = new JLabel("Непрозрачность, %");
+        opacityLabel.setLabelFor(opacity);
+        colors.add(opacityLabel);
+        colors.add(opacity);
+        add(colors);
         JComboBox<Paper> paper = new JComboBox<>(Paper.values());
         JLabel paperLabel = new JLabel("Paper");
         paperLabel.setLabelFor(paper);
@@ -100,15 +135,25 @@ final class PenToolbar extends JPanel {
         tools.add(button);
     }
 
-    private static JComponent swatch(String name, Color color, boolean selected) {
-        Icon icon = new Icon() {
+    private static JToggleButton swatch(String name, Color color) {
+        JToggleButton sample = new JToggleButton(colorIcon(color));
+        sample.setBackground(color);
+        sample.setContentAreaFilled(false);
+        sample.setMargin(new Insets(0, 1, 0, 1));
+        sample.setToolTipText(name);
+        sample.getAccessibleContext().setAccessibleName(name);
+        return sample;
+    }
+
+    private static Icon colorIcon(Color color) {
+        return new Icon() {
             public int getIconWidth() { return 24; }
             public int getIconHeight() { return 24; }
             public void paintIcon(Component c, Graphics graphics, int x, int y) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 try {
                     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    if (selected) {
+                    if (c instanceof JToggleButton button && button.isSelected()) {
                         g.setColor(c.getForeground());
                         g.drawOval(x + 1, y + 1, 21, 21);
                     }
@@ -119,11 +164,5 @@ final class PenToolbar extends JPanel {
                 }
             }
         };
-        JLabel sample = new JLabel(icon);
-        sample.setToolTipText(name);
-        sample.getAccessibleContext().setAccessibleName(name);
-        sample.setEnabled(selected);
-        sample.setDisabledIcon(icon);
-        return sample;
     }
 }

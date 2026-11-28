@@ -36,7 +36,7 @@ public final class TiffReader {
         List<TiffLayers.Page> layout = TiffLayers.read(path);
         TiffLayers.Page first = layout.getFirst();
         Notebook notebook = new Notebook(path, layout.size(), readDirectory(path, first.ink(), 0).image());
-        try (Source source = new Source(path, first.image(), false)) {
+        try (Source source = new Source(path, first.image())) {
             // Read only metadata from the primary IFD. XMP tag 700 is an extension tag.
             UUID id = source.documentId();
             if (id != null) {
@@ -87,7 +87,7 @@ public final class TiffReader {
     public record Preview(BufferedImage image, int width, int height) { }
 
     public static Preview readDirectory(Path path, long offset, int size) throws IOException {
-        try (Source source = new Source(path, offset, true)) {
+        try (Source source = new Source(path, offset)) {
             return new Preview(source.read(size), source.reader.getWidth(0), source.reader.getHeight(0));
         }
     }
@@ -96,14 +96,14 @@ public final class TiffReader {
         private final FileImageInputStream input;
         private final ImageReader reader;
 
-        Source(Path path, long offset, boolean ignoreMetadata) throws IOException {
+        Source(Path path, long offset) throws IOException {
             input = new DirectoryInput(path, offset);
             reader = ImageIO.getImageReadersByFormatName("TIFF").next();
             try {
                 if (!reader.getOriginatingProvider().canDecodeInput(input)) {
                     throw new IOException("Unrecognized TIFF header");
                 }
-                reader.setInput(input, false, ignoreMetadata);
+                reader.setInput(input, false, false);
             } catch (IOException | RuntimeException failure) {
                 close();
                 throw failure;

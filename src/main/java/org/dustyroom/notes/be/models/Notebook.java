@@ -268,7 +268,13 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void stroke(InkPen pen, Point start, Point end, double startWidth, double endWidth) {
-        if (page.getColorModel() instanceof java.awt.image.IndexColorModel
+        if (pen.color().getAlpha() == 0) {
+            return;
+        }
+        if (RasterImages.isGray(page) && (pen.color().getRGB() & 0xffffff) != 0) {
+            page = RasterImages.colorizeGray(page);
+            cache.put(current, page);
+        } else if (page.getColorModel() instanceof java.awt.image.IndexColorModel
                 || (pen.isErasing() && page.getTransparency() != java.awt.Transparency.TRANSLUCENT)) {
             page = RasterImages.withAlpha(page);
             cache.put(current, page);

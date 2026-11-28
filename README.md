@@ -10,7 +10,7 @@ Choose **Новая страница с такой же подложкой** fro
 
 New sheets store two raster pixels per axis for each logical page pixel. The initial sheet is 480 × 640 at 100% zoom and saves as 960 × 1280. The editor uses bilinear interpolation to display these sheets. Appending to an older page without a physical scale creates a double-resolution sheet of the same logical size as the active page. Existing pages keep their resolution.
 
-Click the page to place a black dot, or hold the primary mouse button and drag to draw. Choose **Thin** (default), **Medium**, or **Thick** under **Size**. Both the pen and eraser respond linearly to pressure from 1 logical page pixel up to 2, 3, or 5 respectively. The editor captures the tool and size at the start of each stroke. A mouse uses the full preset width. Both tools use antialiased edges, including in saved TIFF files.
+Click the page to place a dot, or hold the primary mouse button and drag to draw. Choose **Thin** (default), **Medium**, or **Thick** under **Size**. Both the pen and eraser respond linearly to pressure from 1 logical page pixel up to 2, 3, or 5 respectively. The editor captures the tool and size at the start of each stroke. A mouse uses the full preset width. Both tools use antialiased edges, including in saved TIFF files.
 
 Choose **Paper** above the canvas to display plain, grid, ruled, or dotted paper on the active sheet. Use **Apply to notebook** beside **Paper** to apply that choice to every sheet and set it as the default for newly appended sheets. You can then override individual sheets, including choosing Plain. Thumbnails use the same guides. The **Eraser** clears ink and reveals the paper underneath. Imported opaque pixels, including white, are editable content. Newly created sheets have transparent ink layers.
 
@@ -26,7 +26,7 @@ Choose **File → Save** to write all pages in order as a lossless TIFF. A new n
 
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
-The toolbar shows the active black pen and current zoom. Marker and additional ink colors are placeholders.
+Choose black, red or blue on the toolbar, or choose **Другой цвет…** for a custom color. **Непрозрачность, %** sets pen opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
 
 Use **Edit → Undo** or **Redo**, or the ↶ and ↷ toolbar buttons, for completed pen and eraser gestures on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit.
 

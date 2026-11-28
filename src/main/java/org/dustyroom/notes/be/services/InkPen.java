@@ -14,13 +14,27 @@ public final class InkPen {
     private static final int GRID = 8;
     private static final double HALF_DIAGONAL = Math.sqrt(0.5);
     private final boolean erasing;
+    private final Color color;
     private final Map<Long, Edge> edges = new HashMap<>();
 
     private record Edge(long mask, Object original) {
     }
 
     public InkPen(boolean erasing) {
+        this(erasing, Color.BLACK);
+    }
+
+    public InkPen(Color color) {
+        this(false, java.util.Objects.requireNonNull(color));
+    }
+
+    private InkPen(boolean erasing, Color color) {
         this.erasing = erasing;
+        this.color = color;
+    }
+
+    public Color color() {
+        return color;
     }
 
     public boolean isErasing() {
@@ -62,7 +76,7 @@ public final class InkPen {
 
         Graphics2D ink = page.createGraphics();
         try {
-            ink.setColor(Color.BLACK);
+            ink.setColor(color);
             paintSegment(ink, page, start, end, startWidth, width, capture);
         } finally {
             ink.dispose();
@@ -145,7 +159,10 @@ public final class InkPen {
             page.getRaster().setDataElements(x, y, previous.original());
         }
         // Composite the union of samples against the pixel as it was at pen-down.
-        if (mask == -1L) {
+        if (mask == -1L && color.getAlpha() < 255) {
+            // A fully covered translucent pixel must not accumulate on later samples.
+            edges.put(key, new Edge(mask, null));
+        } else if (mask == -1L) {
             edges.remove(key);
         } else {
             Object original = previous == null ? page.getRaster().getDataElements(x, y, null) : previous.original();

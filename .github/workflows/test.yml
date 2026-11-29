@@ -93,7 +93,8 @@ jobs:
           launcher=$(find build/extracted-deb -name '*.desktop' -print -quit)
           icon=$(sed -n 's/^Icon=//p' "$launcher")
           test -n "$icon"
-          cmp src/main/resources/org/dustyroom/notes/branding/yonaka-notes.png "build/extracted-deb$icon"
+          java -Djava.awt.headless=true packaging/CheckDesktopIcon.java \
+            src/main/resources/org/dustyroom/notes/branding/yonaka-notes.png "build/extracted-deb$icon"
       - name: Check launcher icon inside MSI
         if: runner.os == 'Windows'
         shell: pwsh

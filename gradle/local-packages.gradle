@@ -116,6 +116,16 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
                 args += win ? ['--win-per-user-install', '--win-menu', '--win-shortcut',
                                '--win-upgrade-uuid','8b5619ee-4522-42a6-a043-af93995b7b31'] :
                               ['--linux-package-name','yonaka-notes','--linux-shortcut','--linux-menu-group','Graphics']
+                if (!win) {
+                    // jpackage resolves desktop shortcut resources by launcher name when reusing an app image.
+                    def resources = folder.get().dir('desktop-resources').asFile
+                    project.copy {
+                        from(icon)
+                        into(resources)
+                        rename { "${appName}.png" }
+                    }
+                    args += ['--resource-dir', resources]
+                }
                 commandLine args
             }
         }

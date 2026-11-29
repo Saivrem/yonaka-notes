@@ -86,6 +86,7 @@
     "paper.grid": "В клетку",
     "paper.ruled": "В линейку",
     "paper.dots": "В точку",
+    "paper.preset": "Шаблон подложки",
     "paper.imageName": "Изображение",
     "paper.image": "Вписать изображение…",
     "zoom.percent": "Масштаб в процентах",

@@ -47,8 +47,9 @@ class PageSidebarTest {
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
             BorderLayout layout = (BorderLayout) root.getContentPane().getLayout();
-            JPanel status = (JPanel) layout.getLayoutComponent(BorderLayout.SOUTH);
-            position = EditorComponents.find(status, JLabel.class);
+            JPanel editor = (JPanel) layout.getLayoutComponent(BorderLayout.CENTER);
+            JPanel status = (JPanel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            position = (JLabel) ((BorderLayout) status.getLayout()).getLayoutComponent(BorderLayout.EAST);
         });
 
         navigate(() -> files.getItem(1).doClick());

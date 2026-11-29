@@ -31,6 +31,12 @@ class EditorControlsTest {
             assertTrue(InkColorControlsTest.button(paperMenu, "Dots").isSelected());
             InkColorControlsTest.button(paperMenu, "Grid").doClick();
             assertTrue(((JMenuItem) choices.getComponent(3)).isSelected());
+            JLabel label = EditorComponents.find(picker.getParent(), JLabel.class);
+            assertSame(picker, label.getLabelFor());
+            assertEquals("Background preset", label.getText());
+            PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
+            assertEquals(EditorComponents.find(toolbar, JButton.class).getPreferredSize().height,
+                    picker.getPreferredSize().height);
             assertEquals("Grid ▾", picker.getText());
             assertTrue(picker.getAccessibleContext().getAccessibleName().contains("Grid"));
             files.setEnabled(false);

@@ -86,6 +86,7 @@
     "paper.grid": "Grid",
     "paper.ruled": "Ruled",
     "paper.dots": "Dots",
+    "paper.preset": "Background preset",
     "paper.imageName": "Image",
     "paper.image": "Fit Image to Page…",
     "zoom.percent": "Zoom percentage",

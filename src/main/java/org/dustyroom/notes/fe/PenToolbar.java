@@ -15,7 +15,7 @@ final class PenToolbar extends JPanel {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 3));
         add(tools, BorderLayout.WEST);
-        JButton picker = new JButton("⌄");
+        JButton picker = new JButton("▾");
         EditorButton.size(picker);
         tools.add(picker);
         JPopupMenu menu = new JPopupMenu();
@@ -25,7 +25,11 @@ final class PenToolbar extends JPanel {
         WidthSlider width = new WidthSlider(page);
         tools.add(width);
         JPanel paper = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 3));
-        paper.add(new PaperPicker(page, files));
+        PaperPicker preset = new PaperPicker(page, files);
+        JLabel label = UiText.label("paper.preset");
+        label.setLabelFor(preset);
+        paper.add(label);
+        paper.add(preset);
         add(paper, BorderLayout.EAST);
 
         addColor(page, "ink.black", Color.BLACK);

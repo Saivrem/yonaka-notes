@@ -5,16 +5,19 @@ import javax.swing.*;
 import org.dustyroom.notes.fe.i18n.UiText;
 
 final class EditorButton {
+    static final int TOOL_HEIGHT = 38;
+    static final int STATUS_HEIGHT = 24;
+
     private EditorButton() {}
 
     static void size(JButton button) {
         button.setMargin(new Insets(2, 2, 2, 2));
-        button.setPreferredSize(new Dimension(48, 36));
+        button.setPreferredSize(new Dimension(48, TOOL_HEIGHT));
     }
 
     static void compact(JButton button) {
         button.setMargin(new Insets(0, 2, 0, 2));
-        button.setPreferredSize(new Dimension(34, 24));
+        button.setPreferredSize(new Dimension(34, STATUS_HEIGHT));
     }
 
     static JButton history(Action action, boolean redo) {

@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.Dimension;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +44,12 @@ final class PaperPicker extends JButton {
         page.addPropertyChangeListener("page", event -> refresh.run());
         files.addPropertyChangeListener("enabled", event -> setEnabled(files.isEnabled()));
         refresh.run();
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        Dimension size = super.getPreferredSize();
+        return new Dimension(size.width, EditorButton.TOOL_HEIGHT);
     }
 
     private static String key(Paper paper) {

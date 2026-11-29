@@ -29,7 +29,8 @@ class NotebookWindowTest {
         String about = NotebookWindow.aboutText();
         assertTrue(about.contains("Author: Denys Sheviakov"));
         assertTrue(about.contains("License: GNU General Public License v3"));
-        assertTrue(about.matches("(?s).*Version [0-9]+\\.[0-9]+\\.[0-9]+"));
+        assertTrue(about.contains("FlatLaf, Stylus, SQLite JDBC and Gson"));
+        assertTrue(about.matches("(?s).*Version [0-9]+\\.[0-9]+\\.[0-9]+.*"));
     }
 
     @Test

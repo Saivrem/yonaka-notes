@@ -33,6 +33,14 @@ class NotebookWindowTest {
     }
 
     @Test
+    void onlyTheMacAppLauncherUsesTheBundleDockIcon() {
+        assertTrue(NotebookWindow.usesBundleDockIcon(true, "/Applications/Yonaka Notes.app/Contents/MacOS/Yonaka Notes"));
+        assertFalse(NotebookWindow.usesBundleDockIcon(true, null));
+        assertFalse(NotebookWindow.usesBundleDockIcon(false, "Yonaka Notes.exe"));
+        assertFalse(NotebookWindow.usesBundleDockIcon(false, null));
+    }
+
+    @Test
     void shouldLoadAboutIconAtDialogSize() {
         ImageIcon icon = NotebookWindow.applicationIcon(64);
         assertEquals(64, icon.getIconWidth());

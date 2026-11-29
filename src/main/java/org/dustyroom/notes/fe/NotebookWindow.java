@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import com.formdev.flatlaf.util.SystemInfo;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
@@ -65,8 +66,12 @@ public final class NotebookWindow {
         return new ImageIcon(BRAND_IMAGE.getScaledInstance(size, size, Image.SCALE_SMOOTH)).getImage();
     }
 
+    static boolean usesBundleDockIcon(boolean mac, String launcherPath) {
+        return mac && launcherPath != null;
+    }
+
     public static void open() {
-        boolean mac = com.formdev.flatlaf.util.SystemInfo.isMacOS;
+        boolean mac = SystemInfo.isMacOS;
         if (mac) {
             System.setProperty("apple.laf.useScreenMenuBar", "true");
         }
@@ -74,7 +79,8 @@ public final class NotebookWindow {
         appearance.start();
         JFrame window = new JFrame("Yonaka Notes");
         window.setIconImage(BRAND_IMAGE);
-        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
+        boolean bundleDockIcon = usesBundleDockIcon(mac, System.getProperty("jpackage.app-path"));
+        if (!bundleDockIcon && Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
             Taskbar.getTaskbar().setIconImage(BRAND_IMAGE);
         }
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);

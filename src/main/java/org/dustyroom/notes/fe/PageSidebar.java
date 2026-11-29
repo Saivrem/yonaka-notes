@@ -47,32 +47,20 @@ final class PageSidebar extends JPanel {
                 files.selectPage(pages.getSelectedIndex());
             }
         });
-        JScrollPane strip = new JScrollPane(pages);
+        JPanel column = new JPanel(new BorderLayout());
+        column.add(pages, BorderLayout.NORTH);
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 3));
+        append.setPreferredSize(new Dimension(SIZE, 32));
+        footer.add(append);
+        column.add(footer, BorderLayout.CENTER);
+        JScrollPane strip = new JScrollPane(column);
+        strip.getVerticalScrollBar().setUnitIncrement(16);
         strip.setPreferredSize(new Dimension(136, 220));
         strip.getViewport().addChangeListener(event -> loadVisible());
         add(strip);
         UiText.tooltip(append, "page.blank");
         UiText.accessible(append, "page.blank");
-        append.setBorder(BorderFactory.createDashedBorder(UIManager.getColor("Label.foreground")));
         append.addActionListener(event -> files.appendPage());
-        JPanel addPage = new JPanel(new BorderLayout());
-        addPage.add(append);
-        JButton options = new JButton("▾");
-        UiText.tooltip(options, "page.options");
-        UiText.accessible(options, "page.options");
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem image = UiText.item("page.image");
-        image.addActionListener(event -> files.appendImage(NotebookFiles.chooseImage(this)));
-        menu.add(image);
-        JMenuItem samePaper = UiText.item("page.same");
-        samePaper.addActionListener(event -> files.appendPage(true));
-        menu.add(samePaper);
-        JMenuItem sized = UiText.item("page.size");
-        sized.addActionListener(event -> files.appendSizedPage(SheetSizeDialog.choose(this)));
-        menu.add(sized);
-        options.addActionListener(event -> menu.show(options, 0, -menu.getPreferredSize().height));
-        addPage.add(options, BorderLayout.EAST);
-        add(addPage, BorderLayout.SOUTH);
         canvas.addPropertyChangeListener("page", event -> refresh());
         canvas.addPropertyChangeListener("notebookPaper", event -> {
             previews.clear();
@@ -82,7 +70,6 @@ final class PageSidebar extends JPanel {
         files.addPropertyChangeListener("enabled", event -> {
             pages.setEnabled(files.isEnabled());
             append.setEnabled(files.isEnabled());
-            options.setEnabled(files.isEnabled());
             if (files.isEnabled()) {
                 SwingUtilities.invokeLater(this::refresh);
             }
@@ -120,8 +107,15 @@ final class PageSidebar extends JPanel {
     }
 
     private void updateActivePreview() {
-        previews.put(notebook.currentIndex(), icon(notebook.page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), notebook.density(notebook.currentIndex()), notebook.page().getWidth(), notebook.page().getHeight()));
+        setPreview(notebook.currentIndex(), icon(notebook.page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), notebook.density(notebook.currentIndex()), notebook.page().getWidth(), notebook.page().getHeight()));
         pages.repaint();
+    }
+
+    private void setPreview(int index, Icon preview) {
+        previews.put(index, preview);
+        if (index == notebook.pageCount() - 1) {
+            append.setPreferredSize(new Dimension(Math.max(44, preview.getIconWidth()), 32));
+        }
     }
 
     private static ImageIcon icon(BufferedImage page, BufferedImage background, Paper paper, int density, int pageWidth, int pageHeight) {
@@ -169,7 +163,7 @@ final class PageSidebar extends JPanel {
             if (!previews.containsKey(index)) {
                 BufferedImage cached = notebook.cachedPage(index);
                 if (cached != null) {
-                    previews.put(index, icon(cached, notebook.cachedBackground(index), notebook.paper(index), notebook.density(index), cached.getWidth(), cached.getHeight()));
+                    setPreview(index, icon(cached, notebook.cachedBackground(index), notebook.paper(index), notebook.density(index), cached.getWidth(), cached.getHeight()));
                     pages.repaint();
                     continue;
                 }
@@ -194,7 +188,7 @@ final class PageSidebar extends JPanel {
             protected void done() {
                 try {
                     if (requested == generation && !previews.containsKey(index)) {
-                        previews.put(index, get());
+                        setPreview(index, get());
                     }
                 } catch (ExecutionException failure) {
                     previews.put(index, null);

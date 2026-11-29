@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import org.dustyroom.notes.fe.i18n.UiText;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.awt.event.FocusAdapter;
@@ -9,14 +10,16 @@ import javax.swing.*;
 
 final class ZoomControl extends JPanel {
     ZoomControl(PageWorkspace workspace) {
-        super(new FlowLayout(FlowLayout.TRAILING, 2, 4));
+        super(new FlowLayout(FlowLayout.LEADING, 4, 0));
         JTextField percent = new JTextField(5);
+        percent.setPreferredSize(new Dimension(percent.getPreferredSize().width, EditorButton.STATUS_HEIGHT));
         percent.setHorizontalAlignment(JTextField.TRAILING);
         UiText.accessible(percent, "zoom.percent");
         UiText.tooltip(percent, "zoom.tip");
         add(percent);
 
         JButton modes = new JButton("▾");
+        EditorButton.compact(modes);
         UiText.accessible(modes, "zoom.mode");
         UiText.tooltip(modes, "zoom.mode");
         add(modes);

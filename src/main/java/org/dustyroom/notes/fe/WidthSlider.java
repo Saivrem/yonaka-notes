@@ -11,7 +11,7 @@ final class WidthSlider extends JSlider {
     WidthSlider(PageCanvas page) {
         super(1, 8, PageCanvas.DEFAULT_WIDTH);
         this.page = page;
-        setPreferredSize(new Dimension(132, 38));
+        setPreferredSize(new Dimension(132, EditorButton.TOOL_HEIGHT));
         UiText.tooltip(this, "ink.width");
         UiText.accessible(this, "ink.width");
         addChangeListener(event -> page.setPenWidth(getValue()));

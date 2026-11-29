@@ -11,11 +11,12 @@ final class PenToolbar extends JPanel {
     final JMenu ink = UiText.menu("ink.menu");
     final JMenuItem select = UiText.item("ink.select");
 
-    PenToolbar(PageCanvas page) {
+    PenToolbar(PageCanvas page, NotebookFiles files) {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 3));
         add(tools, BorderLayout.WEST);
-        JButton picker = new JButton("⌄");
+        JButton picker = new JButton("▾");
+        EditorButton.size(picker);
         tools.add(picker);
         JPopupMenu menu = new JPopupMenu();
         picker.setComponentPopupMenu(menu);
@@ -23,10 +24,13 @@ final class PenToolbar extends JPanel {
 
         WidthSlider width = new WidthSlider(page);
         tools.add(width);
-        JPanel history = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 3));
-        add(history, BorderLayout.EAST);
-        historyButton(history, "↶", page.undo);
-        historyButton(history, "↷", page.redo);
+        JPanel paper = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 3));
+        PaperPicker preset = new PaperPicker(page, files);
+        JLabel label = UiText.label("paper.preset");
+        label.setLabelFor(preset);
+        paper.add(label);
+        paper.add(preset);
+        add(paper, BorderLayout.EAST);
 
         addColor(page, "ink.black", Color.BLACK);
         addColor(page, "ink.red", new Color(159, 66, 58));
@@ -64,10 +68,7 @@ final class PenToolbar extends JPanel {
         };
         for (DrawingTool tool : DrawingTool.values()) {
             String name = "tool." + tool.name().toLowerCase(java.util.Locale.ROOT);
-            JMenuItem item = new JMenuItem(new ToolIcon(tool));
-            item.setHorizontalAlignment(SwingConstants.CENTER);
-            item.setMargin(new Insets(2, 2, 2, 2));
-            item.setPreferredSize(new Dimension(44, 44));
+            JMenuItem item = new ToolChoice(tool);
             UiText.tooltip(item, name);
             UiText.accessible(item, name);
             item.addActionListener(event -> {
@@ -87,14 +88,5 @@ final class PenToolbar extends JPanel {
 
     private void addColor(PageCanvas page, String name, Color color) {
         ink.add(UiText.item(name)).addActionListener(event -> page.setPenColor(color));
-    }
-
-    private static void historyButton(JPanel panel, String glyph, Action action) {
-        JButton button = new JButton(action);
-        button.setHideActionText(true);
-        button.setText(glyph);
-        UiText.bind(button, "accessible", target ->
-                target.getAccessibleContext().setAccessibleName((String) target.getAction().getValue(Action.NAME)));
-        panel.add(button);
     }
 }

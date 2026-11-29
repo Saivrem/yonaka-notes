@@ -43,12 +43,13 @@ class PageSidebarTest {
             canvas = EditorComponents.find(root, PageCanvas.class);
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
             list = EditorComponents.find(sidebar, JList.class);
-            JPanel actions = (JPanel) ((BorderLayout) sidebar.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            JPanel actions = (JPanel) EditorComponents.find(sidebar, JScrollPane.class).getViewport().getView();
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
-            JPanel editor = (JPanel) ((BorderLayout) root.getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            BorderLayout layout = (BorderLayout) root.getContentPane().getLayout();
+            JPanel editor = (JPanel) layout.getLayoutComponent(BorderLayout.CENTER);
             JPanel status = (JPanel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
-            position = EditorComponents.find(status, JLabel.class);
+            position = (JLabel) ((BorderLayout) status.getLayout()).getLayoutComponent(BorderLayout.EAST);
         });
 
         navigate(() -> files.getItem(1).doClick());

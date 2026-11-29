@@ -104,10 +104,10 @@ class PageSidebarTest {
             canvas = EditorComponents.find(root, PageCanvas.class);
             list = EditorComponents.find(root, JList.class);
             assertFalse(deleteItem(root).isEnabled());
-            files.changePaper(Paper.DOTS);
         });
+        navigate(() -> files.changePaper(Paper.DOTS));
         navigate(files::appendPage);
-        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
+        navigate(() -> files.changePaper(Paper.GRID));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> assertEquals(2, canvas.notebook().currentIndex()));
         navigate(() -> clickTrash(0));
@@ -183,11 +183,11 @@ class PageSidebarTest {
             canvas = EditorComponents.find(root, PageCanvas.class);
         });
         navigate(files::appendPage);
-        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
+        navigate(() -> files.changePaper(Paper.GRID));
         SwingUtilities.invokeAndWait(() -> {
             InkColorControlsTest.button(root, "Apply to notebook").doClick();
         });
-        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.PLAIN));
+        navigate(() -> files.changePaper(Paper.PLAIN));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(Paper.GRID, canvas.notebook().paper(0));
@@ -259,10 +259,10 @@ class PageSidebarTest {
             JRootPane root = new JRootPane();
             files = NotebookWindow.installEditor(root);
             canvas = EditorComponents.find(root, PageCanvas.class);
-            files.changePaper(Paper.DOTS);
         });
+        navigate(() -> files.changePaper(Paper.DOTS));
         navigate(() -> files.appendPage(true));
-        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
+        navigate(() -> files.changePaper(Paper.GRID));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(Paper.DOTS, canvas.notebook().paper(0));

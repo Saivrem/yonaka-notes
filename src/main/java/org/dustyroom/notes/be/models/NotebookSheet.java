@@ -10,7 +10,7 @@ import org.dustyroom.notes.be.models.Notebook.StoredPage;
 /** Session state follows the sheet when its position changes. */
 final class NotebookSheet {
     final Layer ink = new Layer();
-    final Layer background = new Layer();
+    Layer background = new Layer();
     Layer original = new Layer();
     Paper paper;
     ImagePlacement placement = ImagePlacement.FIT;

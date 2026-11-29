@@ -30,7 +30,9 @@ final class PageMenu extends JMenu {
                 } else {
                     files.changePaper(style);
                 }
-                styles.get(page.notebook().paper(page.notebook().currentIndex())).setSelected(true);
+                if (files.isEnabled()) {
+                    styles.get(page.notebook().paper(page.notebook().currentIndex())).setSelected(true);
+                }
             });
         }
         JMenuItem adjust = add(UiText.item("page.adjust"));

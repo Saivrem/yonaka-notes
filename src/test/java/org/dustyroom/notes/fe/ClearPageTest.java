@@ -25,7 +25,7 @@ class ClearPageTest {
             assertFalse(book.isModified());
             book.page().setRGB(30, 30, Color.RED.getRGB());
             assertDoesNotThrow(() -> book.append());
-            book.setPaper(1, Paper.GRID);
+            assertDoesNotThrow(() -> book.setPaper(1, Paper.GRID));
             book.page().setRGB(500, 800, Color.BLUE.getRGB());
             clear.doClick();
             assertEquals(0, book.page().getRGB(500, 800));

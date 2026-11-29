@@ -413,8 +413,10 @@ final class NotebookFiles extends JMenu {
         if (!isEnabled() || preset == notebook.paper(index)) {
             return;
         }
-        notebook.setPaper(index, preset);
-        page.showNotebook(notebook);
+        run("op.background", currentPath, () -> {
+            notebook.setPaper(index, preset);
+            return notebook;
+        }, page::showNotebook);
     }
 
     void applyPaperToNotebook() {

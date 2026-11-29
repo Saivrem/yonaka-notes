@@ -2,7 +2,9 @@
 
 A desktop handwriting notebook for macOS, Windows and Linux. Write with a pen tablet or a mouse. Each notebook is a local, multipage TIFF you can open in other image viewers.
 
-![A handwritten Japanese evening note with a sleeping calico cat, open in the editor](docs/images/evening-notebook.png)
+<p align="center">
+  <a href="docs/images/evening-notebook.png"><img src="docs/images/evening-notebook.png" alt="A handwritten Japanese evening note with a sleeping calico cat, open in the editor" width="680" /></a>
+</p>
 
 ## Get started
 
@@ -18,7 +20,9 @@ To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 2. Choose **File → Save** (⌘S on macOS, Ctrl+S on Windows and Linux) and give your TIFF a name.
 3. Choose **← Home**. Click the notebook’s cover to return to the page you last saved, or use the folder button to open another TIFF.
 
-![The Home library with four notebooks, including the Japanese evening note](docs/images/library.png)
+<p align="center">
+  <a href="docs/images/library.png"><img src="docs/images/library.png" alt="The Home library with four notebooks, including the Japanese evening note" width="680" /></a>
+</p>
 
 ## Controls
 

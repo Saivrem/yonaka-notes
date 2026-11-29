@@ -136,14 +136,14 @@ final class HomePanel extends JPanel implements AutoCloseable {
         library.add(top, BorderLayout.NORTH);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         library.add(scroll, BorderLayout.CENTER);
-        JPanel content = new JPanel();
+        JLayeredPane content = new JLayeredPane();
         content.setLayout(new OverlayLayout(content));
         overlay.setOpaque(false);
         overlay.addMouseListener(new java.awt.event.MouseAdapter() {});
         overlay.add(inspector);
         overlay.setVisible(false);
-        content.add(overlay);
-        content.add(library);
+        content.add(overlay, JLayeredPane.MODAL_LAYER);
+        content.add(library, JLayeredPane.DEFAULT_LAYER);
         inspector.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
                 BorderFactory.createEmptyBorder(16, 20, 12, 20)));
         add(content, BorderLayout.CENTER);

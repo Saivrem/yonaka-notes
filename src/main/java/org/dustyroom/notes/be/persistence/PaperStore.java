@@ -67,6 +67,18 @@ public final class PaperStore {
         }
     }
 
+    void attach(Connection home) throws SQLException, IOException {
+        try (Connection initialized = connect()) {
+            SqliteUtils.update(home, "ATTACH DATABASE ? AS settings", database.toString());
+        }
+    }
+
+    void forgetAttached(Connection home, String id) throws SQLException {
+        SqliteUtils.update(home, "DELETE FROM settings.imports WHERE document=?", id);
+        SqliteUtils.update(home, "DELETE FROM settings.paper WHERE document=?", id);
+        SqliteUtils.update(home, "DELETE FROM settings.notebook_paper WHERE document=?", id);
+    }
+
     public boolean exists() {
         return Files.isRegularFile(database);
     }

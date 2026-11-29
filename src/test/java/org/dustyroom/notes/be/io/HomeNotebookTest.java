@@ -10,6 +10,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
@@ -20,6 +21,76 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HomeNotebookTest {
     @TempDir Path directory;
+
+    @Test
+    void hiddenNotebookStaysHiddenAcrossScansUntilExplicitlyReopened() throws Exception {
+        RecentNotebooks recent = new RecentNotebooks(directory.resolve("home.db"));
+        Path path = directory.resolve("night.tif");
+        Notebook book = Notebook.blank(8, 10);
+        NotebookDocuments.save(book, path, false);
+        RecentNotebooks.Entry entry = recent.entries(directory).getFirst();
+        byte[] original = Files.readAllBytes(path);
+        recent.savePage(entry.id(), 3);
+        recent.hide(entry);
+
+        RecentNotebooks reopened = new RecentNotebooks(directory.resolve("home.db"));
+        assertTrue(reopened.entries(directory).isEmpty());
+        assertTrue(reopened.entries().isEmpty());
+        assertEquals(3, reopened.savedPage(entry.id()));
+        assertArrayEquals(original, Files.readAllBytes(path));
+        reopened.remember(path, entry.id(), true);
+        assertEquals(path, reopened.entries(directory).getFirst().path());
+        reopened.hide(reopened.entries(directory).getFirst());
+        Notebook replacement = Notebook.blank(10, 12);
+        NotebookDocuments.save(replacement, path, false);
+        assertEquals(replacement.id(), reopened.entries(directory).getFirst().id());
+    }
+
+    @Test
+    void deletionKeepsSharedSettingsUntilTheLastKnownCopyIsRemoved() throws Exception {
+        PaperStore papers = new PaperStore(directory.resolve("settings.db"));
+        UUID id = papers.identify("legacy-hash");
+        papers.applyToNotebook(id, Paper.GRID);
+        RecentNotebooks recent = new RecentNotebooks(directory.resolve("home.db"));
+        Path path = directory.resolve("night.tif");
+        Notebook book = Notebook.blank(8, 10);
+        book.setId(id);
+        NotebookDocuments.save(book, path, false);
+        Path copy = Files.copy(path, directory.resolve("copy.tif"));
+        recent.remember(path, id, true);
+        recent.remember(copy, id, true);
+        recent.savePage(id, 2);
+
+        recent.hide(recent.entries().getLast());
+        recent.delete(recent.entries().getFirst(), papers);
+        assertFalse(Files.exists(copy));
+        assertTrue(Files.exists(path));
+        assertEquals(2, recent.savedPage(id));
+        assertEquals(Paper.GRID, papers.load(id).defaultPaper());
+        recent.remember(path, id, true);
+        recent.delete(recent.entries().getFirst(), papers);
+        assertFalse(Files.exists(path));
+        assertTrue(recent.entries(directory).isEmpty());
+        assertEquals(0, recent.savedPage(id));
+        assertEquals(Paper.PLAIN, papers.load(id).defaultPaper());
+        assertNull(papers.findImport("legacy-hash"));
+    }
+
+    @Test
+    void staleCardCannotDeleteAReplacementFileOrItsSettings() throws Exception {
+        RecentNotebooks recent = new RecentNotebooks(directory.resolve("home.db"));
+        Path path = directory.resolve("night.tif");
+        Notebook book = Notebook.blank(8, 10);
+        NotebookDocuments.save(book, path, false);
+        RecentNotebooks.Entry entry = recent.entries(directory).getFirst();
+        recent.savePage(entry.id(), 1);
+        Files.writeString(path, "replacement");
+
+        assertThrows(IOException.class, () -> recent.delete(entry, new PaperStore(directory.resolve("paper.db"))));
+        assertEquals("replacement", Files.readString(path));
+        assertEquals(1, recent.savedPage(entry.id()));
+        assertEquals(path, recent.entries(directory).getFirst().path());
+    }
 
     @Test
     void copiedNotebookRetainsMetadataAndPagesInAnEmptyProfile() throws Exception {

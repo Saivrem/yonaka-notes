@@ -6,6 +6,8 @@ The application opens your unfinished draft, or starts on **Home**. Choose the y
 
 Choose **Details** below a cover or **ⓘ** on a list row to see numbered page previews, page count, file location and size. Edit the title, description or cover and choose **Save**. All three travel with the TIFF. Home uses the filename and first page by default. In Details you can choose from six clothbound colours or switch back to the first page. **Save As** creates a separate notebook. Home hides unavailable paths when it refreshes. Open a moved TIFF from its new location to see its saved title, description and cover. Use **← Home** above the page thumbnails to return. With unsaved edits you can save, discard, or cancel and stay in the editor.
 
+Use the trash button beside **Details** to manage a notebook. **Remove from Home** hides the card and keeps the TIFF and saved page. Open the file again to bring the card back. **Delete from disk…** shows the full path for confirmation, then permanently deletes that file and removes its card.
+
 Choose **Settings → Notebooks** to select the folder used by the first **Save** and by **Save As**. The default is **Yonaka-notebooks** inside your documents folder. Home also lists readable TIFF files directly inside the selected folder.
 
 ## Saving, drafts and portable TIFF files

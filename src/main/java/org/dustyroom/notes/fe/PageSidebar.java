@@ -36,27 +36,16 @@ final class PageSidebar extends JPanel {
         pages.setFixedCellHeight(112);
         pages.setFixedCellWidth(110);
         UiText.accessible(pages, "page.pages");
+        TrashIcon trash = new TrashIcon();
         pages.setCellRenderer((list, number, index, selected, focus) -> {
             JLabel cell = new JLabel(number.toString(), previews.get(index), SwingConstants.CENTER) {
                 @Override
                 protected void paintComponent(Graphics graphics) {
                     super.paintComponent(graphics);
                     Rectangle button = trashBounds(new Rectangle(0, 0, getWidth(), getHeight()));
-                    Graphics2D pen = (Graphics2D) graphics.create();
-                    try {
-                        pen.translate(button.x, button.y);
-                        pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                        pen.setColor(list.isEnabled() && list.getModel().getSize() > 1
-                                ? list.getForeground() : UIManager.getColor("Label.disabledForeground"));
-                        pen.setStroke(new BasicStroke(1.5f));
-                        pen.drawRoundRect(7, 8, 10, 12, 2, 2);
-                        pen.drawLine(5, 6, 19, 6);
-                        pen.drawLine(10, 4, 14, 4);
-                        pen.drawLine(10, 11, 10, 17);
-                        pen.drawLine(14, 11, 14, 17);
-                    } finally {
-                        pen.dispose();
-                    }
+                    Color ink = list.isEnabled() && list.getModel().getSize() > 1
+                            ? list.getForeground() : UIManager.getColor("Label.disabledForeground");
+                    trash.paint(graphics, button.x, button.y, ink);
                 }
             };
             cell.setHorizontalTextPosition(SwingConstants.CENTER);

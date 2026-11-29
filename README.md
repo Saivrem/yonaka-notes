@@ -42,7 +42,7 @@ Choose **Edit → Selection**, then drag around the ink with the mouse or pen. D
 
 Use **Edit → Undo** or **Redo**, or the undo and redo buttons beside zoom at the bottom of the canvas, next to the page list, to step through the five most recent undoable actions across the notebook, including ink gestures, selection moves, clearing ink and deleting sheets. Undo and Redo select the affected page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Saving keeps the history until the notebook closes. A new undoable edit clears Redo.
 
-Choose **Page → Delete Page** to remove the active sheet, or click the trash icon at the bottom left of a thumbnail to remove that sheet. The following sheet becomes active, or the preceding one when deleting the last sheet. A notebook always keeps at least one sheet.
+Choose **Page → Delete Page** to remove the active sheet, or click the trash icon at the bottom right of a thumbnail to remove that sheet. The following sheet becomes active, or the preceding one when deleting the last sheet. A notebook always keeps at least one sheet.
 
 Use **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. Undo and Redo share a 64 MiB memory target per notebook. Older ink edits are written to temporary files in the background when needed, including a single edit larger than the target.
 

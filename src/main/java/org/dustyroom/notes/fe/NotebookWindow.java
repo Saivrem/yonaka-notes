@@ -137,7 +137,6 @@ public final class NotebookWindow {
         edit.add(toolbar.select);
         edit.add(toolbar.ink);
         menu.add(edit);
-        menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root)));
         JMenu view = UiText.menu("menu.view");
         view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
         view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
@@ -145,6 +144,7 @@ public final class NotebookWindow {
         view.addSeparator();
         view.add(appearance.themeMenu());
         menu.add(view);
+        menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root)));
         JMenu help = UiText.menu("menu.help");
         help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,
                 I18n.text("about.description"), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE));

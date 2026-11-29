@@ -26,7 +26,7 @@ class ThemeMenuTest {
             SwingUtilities.invokeAndWait(() -> {
                 JRootPane root = new JRootPane();
                 NotebookWindow.installEditor(root, appearance);
-                JMenu view = root.getJMenuBar().getMenu(3);
+                JMenu view = root.getJMenuBar().getMenu(2);
                 JMenu themes = (JMenu) view.getItem(view.getItemCount() - 1);
                 assertEquals(I18n.text("settings.theme"), themes.getText());
                 assertEquals(3, themes.getItemCount());

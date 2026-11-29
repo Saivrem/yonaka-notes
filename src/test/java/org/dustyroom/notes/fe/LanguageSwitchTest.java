@@ -31,7 +31,7 @@ class LanguageSwitchTest {
                 assertNotNull(InkColorControlsTest.button(root, "Ластик"));
                 I18n.select("ja-JP");
                 UiText.refresh();
-                assertEquals("ページ", root.getJMenuBar().getMenu(2).getText());
+                assertEquals("ページ", root.getJMenuBar().getMenu(3).getText());
                 assertSame(notebook, canvas.notebook());
                 assertEquals(ink, notebook.page().getRGB(10, 10));
                 assertTrue(notebook.isModified());

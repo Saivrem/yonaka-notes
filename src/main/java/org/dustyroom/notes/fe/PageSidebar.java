@@ -103,7 +103,7 @@ final class PageSidebar extends JPanel {
     }
 
     private static Rectangle trashBounds(Rectangle cell) {
-        return new Rectangle(cell.x + 3, cell.y + cell.height - 26, 24, 24);
+        return new Rectangle(cell.x + cell.width - 27, cell.y + cell.height - 26, 24, 24);
     }
 
     private static final class ThumbnailList extends JList<Integer> {

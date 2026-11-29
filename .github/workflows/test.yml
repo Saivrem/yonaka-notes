@@ -76,7 +76,7 @@ jobs:
           else
             bash ./gradlew --no-daemon clean build ${{ matrix.tasks }}
           fi
-      - name: Check icon inside DMG
+      - name: Check icon and license inside DMG
         if: runner.os == 'macOS'
         run: |
           mount="$PWD/build/mounted-dmg"
@@ -84,17 +84,20 @@ jobs:
           hdiutil attach build/packages/mac/dmg/*.dmg -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
           contents="$mount/Yonaka Notes.app/Contents"
+          unzip -p "$contents"/app/*-all.jar META-INF/LICENSE | cmp LICENSE -
           icon=$(plutil -extract CFBundleIconFile raw "$contents/Info.plist")
           cmp packaging/branding/yonaka-notes.icns "$contents/Resources/${icon%.icns}.icns"
-      - name: Check icon inside DEB
+      - name: Check icon and license inside DEB
         if: runner.os == 'Linux'
         run: |
           dpkg-deb -x build/packages/linux/deb/*.deb build/extracted-deb
+          jar=$(find build/extracted-deb -name '*-all.jar' -print -quit)
+          unzip -p "$jar" META-INF/LICENSE | cmp LICENSE -
           launcher=$(find build/extracted-deb -name '*.desktop' -print -quit)
           icon=$(sed -n 's/^Icon=//p' "$launcher")
           test -n "$icon"
           cmp src/main/resources/org/dustyroom/notes/branding/yonaka-notes.png "build/extracted-deb$icon"
-      - name: Check launcher icon inside MSI
+      - name: Check launcher icon and license inside MSI
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -102,6 +105,16 @@ jobs:
           $dest = Join-Path $PWD 'build/extracted-msi'
           $install = Start-Process msiexec -Wait -PassThru -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$dest`""
           if ($install.ExitCode -ne 0) { throw "MSI extraction failed ($($install.ExitCode))" }
+          $jar = Get-ChildItem $dest -Recurse -Filter '*-all.jar' | Select-Object -First 1
+          Push-Location $dest
+          try {
+            jar xf $jar.FullName META-INF/LICENSE
+            if ($LASTEXITCODE -ne 0) { throw 'Could not extract the project license' }
+            $licenseHash = (Get-FileHash META-INF/LICENSE).Hash
+          } finally {
+            Pop-Location
+          }
+          if ($licenseHash -ne (Get-FileHash LICENSE).Hash) { throw 'Packaged project license differs' }
           $exe = Get-ChildItem $dest -Recurse -Filter 'Yonaka Notes.exe' | Select-Object -First 1
           Add-Type -AssemblyName System.Drawing
           $actual = [System.Drawing.Icon]::ExtractAssociatedIcon($exe.FullName).ToBitmap()

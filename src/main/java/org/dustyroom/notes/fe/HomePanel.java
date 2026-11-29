@@ -20,6 +20,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffInfoWriter;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -59,6 +60,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private final JPanel inspector = new JPanel(new BorderLayout(0, 12));
     private final JTextField title = new JTextField();
     private final JTextArea description = new JTextArea(6, 20);
+    private final CoverPicker covers = new CoverPicker(this::controls);
     private final JLabel pages = new JLabel();
     private final JTextArea location = new JTextArea();
     private final JLabel notice = new JLabel();
@@ -144,6 +146,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         inspector.add(heading, BorderLayout.NORTH);
         addField(fields, "home.name", title, title);
         addField(fields, "home.description", description, new JScrollPane(description));
+        addField(fields, "cover.label", covers, covers);
         fields.add(pages);
         JPanel strip = new JPanel(new BorderLayout());
         strip.setAlignmentX(LEFT_ALIGNMENT);
@@ -182,7 +185,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         description.getDocument().addDocumentListener(changes);
     }
 
-    private static void addField(JPanel fields, String key, JComponent input, JComponent displayed) {
+    static void addField(JPanel fields, String key, JComponent input, JComponent displayed) {
         JLabel label = UiText.label(key);
         label.setLabelFor(input);
         label.setAlignmentX(LEFT_ALIGNMENT);
@@ -285,6 +288,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private void inspect(Entry entry) {
         selected = entry;
         NotebookInfo info = entry == null || entry.details() == null ? null : entry.details().info();
+        covers.select(info == null ? NotebookCover.PAGE : info.cover());
         title.setText(info == null ? "" : info.title());
         description.setText(info == null ? "" : info.description());
         location.setText(entry == null ? "" : entry.path().toString());
@@ -301,7 +305,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private boolean dirty() {
         if (!showingDetails || selected == null || selected.details() == null) return false;
         NotebookInfo info = selected.details().info();
-        return !title.getText().equals(info.title()) || !description.getText().equals(info.description());
+        return covers.selected() != info.cover() || !title.getText().equals(info.title()) || !description.getText().equals(info.description());
     }
 
     private void controls() {
@@ -317,6 +321,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         list.setEnabled(browsing && !loading);
         open.setEnabled(enabled && !loading && selected != null);
         boolean editable = enabled && !loading && selected != null && selected.details() != null;
+        covers.setEnabled(editable);
         title.setEditable(editable);
         description.setEditable(editable);
         save.setEnabled(editable && dirty());
@@ -391,13 +396,11 @@ final class HomePanel extends JPanel implements AutoCloseable {
         Entry entry = selected;
         NotebookInfo expected = entry.details().info();
         NotebookInfo replacement = new NotebookInfo(Objects.requireNonNullElse(expected.id(), entry.id()),
-                title.getText(), description.getText());
+                title.getText(), description.getText(), covers.selected());
         busy(() -> {
             TiffInfoWriter.save(entry.path(), expected, replacement);
-            if (!entry.id().equals(replacement.id())) {
-                store.remember(entry.path(), replacement.id(), false);
-            }
-            return new Entry(entry.path(), replacement.id(), entry.cover(),
+            BufferedImage cover = store.remember(entry.path(), replacement.id(), false);
+            return new Entry(entry.path(), replacement.id(), cover,
                     new TiffReader.Details(replacement, entry.details().pages()), false);
         }, changed -> {
             entries.set(entries.indexOf(entry), changed);

@@ -8,6 +8,8 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.*;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.junit.jupiter.api.Test;
+import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,7 +28,8 @@ class UnsavedNotebookTest {
 
     private void installAndDraw() {
         JRootPane root = new JRootPane();
-        files = NotebookWindow.installEditor(root, () -> openPath, () -> savePath, message -> error = message,
+        files = NotebookWindow.installEditor(root, new Appearance(),
+                () -> new NotebookInfo(null, "", "", NotebookCover.PAGE), () -> openPath, () -> savePath, message -> error = message,
                 () -> {
                     prompts++;
                     if (repeatQuit) {
@@ -60,7 +63,10 @@ class UnsavedNotebookTest {
             assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
 
             decision = NotebookFiles.Decision.DISCARD;
-            files.getItem(0).doClick();
+            savePath = directory.resolve("new.tiff");
+        });
+        runAndWait(() -> files.getItem(0).doClick());
+        SwingUtilities.invokeAndWait(() -> {
             assertFalse(page.notebook().isModified());
             assertEquals(0, page.page().getRGB(6, 8));
             files.requestQuit();

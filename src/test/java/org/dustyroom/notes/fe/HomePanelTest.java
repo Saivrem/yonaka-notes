@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import javax.swing.AbstractButton;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,7 +34,8 @@ class HomePanelTest {
         AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, () -> null, destination::get, error::set,
+            NotebookFiles files = NotebookWindow.installEditor(root, new Appearance(),
+                    () -> new NotebookInfo(null, "", "Notes", NotebookCover.FOREST), () -> null, destination::get, error::set,
                     answer::get, () -> fail("Unexpected quit"));
             return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
                     () -> null, error::set);
@@ -43,7 +45,21 @@ class HomePanelTest {
                 assertTrue(home.isVisible());
                 assertFalse(root.getJMenuBar().getMenu(0).getItem(2).isEnabled());
                 button(home, "New Notebook").doClick(0);
-                assertFalse(home.isVisible());
+                assertTrue(home.isVisible());
+                destination.set(directory.resolve("absent/file.tiff"));
+                button(home, "New Notebook").doClick(0);
+                return null;
+            });
+            until(() -> error.get() != null);
+            edt(() -> {
+                assertTrue(home.isVisible());
+                destination.set(path);
+                button(home, "New Notebook").doClick(0);
+                return null;
+            });
+            until(() -> !home.isVisible());
+            assertEquals(NotebookCover.FOREST, TiffReader.details(path).info().cover());
+            edt(() -> {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.setSize(canvas.getPreferredSize());
                 Point dot = new Point(10, 10);
@@ -51,17 +67,8 @@ class HomePanelTest {
                 canvas.endStroke(dot);
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertFalse(home.isVisible());
+                assertTrue(canvas.notebook().isModified());
                 answer.set(NotebookFiles.Decision.SAVE);
-                button(root.getContentPane(), "← Home").doClick(0);
-                assertFalse(home.isVisible());
-                destination.set(directory.resolve("absent/file.tif"));
-                button(root.getContentPane(), "← Home").doClick(0);
-                return null;
-            });
-            until(() -> error.get() != null);
-            edt(() -> {
-                assertFalse(home.isVisible());
-                assertTrue(EditorComponents.find(root, PageCanvas.class).notebook().isModified());
                 destination.set(path);
                 button(root.getContentPane(), "← Home").doClick(0);
                 return null;
@@ -76,11 +83,13 @@ class HomePanelTest {
                 button(home, "List").doClick(0);
                 button(home, "Details · notebook.tiff").doClick(0);
                 EditorComponents.find(home, JTextField.class).setText("漢字");
+                button(home, "Plum").doClick(0);
                 button(home, "Save").doClick(0);
                 return null;
             });
             until(() -> button(home, "漢字") != null);
             assertEquals("漢字", TiffReader.details(path).info().title());
+            assertEquals(NotebookCover.PLUM, TiffReader.details(path).info().cover());
             byte[] original = Files.readAllBytes(path);
             edt(() -> {
                 button(home, "漢字").doClick(0);
@@ -124,6 +133,21 @@ class HomePanelTest {
             assertTrue(leftEdge.x < rightEdge.x);
             assertEquals(leftEdge.y, rightEdge.y);
             assertTrue(button(cards, second.title()).getToolTipText().contains("Portable notes"));
+            AbstractButton firstCover = button(cards, first.title());
+            AbstractButton secondCover = button(cards, second.title());
+            Container firstCard = firstCover.getParent();
+            Container secondCard = secondCover.getParent();
+            int width = firstCard.getWidth();
+            assertEquals(width, firstCover.createToolTip().getPreferredSize().width);
+            assertEquals(new Point(width, 0), SwingUtilities.convertPoint(firstCover,
+                    firstCover.getToolTipLocation(null), firstCard));
+            assertEquals(new Point(-width, 0), SwingUtilities.convertPoint(secondCover,
+                    secondCover.getToolTipLocation(null), secondCard));
+            cards.setSize(140, 300);
+            layout(cards);
+            assertEquals(140, firstCover.createToolTip().getPreferredSize().width);
+            assertEquals(new Point(0, firstCard.getHeight()), SwingUtilities.convertPoint(firstCover,
+                    firstCover.getToolTipLocation(null), firstCard));
             right.doClick(0);
             assertEquals(second, inspected.get());
             assertNull(opened.get());

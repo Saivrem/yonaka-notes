@@ -16,17 +16,26 @@ import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.utils.RasterImages;
 import org.junit.jupiter.api.Test;
+import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookWindowTest {
     @Test
-    void newNotebookMenuReplacesTheDisplayedPage() throws Exception {
+    void newNotebookMenuReplacesTheDisplayedPage(@TempDir Path directory) throws Exception {
+        JRootPane root = new JRootPane();
+        AtomicReference<BufferedImage> initial = new AtomicReference<>();
+        Path target = directory.resolve("new.tif");
+        CountDownLatch created = new CountDownLatch(1);
         SwingUtilities.invokeAndWait(() -> {
-            JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            NotebookFiles files = NotebookWindow.installEditor(root, new Appearance(),
+                    () -> new NotebookInfo(null, "Sketches", "Travel", NotebookCover.CLAY),
+                    () -> null, () -> target, message -> fail(message), () -> NotebookFiles.Decision.CANCEL, () -> {});
+            files.addPropertyChangeListener("documentOpened", event -> created.countDown());
             BufferedImage first = currentPage(root);
+            initial.set(first);
             first.setRGB(0, 0, Color.BLACK.getRGB());
 
             JMenu file = root.getJMenuBar().getMenu(0);
@@ -39,6 +48,11 @@ class NotebookWindowTest {
             assertEquals("New Notebook", newNotebook.getText());
             newNotebook.doClick();
 
+        });
+        assertTrue(created.await(5, TimeUnit.SECONDS));
+        assertEquals(NotebookCover.CLAY, TiffReader.details(target).info().cover());
+        SwingUtilities.invokeAndWait(() -> {
+            BufferedImage first = initial.get();
             BufferedImage second = currentPage(root);
             assertNotSame(first, second);
             assertEquals(0, second.getRGB(0, 0));

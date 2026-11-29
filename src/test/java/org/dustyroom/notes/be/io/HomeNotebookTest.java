@@ -10,6 +10,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookDocuments;
@@ -28,7 +29,7 @@ class HomeNotebookTest {
         book.appendWithSamePaper();
         book.page().setRGB(4, 5, Color.BLUE.getRGB());
         NotebookDocuments.save(book, original, false);
-        NotebookInfo info = new NotebookInfo(book.id(), "  字 <&>  ", "Строка 1\nLine 2\r\n ");
+        NotebookInfo info = new NotebookInfo(book.id(), "  字 <&>  ", "Строка 1\nLine 2\r\n ", NotebookCover.INDIGO);
         TiffInfoWriter.save(original, book.info(), info);
         Path copy = Files.copy(original, directory.resolve("copy.tif"));
         RecentNotebooks recent = new RecentNotebooks(directory.resolve("fresh/home.sqlite3"));
@@ -56,7 +57,7 @@ class HomeNotebookTest {
         assertTrue(ImageIO.write(image, "TIFF", path.toFile()));
         NotebookInfo blank = new NotebookInfo(null, "", "");
         assertEquals(blank, TiffReader.details(path).info());
-        NotebookInfo info = new NotebookInfo(UUID.randomUUID(), "Imported", "Grayscale");
+        NotebookInfo info = new NotebookInfo(UUID.randomUUID(), "Imported", "Grayscale", NotebookCover.OCHRE);
         TiffInfoWriter.save(path, blank, info);
         assertEquals(info, TiffReader.details(path).info());
         assertEquals(45678, ImageIO.read(path.toFile()).getRaster().getSample(1, 2, 0));

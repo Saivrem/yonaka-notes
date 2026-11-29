@@ -14,10 +14,12 @@ import javax.xml.transform.*;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.w3c.dom.*;
 import org.xml.sax.SAXException;
 
 final class NotebookXmp {
+    private static final String NOTES = "https://github.com/Saivrem/yonaka-notes/ns/1.0/";
     static final int TAG = 700;
     private static final String MM = "http://ns.adobe.com/xap/1.0/mm/";
     private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -69,7 +71,8 @@ final class NotebookXmp {
                 } catch (IllegalArgumentException ignored) {
                     // Foreign XMP can contain text without a document UUID.
                 }
-                return new NotebookInfo(id, property(doc, DC, "title"), property(doc, DC, "description"));
+                return new NotebookInfo(id, property(doc, DC, "title"), property(doc, DC, "description"),
+                        NotebookCover.fromId(property(doc, NOTES, "Cover")));
             } catch (IOException ignored) {
                 // A malformed optional XMP packet must not prevent opening the raster.
             }
@@ -116,6 +119,12 @@ final class NotebookXmp {
             oldId.setTextContent("uuid:" + info.id());
         } else {
             subject.setAttributeNS(MM, "xmpMM:DocumentID", "uuid:" + info.id());
+        }
+        Element oldCover = (Element) doc.getElementsByTagNameNS(NOTES, "Cover").item(0);
+        if (oldCover != null) {
+            oldCover.setTextContent(info.cover().id());
+        } else {
+            subject.setAttributeNS(NOTES, "yn:Cover", info.cover().id());
         }
         setText(doc, subject, "title", info.title());
         setText(doc, subject, "description", info.description());

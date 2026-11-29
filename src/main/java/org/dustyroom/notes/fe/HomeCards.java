@@ -4,6 +4,7 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -34,7 +35,7 @@ final class HomeCards extends JPanel implements Scrollable {
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
             String name = entry.missing() ? I18n.text("home.missing", entry.title()) : entry.title();
             String summary = entry.details() == null ? "" : entry.details().info().description();
-            JButton body = new JButton();
+            JButton body = grid ? new CoverButton() : new JButton();
             body.setLayout(new BorderLayout(12, 4));
             body.setContentAreaFilled(false);
             body.setBorderPainted(false);
@@ -53,7 +54,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 caption.setHorizontalAlignment(SwingConstants.CENTER);
                 caption.setText("<html><div style='text-align:center;width:116px'>" + escaped + "</div></html>");
                 if (!summary.isBlank()) {
-                    body.setToolTipText("<html><div style='width:200px'>" + escape(summary) + "</div></html>");
+                    body.setToolTipText(summary);
                 }
             } else {
                 caption.setText("<html>" + escaped + "</html>");
@@ -103,6 +104,54 @@ final class HomeCards extends JPanel implements Scrollable {
         }
         revalidate();
         repaint();
+    }
+
+    private static final class CoverButton extends JButton {
+        @Override
+        public Point getToolTipLocation(MouseEvent event) {
+            Container card = getParent();
+            JComponent collection = (JComponent) card.getParent();
+            Rectangle view = collection.getVisibleRect();
+            int width = card.getWidth();
+            int x = card.getX() + width;
+            int y = Math.max(card.getY(), view.y);
+            if (x + width > view.x + view.width) {
+                x = card.getX() - width;
+                if (x < view.x) {
+                    x = card.getX();
+                    y = card.getY() + card.getHeight();
+                }
+            }
+            return SwingUtilities.convertPoint(collection, x, y, this);
+        }
+
+        @Override
+        public JToolTip createToolTip() {
+            JToolTip tip = new JToolTip() {
+                @Override protected void paintComponent(Graphics graphics) {
+                    graphics.setColor(getBackground());
+                    graphics.fillRect(0, 0, getWidth(), getHeight());
+                }
+            };
+            tip.putClientProperty("html.disable", true);
+            tip.setComponent(this);
+            tip.setLayout(new BorderLayout());
+            JTextArea text = new JTextArea(getToolTipText());
+            text.setEditable(false);
+            text.setLineWrap(true);
+            text.setWrapStyleWord(true);
+            text.setFont(tip.getFont());
+            text.setBackground(tip.getBackground());
+            text.setForeground(tip.getForeground());
+            text.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
+            tip.add(text);
+            int width = getParent().getWidth();
+            Insets border = tip.getInsets();
+            text.setSize(Math.max(1, width - border.left - border.right), Short.MAX_VALUE);
+            int height = text.getPreferredSize().height + border.top + border.bottom;
+            tip.setPreferredSize(new Dimension(width, Math.min(height, getParent().getHeight())));
+            return tip;
+        }
     }
 
     void restoreFocus(Path path) {

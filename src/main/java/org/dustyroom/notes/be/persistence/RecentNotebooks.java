@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
 public final class RecentNotebooks {
@@ -44,19 +45,30 @@ public final class RecentNotebooks {
         }
     }
 
-    public void remember(Path path, UUID id, boolean opened) throws IOException {
+    public BufferedImage remember(Path path, UUID id, boolean opened) throws IOException {
         Path file = path.toAbsolutePath().normalize();
-        ByteArrayOutputStream cover = new ByteArrayOutputStream();
-        ImageIO.write(TiffReader.cover(file, 160), "png", cover);
+        BufferedImage cover = thumbnail(file, TiffReader.details(file));
         try (Connection connection = connect()) {
             SqliteUtils.update(connection, """
                     INSERT INTO recent(path, uuid, cover, opened) VALUES(?, ?, ?, max(?, coalesce((SELECT max(opened)+1 FROM recent), 0)))
                     ON CONFLICT(path) DO UPDATE SET uuid=excluded.uuid, cover=excluded.cover,
                         opened=CASE WHEN ? THEN excluded.opened ELSE recent.opened END
-                    """, file.toString(), id.toString(), cover.toByteArray(), System.currentTimeMillis(), opened);
+                    """, file.toString(), id.toString(), png(cover), System.currentTimeMillis(), opened);
+            return cover;
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
+    }
+
+    private static BufferedImage thumbnail(Path path, TiffReader.Details details) throws IOException {
+        NotebookCover cover = details.info().cover();
+        return cover == NotebookCover.PAGE ? TiffReader.cover(path, 160) : cover.thumbnail();
+    }
+
+    private static byte[] png(BufferedImage image) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", bytes);
+        return bytes.toByteArray();
     }
 
     public List<Entry> entries() throws IOException {
@@ -93,8 +105,7 @@ public final class RecentNotebooks {
         if (!Files.notExists(entry.path()) || (found != null && !found.equals(entry.id()))) {
             throw new IOException("The selected file does not match the missing notebook");
         }
-        ByteArrayOutputStream cover = new ByteArrayOutputStream();
-        ImageIO.write(TiffReader.cover(path, 160), "png", cover);
+        byte[] cover = png(thumbnail(path, details));
         try (Connection connection = connect()) {
             SqliteUtils.inTransaction(connection, () -> {
                 SqliteUtils.update(connection, """
@@ -102,7 +113,7 @@ public final class RecentNotebooks {
                         SELECT ?,uuid,?,opened FROM recent WHERE path=? AND uuid=?
                         ON CONFLICT(path) DO UPDATE SET cover=excluded.cover, uuid=excluded.uuid,
                             opened=max(recent.opened,excluded.opened)
-                        """, path.toString(), cover.toByteArray(), entry.path().toString(), entry.id().toString());
+                        """, path.toString(), cover, entry.path().toString(), entry.id().toString());
                 SqliteUtils.update(connection, "DELETE FROM recent WHERE path=? AND uuid=?",
                         entry.path().toString(), entry.id().toString());
             });

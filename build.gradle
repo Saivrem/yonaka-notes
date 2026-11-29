@@ -53,6 +53,7 @@ dependencies {
 }
 
 test {
+    inputs.file('packaging/branding/yonaka-notes.icns')
     useJUnitPlatform()
     jvmArgs "--enable-native-access=ALL-UNNAMED"
     systemProperty 'yonaka.notes.database', layout.buildDirectory.file("test-settings/paper.sqlite3").get().asFile.absolutePath

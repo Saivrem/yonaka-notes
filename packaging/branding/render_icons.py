@@ -2,21 +2,18 @@
 
 import struct
 import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 directory = Path(__file__).resolve().parent
 master = directory / "yonaka-notes.svg"
 resources = directory.parents[1] / "src/main/resources/org/dustyroom/notes/branding"
 windows_sizes = (16, 24, 32, 48, 64, 128, 256)
-mac_sizes = {
-    b"icp4": 16, b"icp5": 32, b"icp6": 64,
-    b"ic07": 128, b"ic08": 256, b"ic09": 512, b"ic10": 1024,
-    b"ic11": 32, b"ic12": 64, b"ic13": 256, b"ic14": 512,
-}
-
 images = {
     size: subprocess.check_output(["rsvg-convert", "-w", str(size), str(master)])
-    for size in sorted(set(windows_sizes).union(mac_sizes.values()))
+    for size in (*windows_sizes, 1024)
 }
 (resources / "yonaka-notes.png").write_bytes(images[1024])
 
@@ -30,9 +27,23 @@ for size in windows_sizes:
 header = struct.pack("<HHH", 0, 1, len(windows_sizes))
 master.with_suffix(".ico").write_bytes(header + entries + b"".join(images[size] for size in windows_sizes))
 
-# Each ICNS chunk has a four-byte type and a length that includes its own header.
-chunks = bytearray()
-for kind, size in mac_sizes.items():
-    image = images[size]
-    chunks.extend(kind + struct.pack(">I", 8 + len(image)) + image)
-master.with_suffix(".icns").write_bytes(b"icns" + struct.pack(">I", 8 + len(chunks)) + chunks)
+# The rounder macOS artwork sits inside the system-provided appearance tile.
+if sys.platform == "darwin":
+    drawing = ET.parse(master)
+    tile = drawing.find(".//*[@id='night-tile']")
+    tile.set("rx", "400")
+    with tempfile.TemporaryDirectory(dir=directory) as work:
+        source = Path(work) / "mac.png"
+        subprocess.run(["rsvg-convert", "-o", source], input=ET.tostring(drawing.getroot()), check=True)
+        iconset = Path(work) / "Yonaka.iconset"
+        iconset.mkdir()
+        for size in (16, 32, 128, 256, 512):
+            for density in (1, 2):
+                pixels = str(size * density)
+                suffix = "@2x" if density == 2 else ""
+                output = iconset / f"icon_{size}x{size}{suffix}.png"
+                subprocess.run(["sips", "-z", pixels, pixels, source, "--out", output],
+                               check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["iconutil", "-c", "icns", iconset, "-o", master.with_suffix(".icns")], check=True)
+else:
+    print("Run on macOS to regenerate the ICNS with sips and iconutil.")

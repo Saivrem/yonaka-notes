@@ -46,7 +46,7 @@ Click the round ink color between stroke width and Clear page ink to choose a hu
 
 Choose **Edit → Selection**, then drag around the ink with the mouse or pen. Drag from inside the frame to preview the move and release to place it. Drag from outside to select another region. Press Esc during a drag to cancel. The paper stays in place. Transparent areas leave destination ink visible, and content beyond the page edge is clipped. One Undo restores the whole move, including clipped ink.
 
-Use **Edit → Undo** or **Redo**, or the undo and redo buttons beside zoom at the bottom of the canvas, next to the page list, to step through the five most recent undoable actions across the notebook, including ink gestures, selection moves, clearing ink, switching paper presets and deleting sheets. Choosing Plain over an image keeps the ink. Undo restores the image with its placement, scale and opacity. Undo and Redo select the affected page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Saving keeps the history until the notebook closes. A new undoable edit clears Redo.
+Use **Edit → Undo** or **Redo**, or the undo and redo buttons beside zoom in the top toolbar, immediately after Clear Ink, to step through the five most recent undoable actions across the notebook, including ink gestures, selection moves, clearing ink, switching paper presets and deleting sheets. Choosing Plain over an image keeps the ink. Undo restores the image with its placement, scale and opacity. Undo and Redo select the affected page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Saving keeps the history until the notebook closes. A new undoable edit clears Redo.
 
 Choose **Page → Delete Page** to remove the active sheet, or click the trash icon at the bottom right of a thumbnail to remove that sheet. The following sheet becomes active, or the preceding one when deleting the last sheet. A notebook always keeps at least one sheet.
 
@@ -88,3 +88,7 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
 Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.29.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+
+GitHub Actions runs the build and native packaging tasks for pull requests and pushes to main. Download the platform-specific installer, portable package (Windows or Linux), or executable JAR from the workflow artifacts. The workflow checks the application icon inside each installer before uploading it.
+
+Home displays the Yonaka pen beside the application name. **Help → About** shows the icon, author and application version.

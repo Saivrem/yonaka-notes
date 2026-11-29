@@ -30,7 +30,7 @@ class InkHistoryMenuTest {
             page.continueStroke(new Point(25, 20), 0.6);
             page.endStroke(new Point(40, 30));
             int[] drawn = pixels(page);
-            ZoomControl zoom = EditorComponents.find(root, ZoomControl.class);
+            ZoomControl zoom = EditorComponents.find(EditorComponents.find(root, PenToolbar.class), ZoomControl.class);
             JButton undo = (JButton) zoom.getParent().getComponent(0);
             JButton redo = (JButton) zoom.getParent().getComponent(1);
             assertSame(edit.getItem(0).getAction(), undo.getAction());

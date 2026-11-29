@@ -15,12 +15,30 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.utils.RasterImages;
+import java.awt.image.MultiResolutionImage;
+import javax.swing.ImageIcon;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookWindowTest {
+    @Test
+    void aboutIncludesTheAuthorAndBuildVersion() {
+        String about = NotebookWindow.aboutText();
+        assertTrue(about.contains("Author: Denys Sheviakov"));
+        assertTrue(about.matches("(?s).*Version [0-9]+\\.[0-9]+\\.[0-9]+"));
+    }
+
+    @Test
+    void shouldLoadAboutIconAtDialogSize() {
+        ImageIcon icon = NotebookWindow.applicationIcon(64);
+        assertEquals(64, icon.getIconWidth());
+        assertEquals(64, icon.getIconHeight());
+        MultiResolutionImage image = assertInstanceOf(MultiResolutionImage.class, icon.getImage());
+        assertEquals(128, new ImageIcon(image.getResolutionVariant(128, 128)).getIconWidth());
+    }
+
     @Test
     void newNotebookMenuReplacesTheDisplayedPage() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

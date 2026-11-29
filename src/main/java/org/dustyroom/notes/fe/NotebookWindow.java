@@ -13,9 +13,17 @@ import javax.swing.JButton;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import java.awt.Desktop;
-import java.awt.FlowLayout;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
+import java.awt.Taskbar;
+import java.awt.Image;
+import java.awt.image.BaseMultiResolutionImage;
+import java.util.Objects;
+import javax.swing.ImageIcon;
 import java.awt.event.InputEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -35,12 +43,26 @@ import javax.swing.WindowConstants;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 public final class NotebookWindow {
+    private static final Image BRAND_IMAGE = new ImageIcon(Objects.requireNonNull(
+            NotebookWindow.class.getResource("/org/dustyroom/notes/branding/yonaka-notes.png"))).getImage();
+
     private NotebookWindow() {
     }
 
     static int menuShortcutMask() {
         return GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
                 : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+    }
+
+    static ImageIcon applicationIcon(int size) {
+        Image standard = scaledBrandImage(size);
+        Image retina = scaledBrandImage(size * 2);
+        return new ImageIcon(new BaseMultiResolutionImage(standard, retina, BRAND_IMAGE));
+    }
+
+    private static Image scaledBrandImage(int size) {
+        // ImageIcon waits for the filtered image before AWT queries its resolution.
+        return new ImageIcon(BRAND_IMAGE.getScaledInstance(size, size, Image.SCALE_SMOOTH)).getImage();
     }
 
     public static void open() {
@@ -51,6 +73,10 @@ public final class NotebookWindow {
         Appearance appearance = new Appearance();
         appearance.start();
         JFrame window = new JFrame("Yonaka Notes");
+        window.setIconImage(BRAND_IMAGE);
+        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
+            Taskbar.getTaskbar().setIconImage(BRAND_IMAGE);
+        }
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         JRootPane root = window.getRootPane();
         NotebookFiles files = installEditor(root, appearance);
@@ -64,7 +90,7 @@ public final class NotebookWindow {
             settings.addActionListener(event -> appearance.choose(window));
         }
         HomePanel home = installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
-                message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
+                NotebookFolder::selected, message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
         appearance.folderChanged = home::folderChanged;
         files.startDraft(new NotebookDraft(PaperStore.localDatabase().getParent()));
         window.addWindowListener(new WindowAdapter() {
@@ -91,12 +117,12 @@ public final class NotebookWindow {
     }
 
     static HomePanel installHome(JRootPane root, NotebookFiles files, RecentNotebooks store,
-                                 Consumer<String> error) {
+                                 Supplier<Path> notebookFolder, Consumer<String> error) {
         Container editor = root.getContentPane();
         PageSidebar sidebar = (PageSidebar) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.WEST);
         JButton back = UiText.button("home.back");
         sidebar.add(back, BorderLayout.NORTH);
-        HomePanel home = new HomePanel(files, store, error);
+        HomePanel home = new HomePanel(files, store, notebookFolder, error);
         files.attachHome(home);
         CardLayout layout = new CardLayout();
         JPanel screens = new JPanel(layout);
@@ -207,15 +233,10 @@ public final class NotebookWindow {
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);
         editor.add(new JScrollPane(workspace));
-        PenToolbar toolbar = new PenToolbar(page, files);
+        PenToolbar toolbar = new PenToolbar(page, files, workspace);
         JPanel status = new JPanel(new BorderLayout());
         status.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 2, 3, 12));
         status.add(position, BorderLayout.EAST);
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
-        controls.add(EditorButton.history(page.undo, false));
-        controls.add(EditorButton.history(page.redo, true));
-        controls.add(new ZoomControl(workspace));
-        status.add(controls, BorderLayout.WEST);
         editor.add(toolbar, BorderLayout.NORTH);
         editor.add(status, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
@@ -240,9 +261,18 @@ public final class NotebookWindow {
         menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root)));
         JMenu help = UiText.menu("menu.help");
         help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,
-                I18n.text("about.description"), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE));
+                aboutText(), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE, applicationIcon(64)));
         menu.add(help);
         root.setJMenuBar(menu);
         return files;
+    }
+
+    static String aboutText() {
+        try (InputStream resource = Objects.requireNonNull(NotebookWindow.class.getResourceAsStream("/version.txt"))) {
+            String version = new String(resource.readAllBytes(), StandardCharsets.UTF_8).strip();
+            return I18n.text("about.description").stripTrailing() + "\n" + I18n.text("about.version", version);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 }

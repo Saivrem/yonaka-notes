@@ -125,11 +125,13 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
                 if (win) {
                     // Extend the toolchain's own WiX template with optional Open With registry entries.
                     def resources = folder.get().dir('msi-resources').asFile
-                    def module = jdk.get().metadata.installationPath.file('jmods/jdk.jpackage.jmod').asFile
-                    def template = new java.util.zip.ZipFile(module).withCloseable { archive ->
-                        def entry = archive.getEntry('classes/jdk/jpackage/internal/resources/main.wxs')
-                        archive.getInputStream(entry).getText('UTF-8')
+                    def javaHome = jdk.get().metadata.installationPath
+                    def templates = folder.get().dir('wix-template').asFile
+                    processes.exec {
+                        commandLine javaHome.file('bin/jimage.exe').asFile, 'extract', '--dir', templates,
+                                '--include', 'glob:**/main.wxs', javaHome.file('lib/modules').asFile
                     }
+                    def template = fileTree(templates).matching { include '**/main.wxs' }.singleFile.getText('UTF-8')
                     if (!template.contains('</Feature>')) throw new GradleException('Missing WiX installer feature')
                     resources.mkdirs()
                     def registration = file('packaging/windows/tiff.wxi').absolutePath

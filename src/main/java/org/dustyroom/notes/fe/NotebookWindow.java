@@ -52,9 +52,14 @@ public final class NotebookWindow {
     }
 
     static ImageIcon applicationIcon(int size) {
-        Image standard = BRAND_IMAGE.getScaledInstance(size, size, Image.SCALE_SMOOTH);
-        Image retina = BRAND_IMAGE.getScaledInstance(size * 2, size * 2, Image.SCALE_SMOOTH);
+        Image standard = scaledBrandImage(size);
+        Image retina = scaledBrandImage(size * 2);
         return new ImageIcon(new BaseMultiResolutionImage(standard, retina, BRAND_IMAGE));
+    }
+
+    private static Image scaledBrandImage(int size) {
+        // ImageIcon waits for the filtered image before AWT queries its resolution.
+        return new ImageIcon(BRAND_IMAGE.getScaledInstance(size, size, Image.SCALE_SMOOTH)).getImage();
     }
 
     public static void open() {

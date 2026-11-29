@@ -12,14 +12,14 @@ final class ZoomControl extends JPanel {
     ZoomControl(PageWorkspace workspace) {
         super(new FlowLayout(FlowLayout.LEADING, 4, 0));
         JTextField percent = new JTextField(5);
-        percent.setPreferredSize(new Dimension(percent.getPreferredSize().width, EditorButton.STATUS_HEIGHT));
+        percent.setPreferredSize(new Dimension(percent.getPreferredSize().width, EditorButton.TOOL_HEIGHT));
         percent.setHorizontalAlignment(JTextField.TRAILING);
         UiText.accessible(percent, "zoom.percent");
         UiText.tooltip(percent, "zoom.tip");
         add(percent);
 
         JButton modes = new JButton("▾");
-        EditorButton.compact(modes);
+        EditorButton.size(modes, 34);
         UiText.accessible(modes, "zoom.mode");
         UiText.tooltip(modes, "zoom.mode");
         add(modes);

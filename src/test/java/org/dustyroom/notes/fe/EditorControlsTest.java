@@ -27,6 +27,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EditorControlsTest {
     @Test
+    void historyAndZoomMatchTheToolButtonHeight() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane root = new JRootPane();
+            NotebookWindow.installEditor(root);
+            PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
+            for (String name : List.of("Undo", "Redo")) {
+                AbstractButton button = InkColorControlsTest.button(toolbar, name);
+                assertEquals(new Dimension(38, 38), button.getPreferredSize());
+                assertEquals(24, button.getIcon().getIconWidth());
+                assertEquals(24, button.getIcon().getIconHeight());
+            }
+            ZoomControl zoom = EditorComponents.find(toolbar, ZoomControl.class);
+            assertEquals(38, EditorComponents.find(zoom, JTextField.class).getPreferredSize().height);
+            assertEquals(new Dimension(34, 38), EditorComponents.find(zoom, JButton.class).getPreferredSize());
+        });
+    }
+
+    @Test
     void paperMenuAndToolbarFollowTheActiveSheet() throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));

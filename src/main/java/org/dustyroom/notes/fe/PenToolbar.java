@@ -16,7 +16,7 @@ final class PenToolbar extends JPanel {
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 3));
         add(tools, BorderLayout.WEST);
         JButton picker = new JButton("▾");
-        EditorButton.size(picker);
+        EditorButton.size(picker, 48);
         tools.add(picker);
         JPopupMenu menu = new JPopupMenu();
         picker.setComponentPopupMenu(menu);
@@ -25,7 +25,7 @@ final class PenToolbar extends JPanel {
         WidthSlider width = new WidthSlider(page);
         tools.add(width);
         JButton color = new JButton();
-        EditorButton.size(color);
+        EditorButton.size(color, 48);
         tools.add(color);
         Runnable chooseColor = () -> {
             Color selected = InkColorPanel.choose(this, page.penColor());
@@ -36,13 +36,13 @@ final class PenToolbar extends JPanel {
         color.addActionListener(event -> chooseColor.run());
 
         JButton clear = new JButton(new ClearInkIcon());
-        EditorButton.size(clear);
+        EditorButton.size(clear, 48);
         UiText.tooltip(clear, "page.clear");
         UiText.accessible(clear, "page.clear");
         clear.addActionListener(event -> page.clearInk());
         tools.add(clear);
         JSeparator divider = new JSeparator(SwingConstants.VERTICAL);
-        divider.setPreferredSize(new Dimension(1, EditorButton.STATUS_HEIGHT));
+        divider.setPreferredSize(new Dimension(1, 24));
         tools.add(divider);
         JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
         navigation.add(EditorButton.history(page.undo, false));

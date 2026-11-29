@@ -6,25 +6,19 @@ import org.dustyroom.notes.fe.i18n.UiText;
 
 final class EditorButton {
     static final int TOOL_HEIGHT = 38;
-    static final int STATUS_HEIGHT = 24;
 
     private EditorButton() {}
 
-    static void size(JButton button) {
+    static void size(JButton button, int width) {
         button.setMargin(new Insets(2, 2, 2, 2));
-        button.setPreferredSize(new Dimension(48, TOOL_HEIGHT));
-    }
-
-    static void compact(JButton button) {
-        button.setMargin(new Insets(0, 2, 0, 2));
-        button.setPreferredSize(new Dimension(34, STATUS_HEIGHT));
+        button.setPreferredSize(new Dimension(width, TOOL_HEIGHT));
     }
 
     static JButton history(Action action, boolean redo) {
         JButton button = new JButton(action);
         button.setHideActionText(true);
         button.setIcon(new HistoryIcon(redo));
-        compact(button);
+        size(button, TOOL_HEIGHT);
         UiText.bind(button, "description", target -> {
             String name = (String) action.getValue(Action.NAME);
             target.setToolTipText(name);
@@ -34,14 +28,13 @@ final class EditorButton {
     }
 
     private record HistoryIcon(boolean redo) implements Icon {
-        public int getIconWidth() { return 18; }
-        public int getIconHeight() { return 18; }
+        public int getIconWidth() { return 24; }
+        public int getIconHeight() { return 24; }
 
         public void paintIcon(Component component, Graphics graphics, int x, int y) {
             Graphics2D pen = (Graphics2D) graphics.create();
             try {
                 pen.translate(x, y);
-                pen.scale(0.75, 0.75);
                 if (redo) {
                     pen.translate(24, 0);
                     pen.scale(-1, 1);

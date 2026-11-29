@@ -2,6 +2,12 @@
   "id": "ru-RU",
   "name": "Русский",
   "messages": {
+    "home.details": "Сведения",
+    "home.notebookDetails": "Сведения о тетради",
+    "home.close": "Закрыть",
+    "home.size": "Размер файла: %.2f МиБ (%,d байт)",
+    "home.previousPages": "Предыдущие страницы",
+    "home.nextPages": "Следующие страницы",
     "home.title": "Домой",
     "home.back": "← Домой",
     "home.grid": "Сетка",

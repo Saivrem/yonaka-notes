@@ -1,13 +1,19 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Point;
+import java.awt.Container;
+import java.awt.Component;
+import java.util.List;
+import java.util.UUID;
+import javax.swing.AbstractButton;
+import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.swing.JList;
 import javax.swing.JRootPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -61,18 +67,23 @@ class HomePanelTest {
                 return null;
             });
             until(() -> home.isVisible() && button(home, "List").isEnabled()
-                    && EditorComponents.find(home, JList.class).getModel().getSize() == 1);
+                    && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
             edt(() -> {
+                assertEquals(path.getFileName().toString(), button(home, "notebook.tiff").getAccessibleContext().getAccessibleName());
+                button(home, "Details · notebook.tiff").doClick(0);
+                assertTrue(EditorComponents.find(home, JTextField.class).isEditable());
+                button(home, "Close").doClick(0);
                 button(home, "List").doClick(0);
+                button(home, "Details · notebook.tiff").doClick(0);
                 EditorComponents.find(home, JTextField.class).setText("漢字");
                 button(home, "Save").doClick(0);
                 return null;
             });
-            until(() -> button(home, "Open notebook").isEnabled());
+            until(() -> button(home, "漢字") != null);
             assertEquals("漢字", TiffReader.details(path).info().title());
             byte[] original = Files.readAllBytes(path);
             edt(() -> {
-                button(home, "Open notebook").doClick(0);
+                button(home, "漢字").doClick(0);
                 return null;
             });
             until(() -> !home.isVisible());
@@ -90,6 +101,49 @@ class HomePanelTest {
             assertArrayEquals(original, Files.readAllBytes(path));
         } finally {
             home.close();
+        }
+    }
+
+    @Test
+    void detailsButtonsAlignAcrossWrappedTitlesAndUseTheirOwnNotebook() throws Exception {
+        edt(() -> {
+            HomeCards cards = new HomeCards();
+            UUID id = UUID.randomUUID();
+            Entry first = entry(id, "Short");
+            Entry second = entry(id, "A notebook title that wraps in grid view");
+            AtomicReference<Entry> opened = new AtomicReference<>();
+            AtomicReference<Entry> inspected = new AtomicReference<>();
+            cards.display(List.of(first, second), true, opened::set, inspected::set);
+            cards.setSize(450, 300);
+            layout(cards);
+
+            AbstractButton left = button(cards, "Details · " + first.title());
+            AbstractButton right = button(cards, "Details · " + second.title());
+            Point leftEdge = SwingUtilities.convertPoint(left, 0, left.getHeight(), cards);
+            Point rightEdge = SwingUtilities.convertPoint(right, 0, right.getHeight(), cards);
+            assertTrue(leftEdge.x < rightEdge.x);
+            assertEquals(leftEdge.y, rightEdge.y);
+            assertTrue(button(cards, second.title()).getToolTipText().contains("Portable notes"));
+            right.doClick(0);
+            assertEquals(second, inspected.get());
+            assertNull(opened.get());
+            button(cards, first.title()).doClick(0);
+            assertEquals(first, opened.get());
+            return null;
+        });
+    }
+
+    private static Entry entry(UUID id, String name) {
+        NotebookInfo info = new NotebookInfo(id, name, "Portable notes");
+        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2), false);
+    }
+
+    private static void layout(Container parent) {
+        parent.doLayout();
+        for (Component child : parent.getComponents()) {
+            if (child instanceof Container group) {
+                layout(group);
+            }
         }
     }
 

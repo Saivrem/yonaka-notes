@@ -2,6 +2,12 @@
   "id": "ja-JP",
   "name": "日本語",
   "messages": {
+    "home.details": "詳細",
+    "home.notebookDetails": "ノートの詳細",
+    "home.close": "閉じる",
+    "home.size": "ファイルサイズ: %.2f MiB (%,d バイト)",
+    "home.previousPages": "前のページ",
+    "home.nextPages": "次のページ",
     "home.title": "ホーム",
     "home.back": "← ホーム",
     "home.grid": "グリッド",

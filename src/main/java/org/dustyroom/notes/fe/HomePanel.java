@@ -1,8 +1,9 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import org.dustyroom.notes.be.io.TiffLayers;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
@@ -30,8 +31,30 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private final Consumer<String> error;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("home-files").factory());
-    private final DefaultListModel<Entry> model = new DefaultListModel<>();
-    private final JList<Entry> books = new JList<>(model);
+    private List<Entry> entries = new ArrayList<>();
+    private final HomeCards books = new HomeCards();
+    private final JPanel library = new JPanel(new BorderLayout(0, 16));
+    private final JPanel overlay = new JPanel(null) {
+        @Override protected void paintComponent(Graphics graphics) {
+            graphics.setColor(new Color(0, 0, 0, 105));
+            graphics.fillRect(0, 0, getWidth(), getHeight());
+        }
+
+        @Override public void doLayout() {
+            int width = Math.min(740, Math.max(1, getWidth() - 24));
+            int height = Math.min(550, Math.max(1, getHeight() - 24));
+            inspector.setBounds((getWidth() - width) / 2, (getHeight() - height) / 2, width, height);
+        }
+    };
+    private final JLabel size = new JLabel();
+    private final JPanel thumbnails = new JPanel(new FlowLayout(FlowLayout.LEADING));
+    private final JButton previous = new JButton("‹");
+    private final JButton next = new JButton("›");
+    private final JButton close = UiText.button("home.close");
+    private boolean showingDetails;
+    private int previewRequest;
+    private static final int PREVIEW_COUNT = 5;
+    private int previewStart;
     private final JScrollPane scroll = new JScrollPane(books);
     private final JPanel inspector = new JPanel(new BorderLayout(0, 12));
     private final JTextField title = new JTextField();
@@ -47,7 +70,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private final JToggleButton list = new JToggleButton();
     private final JPanel views = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
     private Entry selected;
-    private boolean updating;
     private boolean active;
     private boolean editingFile;
     private boolean loading;
@@ -60,10 +82,16 @@ final class HomePanel extends JPanel implements AutoCloseable {
         this.chooseFile = chooseFile;
         this.error = error;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
-        JLabel heading = UiText.label("home.title");
+        JLabel heading = new JLabel("Yonaka Notes");
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 0));
+        JPanel placeholder = new JPanel();
+        placeholder.setPreferredSize(new Dimension(34, 34));
+        placeholder.setBorder(BorderFactory.createDashedBorder(heading.getForeground()));
+        brand.add(placeholder);
+        brand.add(heading);
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 26f));
         JPanel header = new JPanel(new BorderLayout());
-        header.add(heading, BorderLayout.WEST);
+        header.add(brand, BorderLayout.WEST);
         JPanel commands = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 0));
         commands.add(create);
         commands.add(browse);
@@ -74,14 +102,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         for (JToggleButton button : List.of(grid, list)) {
             group.add(button);
             views.add(button);
-            button.addActionListener(event -> {
-                if (button == grid && dirty()) {
-                    list.setSelected(true);
-                    leave(() -> { grid.setSelected(true); layoutBooks(); });
-                } else {
-                    layoutBooks();
-                }
-            });
+            button.addActionListener(event -> layoutBooks());
         }
         UiText.text(grid, "home.grid");
         UiText.text(list, "home.list");
@@ -89,39 +110,22 @@ final class HomePanel extends JPanel implements AutoCloseable {
         JPanel top = new JPanel(new BorderLayout(0, 16));
         top.add(header, BorderLayout.NORTH);
         top.add(views, BorderLayout.SOUTH);
-        add(top, BorderLayout.NORTH);
-        add(scroll, BorderLayout.CENTER);
-        add(inspector, BorderLayout.EAST);
+        library.add(top, BorderLayout.NORTH);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        library.add(scroll, BorderLayout.CENTER);
+        JPanel content = new JPanel();
+        content.setLayout(new OverlayLayout(content));
+        overlay.setOpaque(false);
+        overlay.addMouseListener(new java.awt.event.MouseAdapter() {});
+        overlay.add(inspector);
+        overlay.setVisible(false);
+        content.add(overlay);
+        content.add(library);
+        inspector.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
+                BorderFactory.createEmptyBorder(16, 20, 12, 20)));
+        add(content, BorderLayout.CENTER);
         add(notice, BorderLayout.SOUTH);
-        books.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         UiText.accessible(books, "home.recent");
-        books.setCellRenderer(this::render);
-        books.addListSelectionListener(event -> {
-            if (updating || event.getValueIsAdjusting()) return;
-            Entry next = books.getSelectedValue();
-            if (dirty()) {
-                updating = true;
-                books.setSelectedValue(selected, false);
-                updating = false;
-                leave(() -> books.setSelectedValue(next, true));
-            } else {
-                inspect(next);
-            }
-        });
-        books.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent event) {
-                int index = books.locationToIndex(event.getPoint());
-                if (SwingUtilities.isLeftMouseButton(event) && books.isEnabled() && index >= 0
-                        && books.getCellBounds(index, index).contains(event.getPoint())
-                        && (grid.isSelected() ? event.getClickCount() == 1 : event.getClickCount() == 2)) {
-                    openSelected();
-                }
-            }
-        });
-        books.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "openNotebook");
-        books.getActionMap().put("openNotebook", new AbstractAction() {
-            public void actionPerformed(java.awt.event.ActionEvent event) { openSelected(); }
-        });
         setupInspector();
         files.addPropertyChangeListener("enabled", event -> controls());
         layoutBooks();
@@ -135,18 +139,39 @@ final class HomePanel extends JPanel implements AutoCloseable {
         location.setEditable(false);
         location.setLineWrap(true);
         location.setOpaque(false);
-        inspector.setPreferredSize(new Dimension(270, 200));
+        JLabel heading = UiText.label("home.notebookDetails");
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 22f));
+        inspector.add(heading, BorderLayout.NORTH);
         addField(fields, "home.name", title, title);
         addField(fields, "home.description", description, new JScrollPane(description));
         fields.add(pages);
+        JPanel strip = new JPanel(new BorderLayout());
+        strip.setAlignmentX(LEFT_ALIGNMENT);
+        strip.add(previous, BorderLayout.WEST);
+        strip.add(thumbnails);
+        strip.add(next, BorderLayout.EAST);
+        fields.add(strip);
+        UiText.accessible(previous, "home.previousPages");
+        UiText.accessible(next, "home.nextPages");
+        previous.addActionListener(event -> loadPages(previewStart - PREVIEW_COUNT));
+        next.addActionListener(event -> loadPages(previewStart + PREVIEW_COUNT));
         fields.add(Box.createVerticalStrut(10));
         addField(fields, "home.location", location, location);
-        inspector.add(fields, BorderLayout.NORTH);
+        fields.add(size);
+        JPanel form = new JPanel(new BorderLayout());
+        form.add(fields, BorderLayout.NORTH);
+        JScrollPane formScroll = new JScrollPane(form);
+        formScroll.setBorder(BorderFactory.createEmptyBorder());
+        inspector.add(formScroll, BorderLayout.CENTER);
         JPanel commands = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        commands.add(close);
         commands.add(save);
         commands.add(open);
         inspector.add(commands, BorderLayout.SOUTH);
-        save.addActionListener(event -> saveDetails(() -> {}));
+        save.addActionListener(event -> saveDetails(this::showLibrary));
+        inspector.registerKeyboardAction(event -> close.doClick(0), KeyStroke.getKeyStroke("ESCAPE"),
+                JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        close.addActionListener(event -> leave(this::showLibrary));
         open.addActionListener(event -> openSelected());
         DocumentListener changes = new DocumentListener() {
             public void insertUpdate(DocumentEvent event) { controls(); }
@@ -167,24 +192,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         fields.add(Box.createVerticalStrut(12));
     }
 
-    private Component render(JList<? extends Entry> owner, Entry entry, int index, boolean chosen, boolean focus) {
-        boolean tiles = grid.isSelected();
-        JLabel cell = (JLabel) new DefaultListCellRenderer().getListCellRendererComponent(owner, "", index, chosen, focus);
-        cell.putClientProperty("html.disable", true);
-        String caption = entry.missing() ? I18n.text("home.missing", entry.title()) : entry.title();
-        cell.setText(caption);
-        cell.setToolTipText(entry.path().toString());
-        cell.setIcon(new Cover(entry.cover(), tiles ? 132 : 36, tiles ? 168 : 46));
-        cell.setIconTextGap(8);
-        if (tiles) {
-            cell.setHorizontalAlignment(SwingConstants.CENTER);
-            cell.setHorizontalTextPosition(SwingConstants.CENTER);
-            cell.setVerticalTextPosition(SwingConstants.BOTTOM);
-        }
-        return cell;
-    }
-
-    private record Cover(BufferedImage image, int width, int height) implements Icon {
+    record Cover(BufferedImage image, int width, int height) implements Icon {
         public int getIconWidth() { return width; }
         public int getIconHeight() { return height; }
         public void paintIcon(Component component, Graphics graphics, int x, int y) {
@@ -203,17 +211,76 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     private void layoutBooks() {
-        boolean tiles = grid.isSelected();
-        books.setLayoutOrientation(tiles ? JList.HORIZONTAL_WRAP : JList.VERTICAL);
-        books.setVisibleRowCount(-1);
-        books.setFixedCellWidth(tiles ? 158 : -1);
-        books.setFixedCellHeight(tiles ? 210 : 56);
-        inspector.setVisible(!tiles && !model.isEmpty());
-        views.setVisible(!model.isEmpty());
-        scroll.setVisible(!model.isEmpty());
+        books.display(entries, grid.isSelected(), entry -> {
+            if (books.isEnabled()) {
+                inspect(entry);
+                openSelected();
+            }
+        }, entry -> {
+            if (books.isEnabled()) {
+                inspect(entry);
+                showingDetails = true;
+                overlay.setVisible(true);
+                controls();
+                loadPages(0);
+                close.requestFocusInWindow();
+            }
+        });
+        views.setVisible(!entries.isEmpty());
+        scroll.setVisible(!entries.isEmpty());
         revalidate();
         repaint();
     }
+
+    private void showLibrary() {
+        showingDetails = false;
+        previewRequest++;
+        overlay.setVisible(false);
+        controls();
+        if (selected != null && active) {
+            books.restoreFocus(selected.path());
+        }
+    }
+
+    private void loadPages(int start) {
+        Entry entry = selected;
+        int request = ++previewRequest;
+        previewStart = start;
+        thumbnails.removeAll();
+        thumbnails.revalidate();
+        thumbnails.repaint();
+        UiText.bind(size, "text", label -> label.setText(""));
+        boolean readable = entry.details() != null;
+        previous.setVisible(readable && start > 0);
+        next.setVisible(readable && start + PREVIEW_COUNT < entry.details().pages());
+        if (!readable) {
+            return;
+        }
+        submit(() -> {
+            List<TiffLayers.Page> pages = TiffLayers.read(entry.path());
+            List<BufferedImage> images = new ArrayList<>();
+            for (int i = start; i < Math.min(start + PREVIEW_COUNT, pages.size()); i++) {
+                images.add(TiffReader.readDirectory(entry.path(), pages.get(i).image(), 90).image());
+            }
+            return new Previews(images, Files.size(entry.path()));
+        }, result -> {
+            if (request != previewRequest || !showingDetails) {
+                return;
+            }
+            UiText.text(size, "home.size", result.bytes() / (1024.0 * 1024), result.bytes());
+            int number = start;
+            for (BufferedImage image : result.images()) {
+                JLabel page = new JLabel(Integer.toString(++number), new Cover(image, 58, 72), SwingConstants.CENTER);
+                page.setVerticalTextPosition(SwingConstants.BOTTOM);
+                page.setHorizontalTextPosition(SwingConstants.CENTER);
+                thumbnails.add(page);
+            }
+            thumbnails.revalidate();
+            thumbnails.repaint();
+        });
+    }
+
+    private record Previews(List<BufferedImage> images, long bytes) {}
 
     private void inspect(Entry entry) {
         selected = entry;
@@ -232,18 +299,22 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     private boolean dirty() {
-        if (selected == null || selected.details() == null) return false;
+        if (!showingDetails || selected == null || selected.details() == null) return false;
         NotebookInfo info = selected.details().info();
         return !title.getText().equals(info.title()) || !description.getText().equals(info.description());
     }
 
     private void controls() {
         boolean enabled = files.isEnabled() && !editingFile;
-        books.setEnabled(enabled && !loading);
-        create.setEnabled(enabled);
-        browse.setEnabled(enabled);
-        grid.setEnabled(enabled && !loading);
-        list.setEnabled(enabled && !loading);
+        close.setEnabled(enabled);
+        previous.setEnabled(enabled);
+        next.setEnabled(enabled);
+        boolean browsing = enabled && !showingDetails;
+        books.setEnabled(browsing && !loading);
+        create.setEnabled(browsing);
+        browse.setEnabled(browsing);
+        grid.setEnabled(browsing && !loading);
+        list.setEnabled(browsing && !loading);
         open.setEnabled(enabled && !loading && selected != null);
         boolean editable = enabled && !loading && selected != null && selected.details() != null;
         title.setEditable(editable);
@@ -253,6 +324,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
 
     void enter() {
         active = true;
+        showLibrary();
         loading = true;
         controls();
         int request = ++generation;
@@ -260,16 +332,11 @@ final class HomePanel extends JPanel implements AutoCloseable {
         Path selection = selected == null ? null : selected.path();
         submit(store::entries, entries -> {
             if (!active || request != generation) return;
-            updating = true;
-            model.clear();
-            int index = 0;
-            for (Entry entry : entries) {
-                if (entry.path().equals(selection)) index = model.size();
-                model.addElement(entry);
-            }
-            books.setSelectedIndex(model.isEmpty() ? -1 : index);
-            updating = false;
-            inspect(books.getSelectedValue());
+            this.entries = new ArrayList<>(entries);
+            selected = entries.stream()
+                    .filter(entry -> entry.path().equals(selection))
+                    .findFirst()
+                    .orElse(null);
             layoutBooks();
             scroll.getViewport().setViewPosition(position);
         }, () -> {
@@ -282,6 +349,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
 
     void exit() {
         active = false;
+        showLibrary();
         generation++;
     }
 
@@ -292,7 +360,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     private void openSelected() {
-        if (selected == null || !books.isEnabled()) return;
+        if (selected == null || !files.isEnabled() || loading) return;
         if (!selected.missing()) {
             files.open(selected.path());
             return;
@@ -332,11 +400,9 @@ final class HomePanel extends JPanel implements AutoCloseable {
             return new Entry(entry.path(), replacement.id(), entry.cover(),
                     new TiffReader.Details(replacement, entry.details().pages()), false);
         }, changed -> {
-            int index = model.indexOf(entry);
-            updating = true;
-            model.set(index, changed);
-            updating = false;
+            entries.set(entries.indexOf(entry), changed);
             inspect(changed);
+            layoutBooks();
             after.run();
         });
     }

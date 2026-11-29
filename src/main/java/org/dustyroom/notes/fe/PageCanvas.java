@@ -114,13 +114,16 @@ final class PageCanvas extends JComponent {
     final Action undo;
     final Action redo;
 
-    private Action historyAction(String name, int key, int modifiers, Runnable edit) {
+    private Action historyAction(String name, int key, int modifiers, boolean forward) {
         Action action = new AbstractAction(name) {
             @Override
             public void actionPerformed(ActionEvent event) {
                 if (isEnabled()) {
                     selection.reset();
-                    edit.run();
+                    if (!notebook.replayActiveInk(forward)) {
+                        PageCanvas.this.firePropertyChange("historyNavigation", null, forward);
+                        return;
+                    }
                     inkDisplay = null;
                     repaint();
                     PageCanvas.this.firePropertyChange("ink", false, true);
@@ -158,9 +161,9 @@ final class PageCanvas extends JComponent {
         this.notebook = notebook;
         int shortcut = NotebookWindow.menuShortcutMask();
         boolean mac = shortcut == InputEvent.META_DOWN_MASK;
-        undo = historyAction("edit.undo", KeyEvent.VK_Z, shortcut, () -> this.notebook.undo());
+        undo = historyAction("edit.undo", KeyEvent.VK_Z, shortcut, false);
         redo = historyAction("edit.redo", mac ? KeyEvent.VK_Z : KeyEvent.VK_Y,
-                mac ? shortcut | InputEvent.SHIFT_DOWN_MASK : shortcut, () -> this.notebook.redo());
+                mac ? shortcut | InputEvent.SHIFT_DOWN_MASK : shortcut, true);
         addPropertyChangeListener("ink", event -> updateHistory());
         addPropertyChangeListener("page", event -> updateHistory());
         addPropertyChangeListener("enabled", event -> updateHistory());

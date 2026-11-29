@@ -13,6 +13,7 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.SheetSize;
 import java.awt.Component;
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.CountDownLatch;
@@ -93,6 +94,64 @@ class PageSidebarTest {
             assertPreview(list, 0, true, false);
             assertPreview(list, 1, false, true);
         });
+    }
+
+    @Test
+    void trashTargetsItsThumbnailAndMenuTargetsTheActiveSheet() throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> {
+            files = NotebookWindow.installEditor(root);
+            canvas = EditorComponents.find(root, PageCanvas.class);
+            list = EditorComponents.find(root, JList.class);
+            assertFalse(deleteItem(root).isEnabled());
+            files.changePaper(Paper.DOTS);
+        });
+        navigate(files::appendPage);
+        SwingUtilities.invokeAndWait(() -> files.changePaper(Paper.GRID));
+        navigate(files::appendPage);
+        SwingUtilities.invokeAndWait(() -> assertEquals(2, canvas.notebook().currentIndex()));
+        navigate(() -> clickTrash(0));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(2, list.getModel().getSize());
+            assertEquals(Paper.GRID, canvas.notebook().paper(0));
+            assertEquals(Paper.PLAIN, canvas.notebook().paper(1));
+            assertEquals(0, list.getSelectedIndex());
+        });
+        navigate(() -> deleteItem(root).doClick());
+        SwingUtilities.invokeAndWait(() -> {
+            clickTrash(0);
+            assertEquals(1, list.getModel().getSize());
+            assertEquals(Paper.PLAIN, canvas.notebook().paper(0));
+            assertFalse(deleteItem(root).isEnabled());
+        });
+        navigate(() -> root.getJMenuBar().getMenu(1).getItem(0).doClick());
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(Paper.GRID, canvas.notebook().paper(0));
+            assertTrue(deleteItem(root).isEnabled());
+        });
+        navigate(() -> root.getJMenuBar().getMenu(1).getItem(0).doClick());
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(3, list.getModel().getSize());
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals(Paper.DOTS, canvas.notebook().paper(0));
+            canvas.notebook().close();
+        });
+    }
+
+    private JMenuItem deleteItem(JRootPane root) {
+        JMenu menu = root.getJMenuBar().getMenu(2);
+        JMenuItem item = menu.getItem(menu.getItemCount() - 1);
+        assertEquals("Delete Page", item.getText());
+        return item;
+    }
+
+    private void clickTrash(int index) {
+        list.setSize(list.getPreferredSize());
+        Rectangle cell = list.getCellBounds(index, index);
+        for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+            list.dispatchEvent(new MouseEvent(list, type, 0, 0, cell.x + 14, cell.y + cell.height - 14,
+                    1, false, MouseEvent.BUTTON1));
+        }
     }
 
     private void assertPage(int number, int count) {

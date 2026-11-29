@@ -1,78 +1,77 @@
 package org.dustyroom.notes.be.models;
 
-import org.dustyroom.notes.be.i18n.I18n;
-import java.util.UUID;
-import org.dustyroom.notes.be.services.PaperRenderer;
-import java.util.List;
-import org.dustyroom.notes.be.io.TiffLayers;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.TiffLayers;
 import org.dustyroom.notes.be.io.TiffReader;
-import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.services.InkPen;
+import org.dustyroom.notes.be.services.PaperRenderer;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 public final class Notebook implements AutoCloseable {
     public static final int NEW_PAGE_DENSITY = 2;
-    private final Set<Integer> densePages = new HashSet<>();
-    private final Map<Integer, PrintResolution> resolutions = new HashMap<>();
+    static final long INK_EDIT_LIMIT = 32L * 1024 * 1024;
+    private static final int HISTORY_DEPTH = 5;
+    private final List<NotebookSheet> sheets = new ArrayList<>();
+    private List<NotebookSheet> savedOrder;
+    private final Set<NotebookSheet> cached = new HashSet<>();
+    private final Deque<Step> undo = new ArrayDeque<>();
+    private final Deque<Step> redo = new ArrayDeque<>();
     private UUID id = UUID.randomUUID();
-    private final Map<Integer, Paper> papers = new HashMap<>();
     private Paper defaultPaper = Paper.PLAIN;
-    private List<TiffLayers.Page> layout = List.of();
-    private final Map<Integer, StoredPage> backgrounds = new HashMap<>();
-    private final Map<Integer, BufferedImage> backgroundCache = new HashMap<>();
-    private final Map<Integer, StoredPage> stagedBackgrounds = new HashMap<>();
-    private final Map<Integer, StoredPage> originals = new HashMap<>();
-    private final Map<Integer, StoredPage> stagedOriginals = new HashMap<>();
-    private final Map<Integer, ImagePlacement> placements = new HashMap<>();
     private Path source;
-    private int count;
     private int current;
     private volatile BufferedImage page;
     private boolean modified;
-    static final long HISTORY_LIMIT = 32L * 1024 * 1024;
-    private final Map<Integer, InkHistory> histories = new HashMap<>();
     private long sequence;
-    private InkHistory.Edit gesture;
-    private final Map<Integer, BufferedImage> cache = new HashMap<>();
-    private final Map<Integer, StoredPage> staged = new HashMap<>();
-    private final Set<Integer> dirty = new HashSet<>();
+    private InkEdit gesture;
+
+    private record Step(NotebookSheet sheet, InkEdit ink, int removedIndex) {
+        boolean deletion() {
+            return ink == null;
+        }
+    }
 
     public Notebook(BufferedImage page) {
         this(null, 1, page);
-        dirty.add(0);
     }
 
     public static Notebook blank(int width, int height) {
         Notebook notebook = new Notebook(RasterImages.blank(Math.multiplyExact(width, NEW_PAGE_DENSITY),
                 Math.multiplyExact(height, NEW_PAGE_DENSITY)));
-        notebook.densePages.add(0);
+        notebook.active().density = NEW_PAGE_DENSITY;
         return notebook;
     }
 
     public int density(int index) {
-        return densePages.contains(index) ? NEW_PAGE_DENSITY : 1;
+        return sheets.get(index).density;
     }
 
     public Notebook(Path source, int count, BufferedImage first) {
         this.source = source;
-        this.count = count;
+        for (int index = 0; index < count; index++) {
+            sheets.add(new NotebookSheet());
+        }
+        savedOrder = List.copyOf(sheets);
         page = Objects.requireNonNull(first);
-        cache.put(0, first);
+        active().ink.image = first;
+        cached.add(active());
     }
 
     public PrintResolution resolution(int index) {
-        return resolutions.get(index);
+        return sheets.get(index).resolution;
     }
 
     public UUID id() {
@@ -84,39 +83,35 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void loadPapers(NotebookPaper presets) {
-        papers.clear();
         defaultPaper = presets.defaultPaper();
-        papers.putAll(presets.overrides());
+        for (int index = 0; index < sheets.size(); index++) {
+            sheets.get(index).paper = presets.overrides().get(index);
+        }
+    }
+
+    private NotebookSheet active() {
+        return sheets.get(current);
     }
 
     public Paper paper(int index) {
-        return papers.getOrDefault(index, defaultPaper);
+        return Objects.requireNonNullElse(sheets.get(index).paper, defaultPaper);
     }
 
     public void attachLayers(List<TiffLayers.Page> pages) {
-        layout = pages;
-        originals.clear();
-        placements.clear();
-        densePages.clear();
-        resolutions.clear();
-        backgrounds.clear();
-        for (int i = 0; i < pages.size(); i++) {
-            TiffLayers.Page layer = pages.get(i);
-            if (layer.resolution() != null) {
-                resolutions.put(i, layer.resolution());
-            }
-            if (layer.density() == NEW_PAGE_DENSITY) {
-                densePages.add(i);
-            }
-            if (layer.original() != 0) {
-                originals.put(i, new StoredPage(source, i, layer.original()));
-                placements.put(i, layer.placement());
-            }
-            long offset = layer.background();
-            if (offset != 0) {
-                backgrounds.put(i, new StoredPage(source, i, offset));
-            }
+        for (int index = 0; index < pages.size(); index++) {
+            NotebookSheet sheet = sheets.get(index);
+            TiffLayers.Page layer = pages.get(index);
+            sheet.resolution = layer.resolution();
+            sheet.density = layer.density() == NEW_PAGE_DENSITY ? NEW_PAGE_DENSITY : 1;
+            sheet.ink.stored = new StoredPage(source, index, layer.ink());
+            sheet.background.stored = directory(index, layer.background());
+            sheet.original.stored = directory(index, layer.original());
+            sheet.placement = Objects.requireNonNullElse(layer.placement(), ImagePlacement.FIT);
         }
+    }
+
+    private StoredPage directory(int index, long offset) {
+        return offset == 0 ? null : new StoredPage(source, index, offset);
     }
 
     public Paper defaultPaper() {
@@ -124,25 +119,23 @@ public final class Notebook implements AutoCloseable {
     }
 
     public StoredPage storedBackground(int index) {
-        return backgrounds.get(index);
+        return sheets.get(index).background.stored;
     }
 
     public BufferedImage cachedBackground(int index) {
-        return backgroundCache.get(index);
+        return sheets.get(index).background.image;
     }
 
     public BufferedImage readBackground(int index) throws IOException {
-        BufferedImage image = cachedBackground(index);
-        StoredPage stored = storedBackground(index);
-        return image == null && stored != null ? stored.read(0) : image;
+        return sheets.get(index).background.read();
     }
 
     public ImagePlacement placement(int index) {
-        return placements.getOrDefault(index, ImagePlacement.FIT);
+        return sheets.get(index).placement;
     }
 
     public BufferedImage readOriginal(int index) throws IOException {
-        StoredPage stored = originals.get(index);
+        StoredPage stored = sheets.get(index).original.stored;
         if (stored != null) {
             return stored.read(0);
         }
@@ -159,16 +152,33 @@ public final class Notebook implements AutoCloseable {
         if (original.getColorModel() instanceof java.awt.image.IndexColorModel palette && palette.hasAlpha()) {
             original = palette.convertToIntDiscrete(original.getRaster(), false);
         }
-        int index = append ? count : current;
         int width = append ? original.getWidth() : page.getWidth();
         int height = append ? original.getHeight() : page.getHeight();
         BufferedImage paper = PaperRenderer.fitImage(original, width, height);
-        stage(index, original, stagedOriginals);
-        if (append) {
-            appendBlank(width, height, NEW_PAGE_DENSITY, null);
+        NotebookSheet sheet = append ? new NotebookSheet() : active();
+        installImage(sheet, original, paper, append, NEW_PAGE_DENSITY, null, ImagePlacement.FIT);
+    }
+
+    private void installImage(NotebookSheet sheet, BufferedImage original, BufferedImage paper, boolean append,
+                              int density, PrintResolution resolution, ImagePlacement placement) throws IOException {
+        NotebookSheet.Layer prepared = new NotebookSheet.Layer();
+        prepared.change(original);
+        try {
+            prepared.stage(true);
+            prepared.image = null;
+            if (append) {
+                appendBlank(sheet, paper.getWidth(), paper.getHeight(), density, resolution);
+            }
+        } catch (IOException | RuntimeException failure) {
+            prepared.release();
+            throw failure;
         }
-        setImagePaper(paper);
-        originals.put(index, stagedOriginals.get(index));
+        sheet.original.release();
+        sheet.original = prepared;
+        sheet.paper = Paper.IMAGE;
+        sheet.placement = placement;
+        sheet.background.change(paper);
+        modified = true;
     }
 
     public void adjustImage(BufferedImage original, ImagePlacement placement) throws IOException {
@@ -179,13 +189,14 @@ public final class Notebook implements AutoCloseable {
             return;
         }
         BufferedImage rendered = PaperRenderer.renderImage(original, page.getWidth(), page.getHeight(), placement);
-        if (!originals.containsKey(current)) {
-            stage(current, original, stagedOriginals);
-            originals.put(current, stagedOriginals.get(current));
+        NotebookSheet sheet = active();
+        if (sheet.original.stored == null) {
+            sheet.original.change(original);
+            sheet.original.stage(true);
+            sheet.original.image = null;
         }
-        placements.put(current, placement);
-        backgrounds.remove(current);
-        backgroundCache.put(current, rendered);
+        sheet.placement = placement;
+        sheet.background.change(rendered);
         modified = true;
     }
 
@@ -193,11 +204,9 @@ public final class Notebook implements AutoCloseable {
         if (image.getWidth() != page.getWidth() || image.getHeight() != page.getHeight()) {
             throw new IllegalArgumentException("Background must match the sheet dimensions");
         }
-        originals.remove(current);
-        placements.remove(current);
-        papers.put(current, Paper.IMAGE);
-        backgrounds.remove(current);
-        backgroundCache.put(current, image);
+        active().clearPaper();
+        active().paper = Paper.IMAGE;
+        active().background.change(image);
         modified = true;
     }
 
@@ -205,14 +214,9 @@ public final class Notebook implements AutoCloseable {
         if (preset == Paper.IMAGE) {
             throw new IllegalArgumentException("An image is specific to its sheet");
         }
-        boolean changed = defaultPaper != preset || papers.values().stream().anyMatch(paper -> paper != preset);
-        if (changed) {
+        if (defaultPaper != preset || sheets.stream().anyMatch(sheet -> sheet.paper != null && sheet.paper != preset)) {
             defaultPaper = preset;
-            originals.clear();
-            placements.clear();
-            papers.clear();
-            backgrounds.clear();
-            backgroundCache.clear();
+            sheets.forEach(NotebookSheet::clearPaper);
             modified = true;
         }
     }
@@ -222,17 +226,15 @@ public final class Notebook implements AutoCloseable {
             throw new IllegalArgumentException("Use setImagePaper to supply the background");
         }
         if (paper(index) != preset) {
-            originals.remove(index);
-            placements.remove(index);
-            papers.put(index, preset);
-            backgrounds.remove(index);
-            backgroundCache.remove(index);
+            NotebookSheet sheet = sheets.get(index);
+            sheet.clearPaper();
+            sheet.paper = preset;
             modified = true;
         }
     }
 
     public BufferedImage cachedPage(int index) {
-        return cache.get(index);
+        return sheets.get(index).ink.image;
     }
 
     public BufferedImage page() {
@@ -240,7 +242,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     public int pageCount() {
-        return count;
+        return sheets.size();
     }
 
     public int currentIndex() {
@@ -248,9 +250,8 @@ public final class Notebook implements AutoCloseable {
     }
 
     public boolean isModified() {
-        return modified || gesture != null || histories.values()
-                .stream()
-                .anyMatch(history -> history.revision != history.saved);
+        return modified || gesture != null || !sheets.equals(savedOrder) || sheets.stream()
+                .anyMatch(sheet -> sheet.revision != sheet.saved);
     }
 
     public void draw(Point start, Point end, int width) {
@@ -275,11 +276,11 @@ public final class Notebook implements AutoCloseable {
         }
         if (RasterImages.isGray(page) && (pen.color().getRGB() & 0xffffff) != 0) {
             page = RasterImages.colorizeGray(page);
-            cache.put(current, page);
+            active().ink.change(page);
         } else if (page.getColorModel() instanceof java.awt.image.IndexColorModel
                 || (pen.isErasing() && page.getTransparency() != java.awt.Transparency.TRANSLUCENT)) {
             page = RasterImages.withAlpha(page);
-            cache.put(current, page);
+            active().ink.change(page);
         }
         boolean standalone = gesture == null;
         if (standalone) {
@@ -301,8 +302,7 @@ public final class Notebook implements AutoCloseable {
         }
         finishGesture();
         BufferedImage target = editableInk();
-        InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
-        InkHistory.Edit move = new InkHistory.Edit(history.revision, ++sequence);
+        InkEdit move = new InkEdit(active().revision, ++sequence);
         move.prepareMove(target, source, dx, dy);
         applyPreparedEdit(target, move);
     }
@@ -310,8 +310,7 @@ public final class Notebook implements AutoCloseable {
     public void clearInk() {
         finishGesture();
         BufferedImage target = editableInk();
-        InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
-        InkHistory.Edit clear = new InkHistory.Edit(history.revision, ++sequence);
+        InkEdit clear = new InkEdit(active().revision, ++sequence);
         clear.prepareClear(target);
         applyPreparedEdit(target, clear);
     }
@@ -324,19 +323,18 @@ public final class Notebook implements AutoCloseable {
         return page;
     }
 
-    private void applyPreparedEdit(BufferedImage target, InkHistory.Edit edit) {
+    private void applyPreparedEdit(BufferedImage target, InkEdit edit) {
         if (!edit.tiles.isEmpty()) {
             edit.apply(target, true);
             page = target;
-            cache.put(current, target);
+            active().ink.change(target);
             commitEdit(edit);
         }
     }
 
     public void beginGesture() {
         finishGesture();
-        InkHistory history = histories.computeIfAbsent(current, index -> new InkHistory());
-        gesture = new InkHistory.Edit(history.revision, ++sequence);
+        gesture = new InkEdit(active().revision, ++sequence);
     }
 
     public void finishGesture() {
@@ -349,71 +347,131 @@ public final class Notebook implements AutoCloseable {
         gesture = null;
     }
 
-    private void commitEdit(InkHistory.Edit edit) {
-        histories.get(current).commit(edit);
-        dirty.add(current);
-        // Even a move larger than the normal budget must remain undoable in one step.
-        long limit = Math.max(HISTORY_LIMIT, histories.get(current).undo.peekLast() == edit ? edit.bytes : 0);
-        while (historyBytes() > limit) {
-            histories.values()
-                     .stream()
-                     .filter(history -> history.undo.peekLast() != edit || history.undo.size() > 1)
-                     .filter(history -> history.bytes > 0)
-                     .max(java.util.Comparator.comparingLong(history -> history.bytes))
-                     .orElseThrow()
-                     .trim();
+    private void commitEdit(InkEdit edit) {
+        NotebookSheet sheet = active();
+        sheet.ink.change(page);
+        sheet.revision = edit.after;
+        if (edit.oversized) {
+            redo.clear();
+            undo.removeIf(step -> step.sheet() == sheet && !step.deletion());
+        } else {
+            remember(new Step(sheet, edit, -1));
         }
     }
 
-    long historyBytes() {
-        return histories.values()
-                        .stream()
-                        .mapToLong(history -> history.bytes)
-                        .sum();
+    private void remember(Step step) {
+        redo.clear();
+        undo.addLast(step);
+        if (undo.size() > HISTORY_DEPTH) {
+            Step expired = undo.removeFirst();
+            if (expired.deletion()) {
+                Thread.ofPlatform().name("deleted-sheet-cleanup").daemon(false).start(expired.sheet()::release);
+            }
+        }
     }
 
     public boolean canUndo() {
-        InkHistory history = histories.get(current);
-        return history != null && !history.undo.isEmpty();
+        return !undo.isEmpty();
     }
 
     public boolean canRedo() {
-        InkHistory history = histories.get(current);
-        return history != null && !history.redo.isEmpty();
+        return !redo.isEmpty();
     }
 
-    public void undo() {
-        finishGesture();
-        if (canUndo()) {
-            InkHistory history = histories.get(current);
-            InkHistory.Edit edit = history.undo.removeLast();
-            edit.apply(page, false);
-            history.redo.addLast(edit);
-            history.revision = edit.before;
-            dirty.add(current);
+    /** Applies an ink step without I/O. Other steps require navigation on the file worker. */
+    public boolean replayActiveInk(boolean forward) {
+        Deque<Step> from = forward ? redo : undo;
+        Step step = from.peekLast();
+        if (step == null) {
+            return true;
         }
+        if (step.deletion() || step.sheet() != active()) {
+            return false;
+        }
+        step.ink().apply(page, forward);
+        active().ink.change(page);
+        active().revision = forward ? step.ink().after : step.ink().before;
+        from.removeLast();
+        (forward ? undo : redo).addLast(step);
+        return true;
     }
 
-    public void redo() {
+    public void undo() throws IOException {
+        replay(false);
+    }
+
+    public void redo() throws IOException {
+        replay(true);
+    }
+
+    private void replay(boolean forward) throws IOException {
         finishGesture();
-        if (!canRedo()) {
+        Deque<Step> from = forward ? redo : undo;
+        Step step = from.peekLast();
+        if (step == null) {
             return;
         }
-        InkHistory history = histories.get(current);
-        InkHistory.Edit edit = history.redo.removeLast();
-        edit.apply(page, true);
-        history.undo.addLast(edit);
-        history.revision = edit.after;
-        dirty.add(current);
+        NotebookSheet sheet = step.sheet();
+        if (!step.deletion()) {
+            if (sheet != active()) {
+                select(sheets.indexOf(sheet));
+            }
+            replayActiveInk(forward);
+            return;
+        }
+        if (forward) {
+            removeSheet(sheets.indexOf(sheet));
+        } else {
+            restoreSheet(step);
+        }
+        from.removeLast();
+        (forward ? undo : redo).addLast(step);
+    }
+
+    private void restoreSheet(Step step) throws IOException {
+        NotebookSheet sheet = step.sheet();
+        int index = step.removedIndex();
+        BufferedImage ink = sheet.ink.read();
+        BufferedImage background = sheet.background.read();
+        sheets.add(index, sheet);
+        try {
+            activate(index, ink);
+        } catch (IOException failure) {
+            sheets.remove(index);
+            throw failure;
+        }
+        sheet.background.image = background;
+        warmNeighbors();
+    }
+
+    public void deletePage(int index) throws IOException {
+        NotebookSheet sheet = sheets.get(index);
+        removeSheet(index);
+        remember(new Step(sheet, null, index));
+    }
+
+    private void removeSheet(int index) throws IOException {
+        if (sheets.size() == 1) {
+            throw new IllegalStateException("The notebook must contain at least one page.");
+        }
+        finishGesture();
+        NotebookSheet sheet = sheets.get(index);
+        Paper preset = paper(index);
+        sheet.ink.stage(true);
+        sheet.background.stage(true);
+        sheet.original.stage(true);
+        int neighbor = index + 1 < sheets.size() ? index + 1 : index - 1;
+        select(neighbor);
+        sheets.remove(index);
+        current = Math.min(index, sheets.size() - 1);
+        sheet.paper = preset;
+        cached.remove(sheet);
+        sheet.ink.image = null;
+        sheet.background.image = null;
     }
 
     public BufferedImage readPage(int index) throws IOException {
-        Objects.checkIndex(index, count);
-        BufferedImage image = cache.get(index);
-        if (image != null) {
-            return image;
-        }
-        return storedPage(index).read(0);
+        return sheets.get(index).ink.read();
     }
 
     public record StoredPage(Path file, int index, long offset) {
@@ -427,11 +485,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     public StoredPage storedPage(int index) {
-        StoredPage temporary = staged.get(index);
-        if (temporary != null) {
-            return temporary;
-        }
-        return new StoredPage(source, index, layout.get(index).ink());
+        return sheets.get(index).ink.stored;
     }
 
     public void select(int index) throws IOException {
@@ -439,7 +493,7 @@ public final class Notebook implements AutoCloseable {
         BufferedImage background = readBackground(index);
         activate(index, next);
         if (background != null) {
-            backgroundCache.put(index, background);
+            active().background.image = background;
         }
         warmNeighbors();
     }
@@ -474,16 +528,12 @@ public final class Notebook implements AutoCloseable {
             paper = PaperRenderer.renderImage(original, width, height, placement);
         }
 
-        stage(count, original, stagedOriginals);
-        appendBlank(width, height, density(current) * factor, resolution(current));
-        setImagePaper(paper);
-        originals.put(current, stagedOriginals.get(current));
-        placements.put(current, placement);
+        installImage(new NotebookSheet(), original, paper, true, density(current) * factor, resolution(current), placement);
     }
 
     public void append() throws IOException {
         int factor = appendFactor();
-        appendBlank(page.getWidth() * factor, page.getHeight() * factor, density(current) * factor, resolution(current));
+        appendBlank(new NotebookSheet(), page.getWidth() * factor, page.getHeight() * factor, density(current) * factor, resolution(current));
     }
 
     private int appendFactor() throws IOException {
@@ -499,73 +549,57 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void append(SheetSize size) throws IOException {
-        appendBlank(size.width(), size.height(), NEW_PAGE_DENSITY, PrintResolution.dpi(size.dpi()));
+        appendBlank(new NotebookSheet(), size.width(), size.height(), NEW_PAGE_DENSITY, PrintResolution.dpi(size.dpi()));
     }
 
-    private void appendBlank(int width, int height, int density, PrintResolution resolution) throws IOException {
+    private void appendBlank(NotebookSheet sheet, int width, int height, int density, PrintResolution resolution) throws IOException {
         BufferedImage blank = RasterImages.blank(width, height);
-        activate(count, blank);
-        if (density == NEW_PAGE_DENSITY) {
-            densePages.add(current);
+        sheet.density = density;
+        sheet.resolution = resolution;
+        sheets.add(sheet);
+        int index = sheets.size() - 1;
+        try {
+            activate(index, blank);
+        } catch (IOException failure) {
+            sheets.removeLast();
+            throw failure;
         }
-        if (resolution != null) {
-            resolutions.put(current, resolution);
-        }
-        count++;
-        dirty.add(current);
-        modified = true;
     }
 
     private void activate(int index, BufferedImage next) throws IOException {
         finishGesture();
-        for (int cached : Set.copyOf(cache.keySet())) {
-            if (Math.abs(cached - index) <= 1) {
-                continue;
-            }
-            if (dirty.contains(cached)) {
-                stage(cached, cache.get(cached), staged);
-                dirty.remove(cached);
-            }
-            if (paper(cached) == Paper.IMAGE && !backgrounds.containsKey(cached)) {
-                stage(cached, backgroundCache.get(cached), stagedBackgrounds);
-                backgrounds.put(cached, stagedBackgrounds.get(cached));
-            }
+        List<NotebookSheet> neighbors = sheets.subList(Math.max(0, index - 1), Math.min(sheets.size(), index + 2));
+        Set<NotebookSheet> evicted = new HashSet<>(cached);
+        evicted.removeAll(neighbors);
+        for (NotebookSheet sheet : evicted) {
+            sheet.ink.stage(false);
+            sheet.background.stage(false);
         }
-        backgroundCache.keySet().removeIf(cached -> Math.abs(cached - index) > 1);
-        cache.keySet().removeIf(cached -> Math.abs(cached - index) > 1);
-        cache.put(index, next);
+        for (NotebookSheet sheet : evicted) {
+            sheet.ink.image = null;
+            sheet.background.image = null;
+        }
+        cached.removeAll(evicted);
         current = index;
         page = next;
+        active().ink.image = next;
+        cached.add(active());
     }
 
     public void warmNeighbors() {
         for (int neighbor : new int[]{current - 1, current + 1}) {
-            if (neighbor >= 0 && neighbor < count && !cache.containsKey(neighbor)) {
+            if (neighbor >= 0 && neighbor < sheets.size() && cachedPage(neighbor) == null) {
                 try {
                     BufferedImage image = readPage(neighbor);
                     BufferedImage background = readBackground(neighbor);
-                    cache.put(neighbor, image);
-                    if (background != null) {
-                        backgroundCache.put(neighbor, background);
-                    }
+                    NotebookSheet sheet = sheets.get(neighbor);
+                    sheet.ink.image = image;
+                    sheet.background.image = background;
+                    cached.add(sheet);
                 } catch (IOException ignored) {
                     // An unreadable neighbor is reported if the user selects it.
                 }
             }
-        }
-    }
-
-    private void stage(int index, BufferedImage image, Map<Integer, StoredPage> storage) throws IOException {
-        StoredPage previous = storage.get(index);
-        Path file = previous == null ? Files.createTempFile("yonaka-page-", ".tif") : previous.file();
-        try {
-            long offset = TiffWriter.stageRaster(image, file);
-            storage.put(index, new StoredPage(file, 0, offset));
-        } catch (IOException | RuntimeException failure) {
-            if (previous == null) {
-                Files.deleteIfExists(file);
-            }
-            throw failure;
         }
     }
 
@@ -575,34 +609,22 @@ public final class Notebook implements AutoCloseable {
 
     public void savedTo(Path target, List<TiffLayers.Page> pages) {
         finishGesture();
-        histories.values().forEach(history -> history.saved = history.revision);
         source = target;
         attachLayers(pages);
-        dirty.clear();
-        modified = false;
-        clearStaging();
-    }
-
-    private void clearStaging() {
-        clearStaging(staged);
-        clearStaging(stagedBackgrounds);
-        clearStaging(stagedOriginals);
-    }
-
-    private void clearStaging(Map<Integer, StoredPage> storage) {
-        for (StoredPage entry : storage.values()) {
-            Path file = entry.file();
-            try {
-                Files.deleteIfExists(file);
-            } catch (IOException failure) {
-                file.toFile().deleteOnExit();
-            }
+        savedOrder = List.copyOf(sheets);
+        for (NotebookSheet sheet : sheets) {
+            sheet.saved = sheet.revision;
+            sheet.release();
         }
-        storage.clear();
+        modified = false;
     }
 
     @Override
     public void close() {
-        clearStaging();
+        sheets.forEach(NotebookSheet::release);
+        undo.stream()
+            .filter(Step::deletion)
+            .map(Step::sheet)
+            .forEach(NotebookSheet::release);
     }
 }

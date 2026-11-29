@@ -53,7 +53,7 @@ class MoveInkTest {
     }
 
     @Test
-    void restoresOpaqueSixteenBitInkInOneStep() {
+    void restoresOpaqueSixteenBitInkInOneStep() throws Exception {
         BufferedImage gray = new BufferedImage(5, 3, BufferedImage.TYPE_USHORT_GRAY);
         gray.getRaster().setSample(1, 1, 0, 12345);
         try (Notebook notebook = new Notebook(gray)) {
@@ -68,7 +68,7 @@ class MoveInkTest {
     }
 
     @Test
-    void ignoresEmptyAndStationarySelectionsAndRestoresFullyClippedInk() {
+    void ignoresEmptyAndStationarySelectionsAndRestoresFullyClippedInk() throws Exception {
         try (Notebook notebook = Notebook.blank(10, 10)) {
             Rectangle source = new Rectangle(2, 2, 4, 4);
             notebook.moveInk(source, 4, 0);
@@ -84,7 +84,7 @@ class MoveInkTest {
     }
 
     @Test
-    void aMoveLargerThanTheHistoryBudgetCanStillBeUndoneAndRedone() {
+    void aMoveLargerThanTheHistoryBudgetCanStillBeUndoneAndRedone() throws Exception {
         BufferedImage image = new BufferedImage(2048, 2080, BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D graphics = image.createGraphics();
         try {
@@ -95,7 +95,7 @@ class MoveInkTest {
         }
         try (Notebook notebook = new Notebook(image)) {
             notebook.moveInk(image.getRaster().getBounds(), 0, -image.getHeight());
-            assertTrue(notebook.historyBytes() > Notebook.HISTORY_LIMIT);
+            assertTrue((long) image.getWidth() * image.getHeight() * 8 > Notebook.INK_EDIT_LIMIT);
             assertEquals(0, image.getRGB(2047, 2079));
             notebook.undo();
             assertEquals(Color.BLUE.getRGB(), image.getRGB(2047, 2079));

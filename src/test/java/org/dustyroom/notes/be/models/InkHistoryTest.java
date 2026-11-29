@@ -13,7 +13,7 @@ class InkHistoryTest {
     private final Point dot = new Point(5, 5);
 
     @Test
-    void eachSheetKeepsItsBranchAcrossSaveAndEviction(@TempDir Path directory) throws Exception {
+    void historyFollowsTimeAcrossPagesSaveAndEviction(@TempDir Path directory) throws Exception {
         try (Notebook notebook = Notebook.blank(48, 64)) {
             notebook.draw(dot, dot, 4);
             int ink = notebook.page().getRGB(5, 5);
@@ -22,9 +22,10 @@ class InkHistoryTest {
             notebook.append();
             assertNull(notebook.cachedPage(0));
             NotebookDocuments.save(notebook, directory.resolve("three.tif"), true);
-            assertFalse(notebook.canUndo());
+            assertTrue(notebook.canUndo());
             notebook.select(0);
             notebook.undo();
+            assertEquals(1, notebook.currentIndex());
             assertEquals(0, notebook.page().getRGB(5, 5));
             assertTrue(notebook.isModified());
             notebook.redo();
@@ -36,14 +37,13 @@ class InkHistoryTest {
             notebook.draw(new Point(20, 20), new Point(25, 25), 4);
             assertFalse(notebook.canRedo());
             notebook.select(0);
-            assertTrue(notebook.canRedo());
-            notebook.redo();
+            assertFalse(notebook.canRedo());
             assertTrue(notebook.isModified());
         }
     }
 
     @Test
-    void undoRestoresNativeGraySamplesAndKeepsPaperChanges() {
+    void undoRestoresNativeGraySamplesAndKeepsPaperChanges() throws Exception {
         BufferedImage gray = new BufferedImage(64, 64, BufferedImage.TYPE_USHORT_GRAY);
         gray.getRaster().setSample(5, 5, 0, 12345);
         try (Notebook notebook = new Notebook(gray)) {
@@ -62,7 +62,7 @@ class InkHistoryTest {
     }
 
     @Test
-    void clearingAnOpaqueImportedPageRestoresExactSamplesWithUndo() {
+    void clearingAnOpaqueImportedPageRestoresExactSamplesWithUndo() throws Exception {
         BufferedImage gray = new BufferedImage(37, 39, BufferedImage.TYPE_USHORT_GRAY);
         gray.getRaster().setSample(36, 38, 0, 12345);
         try (Notebook notebook = new Notebook(gray)) {
@@ -75,7 +75,7 @@ class InkHistoryTest {
     }
 
     @Test
-    void oversizedClearPreservesPixelsAndRevision() {
+    void oversizedClearPreservesPixelsAndRevision() throws Exception {
         BufferedImage opaque = new BufferedImage(2100, 2100, BufferedImage.TYPE_INT_RGB);
         try (Notebook notebook = new Notebook(opaque)) {
             assertThrows(IllegalStateException.class, notebook::clearInk);
@@ -86,20 +86,19 @@ class InkHistoryTest {
     }
 
     @Test
-    void trimmingKeepsRecentStepsAndDoesNotMistakeAnEvictedRevisionForTheSavePoint() {
+    void trimmingKeepsRecentStepsAndDoesNotMistakeAnEvictedRevisionForTheSavePoint() throws Exception {
         try (Notebook notebook = Notebook.blank(480, 640)) {
             Point end = new Point(850, 1170);
             for (int step = 0; step < 36; step++) {
                 notebook.draw(dot, end, 4);
                 notebook.erase(dot, end, 6);
-                assertTrue(notebook.historyBytes() <= Notebook.HISTORY_LIMIT);
             }
             int retained = 0;
             while (notebook.canUndo()) {
                 notebook.undo();
                 retained++;
             }
-            assertTrue(retained > 0 && retained < 72);
+            assertEquals(5, retained);
             assertTrue(notebook.isModified());
             for (int step = 0; step < retained; step++) {
                 notebook.redo();
@@ -109,7 +108,7 @@ class InkHistoryTest {
     }
 
     @Test
-    void erasingEmptyInkPreservesRedo() {
+    void erasingEmptyInkPreservesRedo() throws Exception {
         try (Notebook notebook = Notebook.blank(32, 32)) {
             notebook.draw(dot, dot, 4);
             notebook.undo();

@@ -47,11 +47,15 @@ final class PageMenu extends JMenu {
                 error.accept(I18n.text("page.limit"));
             }
         });
+        addSeparator();
+        JMenuItem delete = add(UiText.item("page.delete"));
+        delete.addActionListener(event -> files.deletePage(page.notebook().currentIndex()));
         Runnable sync = () -> {
             Paper active = page.notebook().paper(page.notebook().currentIndex());
             styles.get(active).setSelected(true);
             adjust.setEnabled(active == Paper.IMAGE);
             apply.setEnabled(active != Paper.IMAGE);
+            delete.setEnabled(files.isEnabled() && page.notebook().pageCount() > 1);
             setEnabled(files.isEnabled());
         };
         page.addPropertyChangeListener("page", event -> sync.run());

@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
+import java.awt.event.MouseEvent;
+import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
@@ -15,7 +17,7 @@ import org.dustyroom.notes.be.services.PaperRenderer;
 final class PageSidebar extends JPanel {
     private static final int SIZE = 84;
     private final PageCanvas canvas;
-    private final JList<Integer> pages = new JList<>();
+    private final JList<Integer> pages;
     private final JButton append = new JButton("+");
     private final JLabel position;
     private final Map<Integer, Icon> previews = new HashMap<>();
@@ -28,12 +30,35 @@ final class PageSidebar extends JPanel {
         super(new BorderLayout());
         this.canvas = canvas;
         this.position = position;
+        pages = new ThumbnailList(files);
+        pages.setToolTipText("");
         pages.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         pages.setFixedCellHeight(112);
         pages.setFixedCellWidth(110);
         UiText.accessible(pages, "page.pages");
         pages.setCellRenderer((list, number, index, selected, focus) -> {
-            JLabel cell = new JLabel(number.toString(), previews.get(index), SwingConstants.CENTER);
+            JLabel cell = new JLabel(number.toString(), previews.get(index), SwingConstants.CENTER) {
+                @Override
+                protected void paintComponent(Graphics graphics) {
+                    super.paintComponent(graphics);
+                    Rectangle button = trashBounds(new Rectangle(0, 0, getWidth(), getHeight()));
+                    Graphics2D pen = (Graphics2D) graphics.create();
+                    try {
+                        pen.translate(button.x, button.y);
+                        pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        pen.setColor(list.isEnabled() && list.getModel().getSize() > 1
+                                ? list.getForeground() : UIManager.getColor("Label.disabledForeground"));
+                        pen.setStroke(new BasicStroke(1.5f));
+                        pen.drawRoundRect(7, 8, 10, 12, 2, 2);
+                        pen.drawLine(5, 6, 19, 6);
+                        pen.drawLine(10, 4, 14, 4);
+                        pen.drawLine(10, 11, 10, 17);
+                        pen.drawLine(14, 11, 14, 17);
+                    } finally {
+                        pen.dispose();
+                    }
+                }
+            };
             cell.setHorizontalTextPosition(SwingConstants.CENTER);
             cell.setVerticalTextPosition(SwingConstants.BOTTOM);
             cell.setForeground(list.getForeground());
@@ -77,6 +102,62 @@ final class PageSidebar extends JPanel {
         refresh();
     }
 
+    private static Rectangle trashBounds(Rectangle cell) {
+        return new Rectangle(cell.x + 3, cell.y + cell.height - 26, 24, 24);
+    }
+
+    private static final class ThumbnailList extends JList<Integer> {
+        private final NotebookFiles files;
+        private int pressed = -1;
+
+        ThumbnailList(NotebookFiles files) {
+            this.files = files;
+        }
+
+        private int trashAt(Point point) {
+            int index = locationToIndex(point);
+            if (index >= 0 && trashBounds(getCellBounds(index, index)).contains(point)) {
+                return index;
+            }
+            return -1;
+        }
+
+        @Override
+        public String getToolTipText(MouseEvent event) {
+            int index = trashAt(event.getPoint());
+            return index < 0 ? null : I18n.text("page.deleteNumber", index + 1);
+        }
+
+        @Override
+        protected void processMouseEvent(MouseEvent event) {
+            if (SwingUtilities.isLeftMouseButton(event)) {
+                int index = trashAt(event.getPoint());
+                if (event.getID() == MouseEvent.MOUSE_PRESSED) {
+                    pressed = index;
+                }
+                if (event.getID() == MouseEvent.MOUSE_RELEASED && pressed >= 0) {
+                    int target = pressed;
+                    pressed = -1;
+                    if (isEnabled() && target == index) {
+                        files.deletePage(target);
+                    }
+                    return;
+                }
+                if (index >= 0) {
+                    return;
+                }
+            }
+            super.processMouseEvent(event);
+        }
+
+        @Override
+        protected void processMouseMotionEvent(MouseEvent event) {
+            if (pressed < 0) {
+                super.processMouseMotionEvent(event);
+            }
+        }
+    }
+
     private void refresh() {
         if (!canvas.isEnabled()) {
             return;
@@ -90,6 +171,8 @@ final class PageSidebar extends JPanel {
             }
             int count = notebook.pageCount();
             if (pages.getModel().getSize() != count) {
+                previews.clear();
+                generation++;
                 pages.setModel(new AbstractListModel<>() {
                     public int getSize() { return count; }
                     public Integer getElementAt(int index) { return index + 1; }
@@ -99,6 +182,15 @@ final class PageSidebar extends JPanel {
             pages.setSelectedIndex(index);
             pages.ensureIndexIsVisible(index);
             UiText.text(position, "page.position", index + 1, count);
+            for (int neighbor : new int[]{index - 1, index + 1}) {
+                if (neighbor >= 0 && neighbor < count && !previews.containsKey(neighbor)) {
+                    BufferedImage ink = notebook.cachedPage(neighbor);
+                    if (ink != null) {
+                        setPreview(neighbor, icon(ink, notebook.cachedBackground(neighbor), notebook.paper(neighbor),
+                                notebook.density(neighbor), ink.getWidth(), ink.getHeight()));
+                    }
+                }
+            }
             updateActivePreview();
         } finally {
             updating = false;

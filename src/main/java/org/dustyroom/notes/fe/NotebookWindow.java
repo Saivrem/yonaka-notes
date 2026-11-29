@@ -18,6 +18,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.awt.Taskbar;
 import java.awt.Image;
+import java.awt.image.BaseMultiResolutionImage;
 import java.util.Objects;
 import javax.swing.ImageIcon;
 import java.awt.event.InputEvent;
@@ -39,6 +40,9 @@ import javax.swing.WindowConstants;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 public final class NotebookWindow {
+    private static final Image BRAND_IMAGE = new ImageIcon(Objects.requireNonNull(
+            NotebookWindow.class.getResource("/org/dustyroom/notes/branding/yonaka-notes.png"))).getImage();
+
     private NotebookWindow() {
     }
 
@@ -48,9 +52,9 @@ public final class NotebookWindow {
     }
 
     static ImageIcon applicationIcon(int size) {
-        ImageIcon icon = new ImageIcon(Objects.requireNonNull(
-                NotebookWindow.class.getResource("/org/dustyroom/notes/branding/yonaka-notes.png")));
-        return new ImageIcon(icon.getImage().getScaledInstance(size, size, Image.SCALE_SMOOTH));
+        Image standard = BRAND_IMAGE.getScaledInstance(size, size, Image.SCALE_SMOOTH);
+        Image retina = BRAND_IMAGE.getScaledInstance(size * 2, size * 2, Image.SCALE_SMOOTH);
+        return new ImageIcon(new BaseMultiResolutionImage(standard, retina, BRAND_IMAGE));
     }
 
     public static void open() {
@@ -61,10 +65,9 @@ public final class NotebookWindow {
         Appearance appearance = new Appearance();
         appearance.start();
         JFrame window = new JFrame("Yonaka Notes");
-        Image icon = applicationIcon(256).getImage();
-        window.setIconImage(icon);
+        window.setIconImage(BRAND_IMAGE);
         if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
-            Taskbar.getTaskbar().setIconImage(icon);
+            Taskbar.getTaskbar().setIconImage(BRAND_IMAGE);
         }
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         JRootPane root = window.getRootPane();

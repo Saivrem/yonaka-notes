@@ -15,6 +15,7 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.utils.RasterImages;
+import java.awt.image.MultiResolutionImage;
 import javax.swing.ImageIcon;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,6 +28,8 @@ class NotebookWindowTest {
         ImageIcon icon = NotebookWindow.applicationIcon(64);
         assertEquals(64, icon.getIconWidth());
         assertEquals(64, icon.getIconHeight());
+        MultiResolutionImage image = assertInstanceOf(MultiResolutionImage.class, icon.getImage());
+        assertEquals(128, new ImageIcon(image.getResolutionVariant(128, 128)).getIconWidth());
     }
 
     @Test

@@ -4,6 +4,9 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.HierarchyBoundsAdapter;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -35,7 +38,7 @@ final class HomeCards extends JPanel implements Scrollable {
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
             String name = entry.title();
             String summary = entry.details() == null ? "" : entry.details().info().description();
-            JButton body = grid ? new CoverButton() : new JButton();
+            JButton body = new JButton();
             body.setLayout(new BorderLayout(12, 4));
             body.setContentAreaFilled(false);
             body.setBorderPainted(false);
@@ -54,7 +57,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 caption.setHorizontalAlignment(SwingConstants.CENTER);
                 caption.setText("<html><div style='text-align:center;width:116px'>" + escaped + "</div></html>");
                 if (!summary.isBlank()) {
-                    body.setToolTipText(summary);
+                    attachDescription(body, cover, summary);
                 }
             } else {
                 caption.setText("<html>" + escaped + "</html>");
@@ -106,52 +109,68 @@ final class HomeCards extends JPanel implements Scrollable {
         repaint();
     }
 
-    private static final class CoverButton extends JButton {
-        @Override
-        public Point getToolTipLocation(MouseEvent event) {
-            Container card = getParent();
-            JComponent collection = (JComponent) card.getParent();
-            Rectangle view = collection.getVisibleRect();
-            int width = card.getWidth();
-            int x = card.getX() + width;
-            int y = Math.max(card.getY(), view.y);
-            if (x + width > view.x + view.width) {
-                x = card.getX() - width;
-                if (x < view.x) {
-                    x = card.getX();
-                    y = card.getY() + card.getHeight();
+    private static void attachDescription(JButton button, JLabel cover, String summary) {
+        button.getAccessibleContext().setAccessibleDescription(summary);
+        JTextArea note = new JTextArea(summary) {
+            @Override public boolean contains(int x, int y) {
+                return false;
+            }
+        };
+        note.setEditable(false);
+        note.setFocusable(false);
+        note.setLineWrap(true);
+        note.setWrapStyleWord(true);
+        note.setBackground(UIManager.getColor("ToolTip.background"));
+        note.setForeground(UIManager.getColor("ToolTip.foreground"));
+        note.setFont(UIManager.getFont("ToolTip.font"));
+        note.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
+                BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+        cover.setLayout(null);
+        cover.add(note);
+        note.setVisible(false);
+
+        Timer delay = new Timer(1000, event -> {
+            int width = cover.getWidth() - 8;
+            if (width <= 0 || !button.isEnabled() || button.getModel().isPressed()) {
+                return;
+            }
+            note.setSize(width, Short.MAX_VALUE);
+            int height = Math.min(note.getPreferredSize().height, cover.getHeight() - 8);
+            if (height > 0) {
+                note.setBounds(4, cover.getHeight() - height - 4, width, height);
+                note.setVisible(true);
+            }
+        });
+        delay.setRepeats(false);
+        Runnable dismiss = () -> {
+            delay.stop();
+            note.setVisible(false);
+        };
+        MouseAdapter hover = new MouseAdapter() {
+            @Override public void mouseMoved(MouseEvent event) {
+                dismiss.run();
+                if (button.isEnabled()) {
+                    delay.restart();
                 }
             }
-            return SwingUtilities.convertPoint(collection, x, y, this);
-        }
 
-        @Override
-        public JToolTip createToolTip() {
-            JToolTip tip = new JToolTip() {
-                @Override protected void paintComponent(Graphics graphics) {
-                    graphics.setColor(getBackground());
-                    graphics.fillRect(0, 0, getWidth(), getHeight());
-                }
-            };
-            tip.putClientProperty("html.disable", true);
-            tip.setComponent(this);
-            tip.setLayout(new BorderLayout());
-            JTextArea text = new JTextArea(getToolTipText());
-            text.setEditable(false);
-            text.setLineWrap(true);
-            text.setWrapStyleWord(true);
-            text.setFont(tip.getFont());
-            text.setBackground(tip.getBackground());
-            text.setForeground(tip.getForeground());
-            text.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
-            tip.add(text);
-            int width = getParent().getWidth();
-            Insets border = tip.getInsets();
-            text.setSize(Math.max(1, width - border.left - border.right), Short.MAX_VALUE);
-            int height = text.getPreferredSize().height + border.top + border.bottom;
-            tip.setPreferredSize(new Dimension(width, Math.min(height, getParent().getHeight())));
-            return tip;
-        }
+            @Override public void mouseEntered(MouseEvent event) { mouseMoved(event); }
+            @Override public void mouseExited(MouseEvent event) { dismiss.run(); }
+            @Override public void mousePressed(MouseEvent event) { dismiss.run(); }
+            @Override public void mouseDragged(MouseEvent event) { dismiss.run(); }
+        };
+        button.addMouseListener(hover);
+        button.addMouseMotionListener(hover);
+        button.addPropertyChangeListener("enabled", event -> dismiss.run());
+        button.addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !button.isShowing()) {
+                dismiss.run();
+            }
+        });
+        button.addHierarchyBoundsListener(new HierarchyBoundsAdapter() {
+            @Override public void ancestorMoved(HierarchyEvent event) { dismiss.run(); }
+            @Override public void ancestorResized(HierarchyEvent event) { dismiss.run(); }
+        });
     }
 
     void restoreFocus(Path path) {

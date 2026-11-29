@@ -6,6 +6,8 @@ import java.awt.Component;
 import java.util.List;
 import java.util.UUID;
 import javax.swing.AbstractButton;
+import javax.swing.JTextArea;
+import java.awt.event.MouseEvent;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
@@ -133,22 +135,6 @@ class HomePanelTest {
             Point rightEdge = SwingUtilities.convertPoint(right, 0, right.getHeight(), cards);
             assertTrue(leftEdge.x < rightEdge.x);
             assertEquals(leftEdge.y, rightEdge.y);
-            assertTrue(button(cards, second.title()).getToolTipText().contains("Portable notes"));
-            AbstractButton firstCover = button(cards, first.title());
-            AbstractButton secondCover = button(cards, second.title());
-            Container firstCard = firstCover.getParent();
-            Container secondCard = secondCover.getParent();
-            int width = firstCard.getWidth();
-            assertEquals(width, firstCover.createToolTip().getPreferredSize().width);
-            assertEquals(new Point(width, 0), SwingUtilities.convertPoint(firstCover,
-                    firstCover.getToolTipLocation(null), firstCard));
-            assertEquals(new Point(-width, 0), SwingUtilities.convertPoint(secondCover,
-                    secondCover.getToolTipLocation(null), secondCard));
-            cards.setSize(140, 300);
-            layout(cards);
-            assertEquals(140, firstCover.createToolTip().getPreferredSize().width);
-            assertEquals(new Point(0, firstCard.getHeight()), SwingUtilities.convertPoint(firstCover,
-                    firstCover.getToolTipLocation(null), firstCard));
             right.doClick(0);
             assertEquals(second, inspected.get());
             assertNull(opened.get());
@@ -156,6 +142,43 @@ class HomePanelTest {
             assertEquals(first, opened.get());
             return null;
         });
+    }
+
+    @Test
+    void stationaryHoverShowsDescriptionInsideCoverAndMovementDismissesIt() throws Exception {
+        AbstractButton cover = edt(() -> {
+            HomeCards cards = new HomeCards();
+            Entry entry = entry(UUID.randomUUID(), "Travel");
+            cards.display(List.of(entry), true, ignored -> {}, ignored -> {});
+            cards.setSize(150, 300);
+            layout(cards);
+            return button(cards, entry.title());
+        });
+        JTextArea note = edt(() -> EditorComponents.find(cover, JTextArea.class));
+        edt(() -> {
+            hover(cover, MouseEvent.MOUSE_ENTERED);
+            assertFalse(note.isVisible());
+            return null;
+        });
+        until(note::isVisible);
+        edt(() -> {
+            assertEquals("Portable notes", note.getText());
+            assertTrue(cover.contains(SwingUtilities.convertPoint(note, 0, 0, cover)));
+            assertTrue(cover.contains(SwingUtilities.convertPoint(note, note.getWidth()-1, note.getHeight()-1, cover)));
+            hover(cover, MouseEvent.MOUSE_MOVED);
+            assertFalse(note.isVisible());
+            return null;
+        });
+        until(note::isVisible);
+        edt(() -> {
+            hover(cover, MouseEvent.MOUSE_EXITED);
+            assertFalse(note.isVisible());
+            return null;
+        });
+    }
+
+    private static void hover(AbstractButton button, int id) {
+        button.dispatchEvent(new MouseEvent(button, id, System.currentTimeMillis(), 0, 20, 20, 0, false));
     }
 
     private static Entry entry(UUID id, String name) {

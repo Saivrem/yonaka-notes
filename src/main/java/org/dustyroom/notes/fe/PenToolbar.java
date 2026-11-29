@@ -24,6 +24,18 @@ final class PenToolbar extends JPanel {
 
         WidthSlider width = new WidthSlider(page);
         tools.add(width);
+
+        JButton clear = new JButton(new ClearInkIcon());
+        EditorButton.size(clear);
+        UiText.tooltip(clear, "page.clear");
+        UiText.accessible(clear, "page.clear");
+        clear.addActionListener(event -> page.clearInk());
+        tools.add(clear);
+        Runnable updateClear = () -> clear.setEnabled(page.isEnabled() && files.isEnabled());
+        files.addPropertyChangeListener("enabled", event -> updateClear.run());
+        page.addPropertyChangeListener("enabled", event -> updateClear.run());
+        updateClear.run();
+
         JPanel paper = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 3));
         PaperPicker preset = new PaperPicker(page, files);
         JLabel label = UiText.label("paper.preset");

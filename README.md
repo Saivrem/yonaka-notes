@@ -50,7 +50,7 @@ Use **Edit → Undo** or **Redo**, or the undo and redo buttons beside zoom at t
 
 Choose **Page → Delete Page** to remove the active sheet, or click the trash icon at the bottom right of a thumbnail to remove that sheet. The following sheet becomes active, or the preceding one when deleting the last sheet. A notebook always keeps at least one sheet.
 
-Use **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. Undo and Redo share a 64 MiB memory target per notebook. Older ink edits are written to temporary files in the background when needed, including a single edit larger than the target.
+Use the **Clear page ink** button (sheet and eraser) beside the pen width slider or choose **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. Undo and Redo share a 64 MiB memory target per notebook. Older ink edits are written to temporary files in the background when needed, including a single edit larger than the target.
 
 Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.
 

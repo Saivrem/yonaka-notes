@@ -14,7 +14,7 @@
       <stop offset=".75" stop-color="#f7ab37"/><stop offset="1" stop-color="#ffcf70"/>
     </linearGradient>
   </defs>
-  <rect x="51" y="52" width="1150" height="1150" rx="257" fill="url(#night)"/>
+  <rect id="night-tile" x="51" y="52" width="1150" height="1150" rx="257" fill="url(#night)"/>
   <path fill="url(#fold)" d="M324 1031 Q572 901 732 857 Q880 814 884 595 Q806 698 687 745 Q582 777 324 1031Z"/>
   <path fill="url(#paper)" d="M324 1031 Q419 696 395 491 C469 416 578 419 654 350 Q700 312 744 250 Q754 236 769 245 L963 366 Q981 376 971 393 Q885 533 884 597 C878 675 808 710 730 739 C625 777 506 912 324 1031Z"/>
   <path fill="#111427" d="M324 1031 L548 660 A44 44 0 1 1 568 670Z"/>

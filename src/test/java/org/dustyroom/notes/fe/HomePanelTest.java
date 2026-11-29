@@ -1,6 +1,8 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.BorderLayout;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Container;
 import java.awt.Component;
 import java.util.List;
@@ -18,6 +20,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
 import javax.swing.JTextField;
@@ -77,12 +80,13 @@ class HomePanelTest {
         AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, () -> {
+            NotebookFiles files = NotebookWindow.installEditor(root, new Appearance(),
+                    new RecentNotebooks(directory.resolve("home.db")), () -> {
                 openRequests.incrementAndGet();
                 return null;
             }, destination::get, error::set,
                     answer::get, () -> fail("Unexpected quit"));
-            return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
+            return NotebookWindow.installHome(root, files,
                     () -> directory, error::set);
         });
         try {
@@ -144,7 +148,15 @@ class HomePanelTest {
             assertEquals(NotebookCover.PAGE, TiffReader.details(path).info().cover());
             edt(() -> {
                 assertEquals(path.getFileName().toString(), button(home, "notebook.tiff").getAccessibleContext().getAccessibleName());
-                button(home, "Details · notebook.tiff").doClick(0);
+                AbstractButton details = button(home, "Details · notebook.tiff");
+                details.doClick(0);
+                layout(home);
+                JComponent layers = (JComponent) ((BorderLayout) home.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+                Container inspector = findLabel(home, "Notebook details").getParent();
+                Rectangle panel = SwingUtilities.convertRectangle(inspector.getParent(), inspector.getBounds(), layers);
+                Rectangle trigger = SwingUtilities.convertRectangle(details.getParent(), details.getBounds(), layers);
+                assertTrue(trigger.intersects(panel));
+                assertFalse(layers.isOptimizedDrawingEnabled(), "Repainting a card must account for the overlapping inspector");
                 assertTrue(EditorComponents.find(home, JTextField.class).isEditable());
                 button(home, "Close").doClick(0);
                 button(home, "List").doClick(0);

@@ -26,9 +26,20 @@ class LocalSettingsTest {
         paper.set(id, 0, Paper.DOTS);
         Path home = directory.resolve("home.sqlite3");
         try (Connection connection = SqliteUtils.connect(home); Statement sql = connection.createStatement()) {
-            sql.execute("CREATE TABLE recent (path TEXT)");
-            sql.execute("INSERT INTO recent VALUES ('note.tif')");
+            sql.execute("""
+                    CREATE TABLE recent (path TEXT PRIMARY KEY, uuid TEXT NOT NULL,
+                                         cover BLOB NOT NULL, opened INTEGER NOT NULL)
+                    """);
+            sql.execute("INSERT INTO recent VALUES ('note.tif', 'old-id', x'00', 1)");
         }
+        RecentNotebooks recent = new RecentNotebooks(home);
+        assertEquals(0, recent.savedPage(id));
+        recent.savePage(id, 4);
+        assertEquals(4, new RecentNotebooks(home).savedPage(id));
+        try (Connection connection = SqliteUtils.connect(home); Statement sql = connection.createStatement()) {
+            sql.execute("INSERT OR REPLACE INTO recent VALUES ('note.tif', 'old-id', x'00', 2)");
+        }
+        assertEquals(4, recent.savedPage(id));
         List<String> files = List.of("note.tif", "draft.tif", "draft-source.tif",
                 "backgrounds/guide.png", "translations/custom.json");
         for (String file : files) {
@@ -41,6 +52,7 @@ class LocalSettingsTest {
         prefs.put("language", "ja-JP");
         prefs.put("notebookFolder", "custom");
         LocalSettings.reset(database, prefs);
+        assertEquals(0, recent.savedPage(id));
         assertEquals(0, prefs.keys().length);
         assertNull(paper.findImport("old-tiff"));
         assertEquals(Paper.PLAIN, paper.load(id).defaultPaper());

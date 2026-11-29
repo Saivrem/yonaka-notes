@@ -105,7 +105,9 @@ final class PageCanvas extends JComponent {
     }
 
     void setPenColor(Color color) {
+        Color previous = penColor();
         colors.put(tool, color);
+        firePropertyChange("penColor", previous, color);
     }
 
     void setOpacity(int percent) {

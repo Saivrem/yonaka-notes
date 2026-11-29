@@ -24,6 +24,16 @@ final class PenToolbar extends JPanel {
 
         WidthSlider width = new WidthSlider(page);
         tools.add(width);
+        JButton color = new JButton();
+        EditorButton.size(color);
+        tools.add(color);
+        Runnable chooseColor = () -> {
+            Color selected = InkColorPanel.choose(this, page.penColor());
+            if (selected != null) {
+                page.setPenColor(selected);
+            }
+        };
+        color.addActionListener(event -> chooseColor.run());
 
         JButton clear = new JButton(new ClearInkIcon());
         EditorButton.size(clear);
@@ -47,12 +57,7 @@ final class PenToolbar extends JPanel {
         addColor(page, "ink.black", Color.BLACK);
         addColor(page, "ink.red", new Color(159, 66, 58));
         addColor(page, "ink.blue", new Color(65, 102, 151));
-        ink.add(UiText.item("ink.custom")).addActionListener(event -> {
-            Color selected = JColorChooser.showDialog(this, I18n.text("ink.custom"), page.penColor(), false);
-            if (selected != null) {
-                page.setPenColor(selected);
-            }
-        });
+        ink.add(UiText.item("ink.custom")).addActionListener(event -> chooseColor.run());
         ink.add(UiText.item("ink.opacity")).addActionListener(event -> {
             JSpinner value = new JSpinner(new SpinnerNumberModel(page.opacity(), 0, page.tool().maximumOpacity, 1));
             if (JOptionPane.showConfirmDialog(this, value, I18n.text("ink.percent"), JOptionPane.OK_CANCEL_OPTION)
@@ -73,7 +78,14 @@ final class PenToolbar extends JPanel {
             });
             width.setEnabled(!page.selecting() && page.isEnabled());
             width.repaint();
-            ink.setEnabled(width.isEnabled() && tool != DrawingTool.ERASER);
+            ink.setEnabled(width.isEnabled() && files.isEnabled() && tool != DrawingTool.ERASER);
+            color.setEnabled(ink.isEnabled());
+            Color current = page.penColor();
+            color.setIcon(new InkSwatch(current));
+            String hex = "#%06X".formatted(current.getRGB() & 0xffffff);
+            UiText.tooltip(color, "ink.currentColor", hex);
+            UiText.bind(color, "accessible", button ->
+                    button.getAccessibleContext().setAccessibleName(I18n.text("ink.currentColor", hex)));
             select.setEnabled(page.isEnabled());
             picker.setEnabled(page.isEnabled());
             choices.forEach((choice, item) -> item.setSelected(!page.selecting() && choice == tool));
@@ -94,6 +106,8 @@ final class PenToolbar extends JPanel {
             page.selectInk();
             refresh.run();
         });
+        files.addPropertyChangeListener("enabled", event -> refresh.run());
+        page.addPropertyChangeListener("penColor", event -> refresh.run());
         page.addPropertyChangeListener("enabled", event -> refresh.run());
         refresh.run();
     }

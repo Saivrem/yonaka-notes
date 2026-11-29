@@ -15,6 +15,7 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.utils.RasterImages;
 import java.awt.image.MultiResolutionImage;
 import javax.swing.ImageIcon;
@@ -107,6 +108,29 @@ class NotebookWindowTest {
             assertSame(loaded.get(), currentPage(root));
             assertNull(error.get());
         });
+    }
+
+    @Test
+    void opensExternalFileAfterStartupDraftCheck(@TempDir Path directory) throws Exception {
+        Path path = directory.resolve("夜 notes.TIFF");
+        ImageIO.write(RasterImages.filled(7, 3, Color.GREEN), "TIFF", path.toFile());
+        CountDownLatch opened = new CountDownLatch(1);
+        JRootPane root = new JRootPane();
+        try (NotebookDraft draft = new NotebookDraft(directory)) {
+            SwingUtilities.invokeAndWait(() -> {
+                NotebookFiles files = NotebookWindow.installEditor(root, () -> fail("Unexpected chooser"),
+                        () -> null, message -> fail(message), () -> NotebookFiles.Decision.CANCEL, () -> {});
+                files.addPropertyChangeListener("documentOpened", event -> {
+                    assertEquals(path, ((NotebookFiles.Document) event.getNewValue()).path());
+                    opened.countDown();
+                });
+                files.startDraft(draft);
+                assertFalse(files.isEnabled());
+                files.requestOpen(path);
+            });
+            assertTrue(opened.await(10, TimeUnit.SECONDS));
+            SwingUtilities.invokeAndWait(() -> assertEquals(Color.GREEN.getRGB(), currentPage(root).getRGB(6, 2)));
+        }
     }
 
     @Test

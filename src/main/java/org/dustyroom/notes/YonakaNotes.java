@@ -9,8 +9,8 @@ public final class YonakaNotes {
     private YonakaNotes() {
     }
 
-    static void main() {
+    static void main(String[] args) {
         Appearance.loadLanguage();
-        SwingUtilities.invokeLater(NotebookWindow::open);
+        SwingUtilities.invokeLater(() -> NotebookWindow.open(args));
     }
 }

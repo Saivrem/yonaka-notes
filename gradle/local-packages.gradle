@@ -96,9 +96,15 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
             dependsOn imageTask
             doFirst { commandLine 'plutil', '-replace', 'CFBundleShortVersionString', '-string', versionText, image.get().file('Contents/Info.plist').asFile }
         }
+        def tiff = tasks.register('registerMacTiffEditor', Exec) {
+            dependsOn marketingVersion
+            def types = groovy.json.JsonOutput.toJson([[CFBundleTypeName: 'TIFF', CFBundleTypeRole: 'Editor',
+                    LSHandlerRank: 'Alternate', LSItemContentTypes: ['public.tiff']]])
+            commandLine 'plutil', '-replace', 'CFBundleDocumentTypes', '-json', types, image.get().file('Contents/Info.plist').asFile
+        }
         def sign = tasks.register('packageMacApp', Exec) {
             group = 'distribution'
-            dependsOn marketingVersion
+            dependsOn tiff
             doFirst { commandLine 'codesign', '--force', '--deep', '--sign', '-', image.get().asFile }
         }
         verify.configure { dependsOn sign }
@@ -116,9 +122,27 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
                 args += win ? ['--win-per-user-install', '--win-menu', '--win-shortcut',
                                '--win-upgrade-uuid','8b5619ee-4522-42a6-a043-af93995b7b31'] :
                               ['--linux-package-name','yonaka-notes','--linux-shortcut','--linux-menu-group','Graphics']
-                if (!win) {
+                if (win) {
+                    // Extend the toolchain's own WiX template with optional Open With registry entries.
+                    def resources = folder.get().dir('msi-resources').asFile
+                    def module = jdk.get().metadata.installationPath.file('jmods/jdk.jpackage.jmod').asFile
+                    def template = new java.util.zip.ZipFile(module).withCloseable { archive ->
+                        def entry = archive.getEntry('classes/jdk/jpackage/internal/resources/main.wxs')
+                        archive.getInputStream(entry).getText('UTF-8')
+                    }
+                    if (!template.contains('</Feature>')) throw new GradleException('Missing WiX installer feature')
+                    resources.mkdirs()
+                    def registration = file('packaging/windows/tiff.wxi').absolutePath
+                    template = template.replace('</Feature>', '<ComponentRef Id="TiffOpenWith"/></Feature>')
+                    new File(resources, 'main.wxs').setText(template.replace('</Wix>', "<?include \"${registration}\" ?></Wix>"), 'UTF-8')
+                    args += ['--resource-dir', resources]
+                } else {
                     // jpackage resolves desktop shortcut resources by launcher name when reusing an app image.
                     def resources = folder.get().dir('desktop-resources').asFile
+                    project.copy {
+                        from('packaging/linux/Yonaka Notes.desktop')
+                        into(resources)
+                    }
                     project.copy {
                         from(icon)
                         into(resources)

@@ -85,6 +85,8 @@ jobs:
           trap 'hdiutil detach "$mount"' EXIT
           contents="$mount/Yonaka Notes.app/Contents"
           unzip -p "$contents"/app/*-all.jar META-INF/LICENSE | cmp LICENSE -
+          test "$(plutil -extract CFBundleDocumentTypes.0.LSItemContentTypes.0 raw "$contents/Info.plist")" = public.tiff
+          test "$(plutil -extract CFBundleDocumentTypes.0.LSHandlerRank raw "$contents/Info.plist")" = Alternate
           icon=$(plutil -extract CFBundleIconFile raw "$contents/Info.plist")
           cmp packaging/branding/yonaka-notes.icns "$contents/Resources/${icon%.icns}.icns"
       - name: Check icon and license inside DEB
@@ -94,6 +96,8 @@ jobs:
           jar=$(find build/extracted-deb -name '*-all.jar' -print -quit)
           unzip -p "$jar" META-INF/LICENSE | cmp LICENSE -
           launcher=$(find build/extracted-deb -name '*.desktop' -print -quit)
+          grep -Fx 'MimeType=image/tiff;' "$launcher"
+          grep -E '^Exec=.* %f$' "$launcher"
           icon=$(sed -n 's/^Icon=//p' "$launcher")
           test -n "$icon"
           cmp src/main/resources/org/dustyroom/notes/branding/yonaka-notes.png "build/extracted-deb$icon"
@@ -102,6 +106,18 @@ jobs:
         shell: pwsh
         run: |
           $msi = (Get-Item build/packages/windows/msi/*.msi).FullName
+          $setup = Start-Process msiexec -Wait -PassThru -ArgumentList "/i `"$msi`" /qn"
+          if ($setup.ExitCode -ne 0) { throw "MSI installation failed ($($setup.ExitCode))" }
+          $classes = 'HKCU:\Software\Classes'
+          foreach ($ext in '.tif', '.tiff') {
+            if ((Get-Item "$classes\$ext\OpenWithProgids").GetValueNames() -notcontains 'YonakaNotes.Tiff') {
+              throw "Missing Open With registration for $ext"
+            }
+          }
+          $command = (Get-Item "$classes\YonakaNotes.Tiff\shell\open\command").GetValue('')
+          if ($command -notmatch '^"([^"]+Yonaka Notes\.exe)" "%1"$' -or !(Test-Path $Matches[1])) {
+            throw "Invalid TIFF open command: $command"
+          }
           $dest = Join-Path $PWD 'build/extracted-msi'
           $install = Start-Process msiexec -Wait -PassThru -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$dest`""
           if ($install.ExitCode -ne 0) { throw "MSI extraction failed ($($install.ExitCode))" }

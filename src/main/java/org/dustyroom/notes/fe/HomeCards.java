@@ -33,7 +33,7 @@ final class HomeCards extends JPanel implements Scrollable {
             JPanel card = new JPanel(new BorderLayout(8, 4));
             card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
-            String name = entry.missing() ? I18n.text("home.missing", entry.title()) : entry.title();
+            String name = entry.title();
             String summary = entry.details() == null ? "" : entry.details().info().description();
             JButton body = grid ? new CoverButton() : new JButton();
             body.setLayout(new BorderLayout(12, 4));

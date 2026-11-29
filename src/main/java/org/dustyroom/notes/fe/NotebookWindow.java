@@ -4,7 +4,6 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import org.dustyroom.notes.be.models.NotebookInfo;
 import java.awt.Container;
 import java.awt.Component;
 import java.util.Arrays;
@@ -64,7 +63,6 @@ public final class NotebookWindow {
             settings.addActionListener(event -> appearance.choose(window));
         }
         installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
-                () -> NotebookFiles.chooseFile(root, false),
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
         window.addWindowListener(new WindowAdapter() {
             @Override
@@ -90,12 +88,12 @@ public final class NotebookWindow {
     }
 
     static HomePanel installHome(JRootPane root, NotebookFiles files, RecentNotebooks store,
-                                 Supplier<Path> locate, Consumer<String> error) {
+                                 Consumer<String> error) {
         Container editor = root.getContentPane();
         PageSidebar sidebar = (PageSidebar) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.WEST);
         JButton back = UiText.button("home.back");
         sidebar.add(back, BorderLayout.NORTH);
-        HomePanel home = new HomePanel(files, store, locate, error);
+        HomePanel home = new HomePanel(files, store, error);
         files.attachHome(home);
         CardLayout layout = new CardLayout();
         JPanel screens = new JPanel(layout);
@@ -147,7 +145,7 @@ public final class NotebookWindow {
     }
 
     static NotebookFiles installEditor(JRootPane root, Appearance appearance) {
-        return installEditor(root, appearance, () -> CoverPicker.prompt(root), () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
+        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("file.title"), JOptionPane.ERROR_MESSAGE),
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }
@@ -165,14 +163,14 @@ public final class NotebookWindow {
 
     static NotebookFiles installEditor(JRootPane root, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                                        Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
-        return installEditor(root, new Appearance(), () -> CoverPicker.prompt(root), chooseOpen, chooseSave, showError, confirm, quit);
+        return installEditor(root, new Appearance(), chooseOpen, chooseSave, showError, confirm, quit);
     }
 
-    static NotebookFiles installEditor(JRootPane root, Appearance appearance, Supplier<NotebookInfo> newDetails, Supplier<Path> chooseOpen,
+    private static NotebookFiles installEditor(JRootPane root, Appearance appearance, Supplier<Path> chooseOpen,
                                                Supplier<Path> chooseSave, Consumer<String> showError,
                                                Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
-        NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, quit, newDetails);
+        NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, quit);
         JLabel position = new JLabel("", JLabel.TRAILING);
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);

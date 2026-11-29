@@ -1,13 +1,10 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.util.EnumMap;
 import javax.swing.*;
-import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.NotebookCover;
-import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.fe.i18n.UiText;
 
 final class CoverPicker extends JPanel {
@@ -51,23 +48,5 @@ final class CoverPicker extends JPanel {
         for (JToggleButton button : buttons.values()) {
             button.setEnabled(enabled);
         }
-    }
-
-    static NotebookInfo prompt(Component parent) {
-        JPanel fields = new JPanel();
-        fields.setLayout(new BoxLayout(fields, BoxLayout.Y_AXIS));
-        JTextField title = new JTextField(28);
-        JTextArea description = new JTextArea(4, 28);
-        description.setLineWrap(true);
-        description.setWrapStyleWord(true);
-        CoverPicker covers = new CoverPicker(() -> {});
-        covers.select(NotebookCover.INDIGO);
-        HomePanel.addField(fields, "home.name", title, title);
-        HomePanel.addField(fields, "home.description", description, new JScrollPane(description));
-        HomePanel.addField(fields, "cover.label", covers, covers);
-        String[] options = {I18n.text("cover.create"), I18n.text("ui.cancel")};
-        int result = JOptionPane.showOptionDialog(parent, fields, I18n.text("file.new"),
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
-        return result == 0 ? new NotebookInfo(null, title.getText(), description.getText(), covers.selected()) : null;
     }
 }

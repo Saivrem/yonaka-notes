@@ -34,32 +34,22 @@ class HomePanelTest {
         AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, new Appearance(),
-                    () -> new NotebookInfo(null, "", "Notes", NotebookCover.FOREST), () -> null, destination::get, error::set,
+            NotebookFiles files = NotebookWindow.installEditor(root, () -> null, destination::get, error::set,
                     answer::get, () -> fail("Unexpected quit"));
             return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
-                    () -> null, error::set);
+                    error::set);
         });
         try {
             edt(() -> {
                 assertTrue(home.isVisible());
                 assertFalse(root.getJMenuBar().getMenu(0).getItem(2).isEnabled());
                 button(home, "New Notebook").doClick(0);
+                assertFalse(home.isVisible());
+                button(root.getContentPane(), "← Home").doClick(0);
                 assertTrue(home.isVisible());
-                destination.set(directory.resolve("absent/file.tiff"));
+                assertFalse(Files.exists(path));
+                assertFalse(Files.exists(directory.resolve("home.db")));
                 button(home, "New Notebook").doClick(0);
-                return null;
-            });
-            until(() -> error.get() != null);
-            edt(() -> {
-                assertTrue(home.isVisible());
-                destination.set(path);
-                button(home, "New Notebook").doClick(0);
-                return null;
-            });
-            until(() -> !home.isVisible());
-            assertEquals(NotebookCover.FOREST, TiffReader.details(path).info().cover());
-            edt(() -> {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.setSize(canvas.getPreferredSize());
                 Point dot = new Point(10, 10);
@@ -69,12 +59,23 @@ class HomePanelTest {
                 assertFalse(home.isVisible());
                 assertTrue(canvas.notebook().isModified());
                 answer.set(NotebookFiles.Decision.SAVE);
+                button(root.getContentPane(), "← Home").doClick(0);
+                assertFalse(home.isVisible());
+                assertTrue(canvas.notebook().isModified());
+                destination.set(directory.resolve("absent/file.tiff"));
+                button(root.getContentPane(), "← Home").doClick(0);
+                return null;
+            });
+            until(() -> error.get() != null);
+            edt(() -> {
+                assertFalse(home.isVisible());
                 destination.set(path);
                 button(root.getContentPane(), "← Home").doClick(0);
                 return null;
             });
             until(() -> home.isVisible() && button(home, "List").isEnabled()
                     && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
+            assertEquals(NotebookCover.PAGE, TiffReader.details(path).info().cover());
             edt(() -> {
                 assertEquals(path.getFileName().toString(), button(home, "notebook.tiff").getAccessibleContext().getAccessibleName());
                 button(home, "Details · notebook.tiff").doClick(0);
@@ -159,7 +160,7 @@ class HomePanelTest {
 
     private static Entry entry(UUID id, String name) {
         NotebookInfo info = new NotebookInfo(id, name, "Portable notes");
-        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2), false);
+        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2));
     }
 
     private static void layout(Container parent) {

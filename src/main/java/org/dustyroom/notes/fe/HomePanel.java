@@ -12,7 +12,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -28,7 +27,6 @@ import org.dustyroom.notes.fe.i18n.UiText;
 final class HomePanel extends JPanel implements AutoCloseable {
     private final RecentNotebooks store;
     private final NotebookFiles files;
-    private final Supplier<Path> chooseFile;
     private final Consumer<String> error;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("home-files").factory());
@@ -77,11 +75,10 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private boolean loading;
     private int generation;
 
-    HomePanel(NotebookFiles files, RecentNotebooks store, Supplier<Path> chooseFile, Consumer<String> error) {
+    HomePanel(NotebookFiles files, RecentNotebooks store, Consumer<String> error) {
         super(new BorderLayout(16, 16));
         this.files = files;
         this.store = store;
-        this.chooseFile = chooseFile;
         this.error = error;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
         JLabel heading = new JLabel("Yonaka Notes");
@@ -185,7 +182,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         description.getDocument().addDocumentListener(changes);
     }
 
-    static void addField(JPanel fields, String key, JComponent input, JComponent displayed) {
+    private static void addField(JPanel fields, String key, JComponent input, JComponent displayed) {
         JLabel label = UiText.label(key);
         label.setLabelFor(input);
         label.setAlignmentX(LEFT_ALIGNMENT);
@@ -298,7 +295,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
         } else {
             UiText.text(pages, "home.pages", entry.details().pages());
         }
-        UiText.text(open, entry != null && entry.missing() ? "home.locate" : "home.openBook");
         controls();
     }
 
@@ -365,15 +361,8 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     private void openSelected() {
-        if (selected == null || !files.isEnabled() || loading) return;
-        if (!selected.missing()) {
+        if (selected != null && files.isEnabled() && !loading) {
             files.open(selected.path());
-            return;
-        }
-        Path path = chooseFile.get();
-        if (path != null) {
-            Entry missing = selected;
-            busy(() -> { store.locate(missing, path); return null; }, ignored -> enter());
         }
     }
 
@@ -401,7 +390,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
             TiffInfoWriter.save(entry.path(), expected, replacement);
             BufferedImage cover = store.remember(entry.path(), replacement.id(), false);
             return new Entry(entry.path(), replacement.id(), cover,
-                    new TiffReader.Details(replacement, entry.details().pages()), false);
+                    new TiffReader.Details(replacement, entry.details().pages()));
         }, changed -> {
             entries.set(entries.indexOf(entry), changed);
             inspect(changed);

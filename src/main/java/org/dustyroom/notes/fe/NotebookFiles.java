@@ -10,7 +10,6 @@ import java.io.IOException;
 import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.ImagePlacement;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
@@ -62,11 +61,6 @@ final class NotebookFiles extends JMenu {
 
     NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                   Supplier<Decision> confirm, Runnable quit) {
-        this(page, chooseOpen, chooseSave, showError, confirm, quit, () -> CoverPicker.prompt(page));
-    }
-
-    NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
-                  Supplier<Decision> confirm, Runnable quit, Supplier<NotebookInfo> newDetails) {
         UiText.text(this, "menu.file");
         this.page = page;
         this.chooseSave = chooseSave;
@@ -88,10 +82,9 @@ final class NotebookFiles extends JMenu {
 
         int shortcut = NotebookWindow.menuShortcutMask();
         addItem("file.new", () -> leave(() -> {
-            NotebookInfo info = newDetails.get();
-            if (info != null) {
-                create(info, chooseSave.get());
-            }
+            replace(NotebookFactory.createBlank());
+            currentPath = null;
+            firePropertyChange("documentOpened", null, new Document(null, page.notebook().id()));
         })).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
         addItem("file.open", () -> open(chooseOpen.get()))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
@@ -245,32 +238,13 @@ final class NotebookFiles extends JMenu {
         return image;
     }
 
-    private void create(NotebookInfo info, Path path) {
-        if (path == null) {
-            return;
-        }
-        run("op.create", path, () -> {
-            Notebook book = NotebookFactory.createBlank();
-            try {
-                book.loadInfo(info);
-                NotebookDocuments.save(book, path, false);
-                return book;
-            } catch (IOException | RuntimeException failure) {
-                book.close();
-                throw failure;
-            }
-        }, book -> opened(path, book));
-    }
-
-    private void opened(Path path, Notebook notebook) {
-        replace(notebook);
-        currentPath = path;
-        firePropertyChange("documentOpened", null, new Document(path, notebook.id()));
-    }
-
     void open(Path path) {
         if (path != null && isEnabled()) {
-            leave(() -> run("op.open", path, () -> TiffReader.open(path, papers), notebook -> opened(path, notebook)));
+            leave(() -> run("op.open", path, () -> TiffReader.open(path, papers), notebook -> {
+                replace(notebook);
+                currentPath = path;
+                firePropertyChange("documentOpened", null, new Document(path, notebook.id()));
+            }));
         }
     }
 

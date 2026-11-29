@@ -67,9 +67,11 @@ class HomeNotebookTest {
     }
 
     @Test
-    void recentPathsRemainDistinctAndRelocatingAMissingFilePreservesItsRank() throws Exception {
+    void homeHidesMissingPathsAndReadsMovedAndRestoredNotebooks() throws Exception {
         Path first = directory.resolve("first.tif");
         Notebook book = Notebook.blank(8, 10);
+        NotebookInfo info = new NotebookInfo(book.id(), "Sketches", "Travel notes", NotebookCover.FOREST);
+        book.loadInfo(info);
         NotebookDocuments.save(book, first, false);
         Path copy = Files.copy(first, directory.resolve("duplicate.tif"));
         Path db = directory.resolve("profile/home.sqlite3");
@@ -81,12 +83,16 @@ class HomeNotebookTest {
         assertEquals(List.of(copy, first), entries.stream().map(RecentNotebooks.Entry::path).toList());
         assertNotNull(entries.getFirst().cover());
         Path moved = Files.move(first, directory.resolve("moved.tif"));
-        RecentNotebooks.Entry missing = recent.entries().getLast();
-        assertTrue(missing.missing());
-        Path different = directory.resolve("different.tif");
-        NotebookDocuments.save(Notebook.blank(8, 10), different, false);
-        assertThrows(IOException.class, () -> recent.locate(missing, different));
-        recent.locate(missing, moved);
-        assertEquals(List.of(copy, moved), recent.entries().stream().map(RecentNotebooks.Entry::path).toList());
+        assertEquals(List.of(copy), recent.entries().stream().map(RecentNotebooks.Entry::path).toList());
+        try (Notebook reopened = TiffReader.open(moved)) {
+            assertEquals(info, reopened.info());
+            recent.remember(moved, reopened.id(), true);
+        }
+        assertEquals(List.of(moved, copy), recent.entries().stream().map(RecentNotebooks.Entry::path).toList());
+        assertEquals(info, recent.entries().getFirst().details().info());
+
+        Files.move(moved, first);
+        assertEquals(List.of(copy, first), recent.entries().stream().map(RecentNotebooks.Entry::path).toList());
+        assertEquals(info, recent.entries().getLast().details().info());
     }
 }

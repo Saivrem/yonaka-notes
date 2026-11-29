@@ -20,7 +20,7 @@ public final class RecentNotebooks {
         this.database = database.toAbsolutePath();
     }
 
-    public record Entry(Path path, UUID id, BufferedImage cover, TiffReader.Details details, boolean missing) {
+    public record Entry(Path path, UUID id, BufferedImage cover, TiffReader.Details details) {
         public String title() {
             if (details != null && !details.info().title().isEmpty()) {
                 return details.info().title();
@@ -80,45 +80,25 @@ public final class RecentNotebooks {
              ResultSet rows = query.executeQuery("SELECT path,uuid,cover FROM recent ORDER BY opened DESC,rowid DESC")) {
             while (rows.next()) {
                 Path path = Path.of(rows.getString("path"));
-                boolean missing = Files.notExists(path);
-                TiffReader.Details details = null;
-                if (!missing) {
-                    try {
-                        details = TiffReader.details(path);
-                    } catch (IOException ignored) {
-                        // Keep unreadable entries visible. Opening reports the actual error.
+                if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
+                    continue;
+                }
+                TiffReader.Details details;
+                try {
+                    details = TiffReader.details(path);
+                } catch (IOException failure) {
+                    if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
+                        continue;
                     }
+                    // Keep a damaged TIFF visible so opening it can report the actual error.
+                    details = null;
                 }
                 BufferedImage cover = ImageIO.read(new ByteArrayInputStream(rows.getBytes("cover")));
-                entries.add(new Entry(path, UUID.fromString(rows.getString("uuid")), cover, details, missing));
+                entries.add(new Entry(path, UUID.fromString(rows.getString("uuid")), cover, details));
             }
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
         return List.copyOf(entries);
-    }
-
-    public void locate(Entry entry, Path replacement) throws IOException {
-        Path path = replacement.toAbsolutePath().normalize();
-        TiffReader.Details details = TiffReader.details(path);
-        UUID found = details.info().id();
-        if (!Files.notExists(entry.path()) || (found != null && !found.equals(entry.id()))) {
-            throw new IOException("The selected file does not match the missing notebook");
-        }
-        byte[] cover = png(thumbnail(path, details));
-        try (Connection connection = connect()) {
-            SqliteUtils.inTransaction(connection, () -> {
-                SqliteUtils.update(connection, """
-                        INSERT INTO recent(path,uuid,cover,opened)
-                        SELECT ?,uuid,?,opened FROM recent WHERE path=? AND uuid=?
-                        ON CONFLICT(path) DO UPDATE SET cover=excluded.cover, uuid=excluded.uuid,
-                            opened=max(recent.opened,excluded.opened)
-                        """, path.toString(), cover, entry.path().toString(), entry.id().toString());
-                SqliteUtils.update(connection, "DELETE FROM recent WHERE path=? AND uuid=?",
-                        entry.path().toString(), entry.id().toString());
-            });
-        } catch (SQLException failure) {
-            throw new IOException(failure);
-        }
     }
 }

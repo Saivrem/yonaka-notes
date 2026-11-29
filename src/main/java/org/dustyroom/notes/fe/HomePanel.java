@@ -24,6 +24,7 @@ import org.dustyroom.notes.be.io.TiffInfoWriter;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.NotebookCover;
+import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -255,11 +256,54 @@ final class HomePanel extends JPanel implements AutoCloseable {
                 loadPages(0);
                 close.requestFocusInWindow();
             }
-        });
+        }, entry -> remove(entry, false), this::confirmDelete);
         views.setVisible(!entries.isEmpty());
         scroll.setVisible(!entries.isEmpty());
         revalidate();
         repaint();
+    }
+
+    private void confirmDelete(Entry entry) {
+        if (!books.isEnabled()) {
+            return;
+        }
+        JButton cancel = UiText.button("ui.cancel");
+        JButton delete = UiText.button("home.deleteConfirm");
+        delete.setForeground(UIManager.getColor("Actions.Red"));
+        JLabel message = UiText.label("home.deleteWarning");
+        JTextArea path = new JTextArea(entry.path().toString(), 0, 36);
+        path.setEditable(false);
+        path.setLineWrap(true);
+        path.setOpaque(false);
+        JOptionPane pane = new JOptionPane(new Object[]{message, path}, JOptionPane.WARNING_MESSAGE,
+                JOptionPane.DEFAULT_OPTION, null, new Object[]{cancel, delete}, cancel);
+        JDialog dialog = pane.createDialog(this, I18n.text("home.deleteConfirm"));
+        UiText.bind(dialog, "title", target -> target.setTitle(I18n.text("home.deleteConfirm")));
+        cancel.addActionListener(event -> pane.setValue(cancel));
+        delete.addActionListener(event -> pane.setValue(delete));
+        dialog.getRootPane().setDefaultButton(cancel);
+        try {
+            dialog.setVisible(true);
+        } finally {
+            dialog.dispose();
+        }
+        if (pane.getValue() == delete) {
+            remove(entry, true);
+        }
+    }
+
+    private void remove(Entry entry, boolean fromDisk) {
+        if (!books.isEnabled()) {
+            return;
+        }
+        busy(() -> {
+            if (fromDisk) {
+                store.delete(entry, PaperStore.local());
+            } else {
+                store.hide(entry);
+            }
+            return null;
+        }, ignored -> enter());
     }
 
     private void showLibrary() {
@@ -449,7 +493,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         busy(() -> {
             TiffInfoWriter.save(entry.path(), expected, replacement);
             BufferedImage cover = store.remember(entry.path(), replacement.id(), false);
-            return new Entry(entry.path(), replacement.id(), cover,
+            return Entry.read(entry.path(), replacement.id(), cover,
                     new TiffReader.Details(replacement, entry.details().pages()));
         }, changed -> {
             entries.set(entries.indexOf(entry), changed);

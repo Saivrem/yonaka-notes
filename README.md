@@ -34,7 +34,7 @@ To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 | Add or switch pages | Click **+** under the thumbnails to add a sheet. Click a thumbnail to select it. |
 | Change the paper | Choose plain, ruled, grid or dots from **Background preset**, or import an image guide. |
 
-See the [notebook guide](docs/guide.md) for pen pressure, image guides, covers, drafts and TIFF layers.
+See the [notebook guide](docs/guide.md) for hiding or deleting notebooks, pen pressure, image guides, covers, drafts and TIFF layers.
 
 ## License
 

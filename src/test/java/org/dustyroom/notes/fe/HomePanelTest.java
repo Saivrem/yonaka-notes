@@ -8,6 +8,8 @@ import java.awt.Component;
 import java.util.List;
 import java.util.UUID;
 import javax.swing.AbstractButton;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import java.awt.event.MouseEvent;
 import org.dustyroom.notes.be.models.NotebookInfo;
@@ -201,7 +203,7 @@ class HomePanelTest {
             Entry second = entry(id, "A notebook title that wraps in grid view");
             AtomicReference<Entry> opened = new AtomicReference<>();
             AtomicReference<Entry> inspected = new AtomicReference<>();
-            cards.display(List.of(first, second), true, opened::set, inspected::set);
+            cards.display(List.of(first, second), true, opened::set, inspected::set, ignored -> {}, ignored -> {});
             cards.setSize(450, 300);
             layout(cards);
 
@@ -221,11 +223,40 @@ class HomePanelTest {
     }
 
     @Test
+    void bothLayoutsOfferHideFirstAndDeleteForTheSelectedCard() throws Exception {
+        edt(() -> {
+            HomeCards cards = new HomeCards();
+            Entry first = entry(UUID.randomUUID(), "First");
+            Entry second = entry(UUID.randomUUID(), "Second");
+            for (boolean grid : List.of(true, false)) {
+                AtomicReference<Entry> hidden = new AtomicReference<>();
+                AtomicReference<Entry> deleted = new AtomicReference<>();
+                cards.display(List.of(first, second), grid, ignored -> {}, ignored -> {}, hidden::set, deleted::set);
+                AbstractButton button = button(cards, "Remove notebook · Second");
+                JPopupMenu menu = button.getComponentPopupMenu();
+                JMenuItem hide = (JMenuItem) menu.getComponent(0);
+                JMenuItem delete = (JMenuItem) menu.getComponent(1);
+                assertEquals("Remove from Home", hide.getText());
+                assertEquals("Delete from disk…", delete.getText());
+                hide.doClick(0);
+                assertEquals(second, hidden.get());
+                assertNull(deleted.get());
+                delete.doClick(0);
+                assertEquals(second, deleted.get());
+                cards.setEnabled(false);
+                assertFalse(button.isEnabled());
+                cards.setEnabled(true);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void stationaryHoverShowsDescriptionInsideCoverAndMovementDismissesIt() throws Exception {
         AbstractButton cover = edt(() -> {
             HomeCards cards = new HomeCards();
             Entry entry = entry(UUID.randomUUID(), "Travel");
-            cards.display(List.of(entry), true, ignored -> {}, ignored -> {});
+            cards.display(List.of(entry), true, ignored -> {}, ignored -> {}, ignored -> {}, ignored -> {});
             cards.setSize(150, 300);
             layout(cards);
             return button(cards, entry.title());
@@ -259,7 +290,7 @@ class HomePanelTest {
 
     private static Entry entry(UUID id, String name) {
         NotebookInfo info = new NotebookInfo(id, name, "Portable notes");
-        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2));
+        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2), null);
     }
 
     private static void layout(Container parent) {

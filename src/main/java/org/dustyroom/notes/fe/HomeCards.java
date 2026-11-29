@@ -18,20 +18,23 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
 import org.dustyroom.notes.fe.i18n.UiText;
 
-/** Full-width rows and fixed-size tiles share the same two keyboard-accessible actions. */
+/** Full-width rows and fixed-size tiles share the same keyboard-accessible actions. */
 final class HomeCards extends JPanel implements Scrollable {
     private static final int WIDTH = 190;
     private static final int GAP = 10;
     private final Map<Path, JButton> detailButtons = new HashMap<>();
     private final Map<Path, JButton> openButtons = new HashMap<>();
+    private final Map<Path, JButton> removeButtons = new HashMap<>();
     private boolean detailsFocused;
     private boolean tiles;
 
-    void display(List<Entry> entries, boolean grid, Consumer<Entry> open, Consumer<Entry> details) {
+    void display(List<Entry> entries, boolean grid, Consumer<Entry> open, Consumer<Entry> details,
+                 Consumer<Entry> hide, Consumer<Entry> delete) {
         tiles = grid;
         removeAll();
         detailButtons.clear();
         openButtons.clear();
+        removeButtons.clear();
         for (Entry entry : entries) {
             JPanel card = new JPanel(new BorderLayout(8, 4));
             card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
@@ -95,12 +98,30 @@ final class HomeCards extends JPanel implements Scrollable {
             info.setEnabled(isEnabled());
             openButtons.put(entry.path(), body);
             detailButtons.put(entry.path(), info);
+            JButton remove = new JButton(new TrashIcon());
+            remove.setMargin(new Insets(0, 3, 0, 3));
+            UiText.tooltip(remove, "home.remove");
+            UiText.bind(remove, "accessible", target -> target.getAccessibleContext().setAccessibleName(
+                    I18n.text("home.remove") + " · " + name));
+            JPopupMenu menu = new JPopupMenu();
+            menu.add(UiText.item("home.hide")).addActionListener(event -> hide.accept(entry));
+            menu.add(UiText.item("home.delete")).addActionListener(event -> delete.accept(entry));
+            remove.setComponentPopupMenu(menu);
+            bind(remove, () -> {
+                menu.show(remove, 0, remove.getHeight());
+                MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{menu, menu.getSubElements()[0]});
+            });
+            remove.setEnabled(isEnabled());
+            removeButtons.put(entry.path(), remove);
+            JPanel actions = new JPanel(new BorderLayout(4, 0));
+            actions.add(info);
+            actions.add(remove, BorderLayout.LINE_END);
             card.add(body);
             if (grid) {
-                card.add(info, BorderLayout.SOUTH);
+                card.add(actions, BorderLayout.SOUTH);
             } else {
                 JPanel corner = new JPanel(new BorderLayout());
-                corner.add(info, BorderLayout.NORTH);
+                corner.add(actions, BorderLayout.NORTH);
                 card.add(corner, BorderLayout.EAST);
             }
             add(card);
@@ -187,6 +208,7 @@ final class HomeCards extends JPanel implements Scrollable {
         super.setEnabled(enabled);
         openButtons.values().forEach(button -> button.setEnabled(enabled));
         detailButtons.values().forEach(button -> button.setEnabled(enabled));
+        removeButtons.values().forEach(button -> button.setEnabled(enabled));
     }
 
     private static String escape(String text) {

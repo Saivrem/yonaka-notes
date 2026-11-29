@@ -43,7 +43,7 @@ class InkHistoryTest {
     }
 
     @Test
-    void undoRestoresNativeGraySamplesAndKeepsPaperChanges() throws Exception {
+    void undoRestoresNativeGraySamplesAndInheritedPaper() throws Exception {
         BufferedImage gray = new BufferedImage(64, 64, BufferedImage.TYPE_USHORT_GRAY);
         gray.getRaster().setSample(5, 5, 0, 12345);
         try (Notebook notebook = new Notebook(gray)) {
@@ -55,9 +55,10 @@ class InkHistoryTest {
             assertEquals(12345, notebook.page().getRaster().getSample(5, 5, 0));
             assertFalse(notebook.isModified());
             notebook.setPaper(0, Paper.DOTS);
-            notebook.redo();
+            assertFalse(notebook.canRedo());
             notebook.undo();
-            assertTrue(notebook.isModified());
+            assertEquals(Paper.PLAIN, notebook.paper(0));
+            assertFalse(notebook.isModified());
         }
     }
 

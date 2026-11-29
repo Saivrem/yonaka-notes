@@ -43,9 +43,9 @@ public final class Notebook implements AutoCloseable {
     private long sequence;
     private InkEdit gesture;
 
-    private record Step(NotebookSheet sheet, InkEdit ink, int removedIndex) {
+    private record Step(NotebookSheet sheet, InkEdit ink, PaperEdit paper, int removedIndex) {
         boolean deletion() {
-            return ink == null;
+            return removedIndex >= 0;
         }
     }
 
@@ -169,19 +169,21 @@ public final class Notebook implements AutoCloseable {
         int height = append ? original.getHeight() : page.getHeight();
         BufferedImage paper = PaperRenderer.fitImage(original, width, height);
         NotebookSheet sheet = append ? new NotebookSheet() : active();
-        installImage(sheet, original, paper, append, NEW_PAGE_DENSITY, null, ImagePlacement.FIT);
+        if (append) {
+            appendImageSheet(sheet, original, paper, NEW_PAGE_DENSITY, null, ImagePlacement.FIT);
+        } else {
+            changeImagePaper(paper, original);
+        }
     }
 
-    private void installImage(NotebookSheet sheet, BufferedImage original, BufferedImage paper, boolean append,
+    private void appendImageSheet(NotebookSheet sheet, BufferedImage original, BufferedImage paper,
                               int density, PrintResolution resolution, ImagePlacement placement) throws IOException {
         NotebookSheet.Layer prepared = new NotebookSheet.Layer();
         prepared.change(original);
         try {
             prepared.stage(true);
             prepared.image = null;
-            if (append) {
-                appendBlank(sheet, paper.getWidth(), paper.getHeight(), density, resolution);
-            }
+            appendBlank(sheet, paper.getWidth(), paper.getHeight(), density, resolution);
         } catch (IOException | RuntimeException failure) {
             prepared.release();
             throw failure;
@@ -213,14 +215,23 @@ public final class Notebook implements AutoCloseable {
         modified = true;
     }
 
-    public void setImagePaper(BufferedImage image) {
+    public void setImagePaper(BufferedImage image) throws IOException {
         if (image.getWidth() != page.getWidth() || image.getHeight() != page.getHeight()) {
             throw new IllegalArgumentException("Background must match the sheet dimensions");
         }
-        active().clearPaper();
-        active().paper = Paper.IMAGE;
-        active().background.change(image);
-        modified = true;
+        changeImagePaper(image, null);
+    }
+
+    private void changeImagePaper(BufferedImage rendered, BufferedImage original) throws IOException {
+        finishGesture();
+        PaperEdit edit = new PaperEdit(Paper.IMAGE, ++sequence);
+        try {
+            edit.image(rendered, original);
+        } catch (IOException | RuntimeException failure) {
+            edit.release();
+            throw failure;
+        }
+        changePaper(active(), edit);
     }
 
     public void applyPaper(Paper preset) {
@@ -234,16 +245,26 @@ public final class Notebook implements AutoCloseable {
         }
     }
 
-    public void setPaper(int index, Paper preset) {
+    public void setPaper(int index, Paper preset) throws IOException {
         if (preset == Paper.IMAGE) {
             throw new IllegalArgumentException("Use setImagePaper to supply the background");
         }
         if (paper(index) != preset) {
             NotebookSheet sheet = sheets.get(index);
-            sheet.clearPaper();
-            sheet.paper = preset;
-            modified = true;
+            finishGesture();
+            changePaper(sheet, new PaperEdit(preset, ++sequence));
         }
+    }
+
+    private void changePaper(NotebookSheet sheet, PaperEdit edit) throws IOException {
+        try {
+            BufferedImage rendered = edit.prepare(sheet);
+            edit.exchange(sheet, rendered);
+        } catch (IOException | RuntimeException failure) {
+            edit.release();
+            throw failure;
+        }
+        remember(new Step(sheet, null, edit, -1));
     }
 
     public BufferedImage cachedPage(int index) {
@@ -364,14 +385,12 @@ public final class Notebook implements AutoCloseable {
         NotebookSheet sheet = active();
         sheet.ink.change(page);
         sheet.revision = edit.after;
-        remember(new Step(sheet, edit, -1));
+        remember(new Step(sheet, edit, null, -1));
     }
 
     private void remember(Step step) {
         for (Step abandoned : redo) {
-            if (!abandoned.deletion()) {
-                abandoned.ink().discard(historyWorker);
-            }
+            discardEdit(abandoned);
         }
         redo.clear();
         undo.addLast(step);
@@ -380,7 +399,7 @@ public final class Notebook implements AutoCloseable {
             if (expired.deletion()) {
                 historyWorker.execute(expired.sheet()::release);
             } else {
-                expired.ink().discard(historyWorker);
+                discardEdit(expired);
             }
         }
 
@@ -388,7 +407,7 @@ public final class Notebook implements AutoCloseable {
         // promote staged rasters, so the combined budget is unchanged by replay.
         long resident = 64 * 1024; // Small history records, queues and archive descriptors.
         for (Step candidate : undo) {
-            if (!candidate.deletion()) {
+            if (candidate.ink() != null) {
                 resident += candidate.ink().plannedResidentBytes();
             }
         }
@@ -396,13 +415,21 @@ public final class Notebook implements AutoCloseable {
             if (resident <= HISTORY_BUDGET) {
                 break;
             }
-            if (!candidate.deletion()) {
+            if (candidate.ink() != null) {
                 long bytes = candidate.ink().plannedResidentBytes();
                 if (bytes > 0) {
                     candidate.ink().spill(historyWorker);
                     resident -= bytes;
                 }
             }
+        }
+    }
+
+    private void discardEdit(Step step) {
+        if (step.ink() != null) {
+            step.ink().discard(historyWorker);
+        } else if (step.paper() != null) {
+            historyWorker.execute(step.paper()::release);
         }
     }
 
@@ -421,7 +448,7 @@ public final class Notebook implements AutoCloseable {
         if (step == null) {
             return true;
         }
-        if (step.deletion() || step.sheet() != active()) {
+        if (step.ink() == null || step.sheet() != active()) {
             return false;
         }
         if (!step.ink().applyResident(page, forward)) {
@@ -454,7 +481,15 @@ public final class Notebook implements AutoCloseable {
             return;
         }
         NotebookSheet sheet = step.sheet();
-        if (!step.deletion()) {
+        if (step.paper() != null) {
+            BufferedImage rendered = step.paper().prepare(sheet);
+            if (sheet != active()) {
+                int index = sheets.indexOf(sheet);
+                activate(index, readPage(index));
+            }
+            step.paper().exchange(sheet, rendered);
+            warmNeighbors();
+        } else if (step.ink() != null) {
             if (sheet == active()) {
                 step.ink().prepareReplay(page, forward).accept(page);
             } else {
@@ -496,7 +531,7 @@ public final class Notebook implements AutoCloseable {
     public void deletePage(int index) throws IOException {
         NotebookSheet sheet = sheets.get(index);
         removeSheet(index);
-        remember(new Step(sheet, null, index));
+        remember(new Step(sheet, null, null, index));
     }
 
     private void removeSheet(int index) throws IOException {
@@ -551,7 +586,9 @@ public final class Notebook implements AutoCloseable {
         Paper preset = paper(current);
         if (preset != Paper.IMAGE) {
             append();
-            setPaper(current, preset);
+            if (preset != defaultPaper) {
+                active().paper = preset;
+            }
             return;
         }
 
@@ -577,7 +614,7 @@ public final class Notebook implements AutoCloseable {
             paper = PaperRenderer.renderImage(original, width, height, placement);
         }
 
-        installImage(new NotebookSheet(), original, paper, true, density(current) * factor, resolution(current), placement);
+        appendImageSheet(new NotebookSheet(), original, paper, density(current) * factor, resolution(current), placement);
     }
 
     public void append() throws IOException {
@@ -672,9 +709,7 @@ public final class Notebook implements AutoCloseable {
     public void close() {
         for (Deque<Step> stack : List.of(undo, redo)) {
             for (Step step : stack) {
-                if (!step.deletion()) {
-                    step.ink().discard(historyWorker);
-                }
+                discardEdit(step);
             }
         }
         historyWorker.close();

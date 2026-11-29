@@ -109,7 +109,7 @@ class ImagePaperTest {
             assertFalse(notebook.isModified());
 
             BufferedImage guide = RasterImages.filled(20, 20, Color.RED);
-            notebook.setImagePaper(guide);
+            assertDoesNotThrow(() -> notebook.setImagePaper(guide));
             canvas.showNotebook(notebook);
             assertFalse(apply.isEnabled());
             selected.set(corrupt);

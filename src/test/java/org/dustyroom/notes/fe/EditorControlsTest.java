@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.DrawingTool;
@@ -17,19 +19,24 @@ import static org.junit.jupiter.api.Assertions.*;
 class EditorControlsTest {
     @Test
     void paperMenuAndToolbarFollowTheActiveSheet() throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
+        PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+        NotebookFiles files = (NotebookFiles) root.getJMenuBar().getMenu(0);
+        JMenu paperMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Paper");
+        JPopupMenu choices = picker.getComponentPopupMenu();
+        clickAndWait(page, (JMenuItem) choices.getComponent(1));
         SwingUtilities.invokeAndWait(() -> {
-            JRootPane root = new JRootPane();
-            NotebookFiles files = NotebookWindow.installEditor(root);
-            PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
-            PageCanvas page = EditorComponents.find(root, PageCanvas.class);
-            JMenu paperMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Paper");
-            JPopupMenu choices = picker.getComponentPopupMenu();
             assertEquals(4, choices.getComponentCount());
-            JMenuItem dots = (JMenuItem) choices.getComponent(1);
-            dots.doClick();
             assertEquals(Paper.DOTS, page.notebook().paper(0));
             assertTrue(InkColorControlsTest.button(paperMenu, "Dots").isSelected());
-            InkColorControlsTest.button(paperMenu, "Grid").doClick();
+        });
+        clickAndWait(page, InkColorControlsTest.button(paperMenu, "Grid"));
+        clickAndWait(page, root.getJMenuBar().getMenu(1).getItem(0));
+        SwingUtilities.invokeAndWait(() -> assertEquals("Dots ▾", picker.getText()));
+        clickAndWait(page, root.getJMenuBar().getMenu(1).getItem(1));
+        SwingUtilities.invokeAndWait(() -> {
             assertTrue(((JMenuItem) choices.getComponent(3)).isSelected());
             JLabel label = EditorComponents.find(picker.getParent(), JLabel.class);
             assertSame(picker, label.getLabelFor());
@@ -42,6 +49,15 @@ class EditorControlsTest {
             files.setEnabled(false);
             assertFalse(picker.isEnabled());
         });
+    }
+
+    private void clickAndWait(PageCanvas page, AbstractButton button) throws Exception {
+        CountDownLatch changed = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> {
+            page.addPropertyChangeListener("page", event -> changed.countDown());
+            button.doClick();
+        });
+        assertTrue(changed.await(5, TimeUnit.SECONDS));
     }
 
     @Test

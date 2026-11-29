@@ -40,9 +40,11 @@ Choose black, red or blue in **Edit → Ink**, or choose **Custom color…** for
 
 Choose **Edit → Selection**, then drag around the ink with the mouse or pen. Drag from inside the frame to preview the move and release to place it. Drag from outside to select another region. Press Esc during a drag to cancel. The paper stays in place. Transparent areas leave destination ink visible, and content beyond the page edge is clipped. One Undo restores the whole move, including clipped ink.
 
-Use **Edit → Undo** or **Redo**, or the undo and redo buttons beside zoom at the bottom of the canvas, next to the page list, for completed ink gestures and selection moves on the active page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Each sheet keeps its own history until the notebook closes, including across saves. A fresh edit clears redo on that sheet. Older steps expire when the notebook reaches its history memory limit. A single large move can temporarily exceed this limit so that Undo can restore all clipped ink.
+Use **Edit → Undo** or **Redo**, or the undo and redo buttons beside zoom at the bottom of the canvas, next to the page list, to step through the five most recent undoable actions across the notebook, including ink gestures, selection moves, clearing ink and deleting sheets. Undo and Redo select the affected page. On macOS use ⌘Z and ⇧⌘Z. On Windows and Linux use Ctrl+Z and Ctrl+Y. Saving keeps the history until the notebook closes. A new undoable edit clears Redo.
 
-Use **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. If the edit exceeds the undo budget the sheet stays as it was.
+Choose **Page → Delete Page** to remove the active sheet, or click the trash icon at the bottom left of a thumbnail to remove that sheet. The following sheet becomes active, or the preceding one when deleting the last sheet. A notebook always keeps at least one sheet.
+
+Use **Page → Clear page ink** to erase the active sheet in one undoable edit. The background and other sheets remain intact. Undo and Redo share a 64 MiB memory target per notebook. Older ink edits are written to temporary files in the background when needed, including a single edit larger than the target.
 
 Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.
 
@@ -72,9 +74,9 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 | Host | Gradle tasks | Output under `build/` |
 |---|---|---|
-| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.22.0-all.jar` and script distributions |
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.23.0-all.jar` and script distributions |
 | macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
 | Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
-Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.22.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.23.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.

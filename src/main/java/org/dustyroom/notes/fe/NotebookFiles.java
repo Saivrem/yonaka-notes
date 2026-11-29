@@ -50,6 +50,18 @@ final class NotebookFiles extends JMenu {
         this.showError = showError;
         this.confirm = confirm;
         this.quit = quit;
+        page.addPropertyChangeListener("historyNavigation", event -> {
+            boolean forward = Boolean.TRUE.equals(event.getNewValue());
+            Notebook notebook = page.notebook();
+            run(forward ? "edit.redo" : "edit.undo", currentPath, () -> {
+                if (forward) {
+                    notebook.redo();
+                } else {
+                    notebook.undo();
+                }
+                return notebook;
+            }, page::showNotebook);
+        });
 
         int shortcut = NotebookWindow.menuShortcutMask();
         addItem("file.new", () -> leave(() -> {
@@ -214,6 +226,16 @@ final class NotebookFiles extends JMenu {
         if (isEnabled() && index >= 0 && index != notebook.currentIndex()) {
             run("op.load", currentPath, () -> {
                 notebook.select(index);
+                return notebook;
+            }, page::showNotebook);
+        }
+    }
+
+    void deletePage(int index) {
+        Notebook notebook = page.notebook();
+        if (isEnabled() && notebook.pageCount() > 1) {
+            run("page.delete", currentPath, () -> {
+                notebook.deletePage(index);
                 return notebook;
             }, page::showNotebook);
         }

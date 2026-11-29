@@ -1,6 +1,12 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.DrawingTool;
 import javax.swing.JMenu;
 import javax.swing.JButton;
 import javax.swing.JRootPane;
@@ -35,7 +41,7 @@ class InkHistoryMenuTest {
             assertTrue(redo.isEnabled());
             redo.doClick();
             assertArrayEquals(drawn, pixels(page));
-            page.selectTool(org.dustyroom.notes.be.models.DrawingTool.ERASER);
+            page.selectTool(DrawingTool.ERASER);
             page.beginStroke(new Point(25, 20), 1);
             page.endStroke(new Point(25, 20));
             assertNotEquals(drawn[40 * 96 + 50], page.page().getRGB(50, 40));
@@ -45,6 +51,47 @@ class InkHistoryMenuTest {
             edit.getItem(0).doClick();
             assertArrayEquals(drawn, pixels(page));
         });
+    }
+
+    @Test
+    void undoMenuRestoresSingleSpilledClearThroughFileWorker() throws Exception {
+        BufferedImage image = new BufferedImage(2816, 2816, BufferedImage.TYPE_INT_RGB);
+        try (Notebook book = new Notebook(image)) {
+            book.clearInk();
+            assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+                while (book.replayActiveInk(false)) {
+                    book.redo();
+                    Thread.sleep(10);
+                }
+            });
+            JRootPane root = new JRootPane();
+            CountDownLatch ready = new CountDownLatch(1);
+            SwingUtilities.invokeAndWait(() -> {
+                NotebookFiles files = NotebookWindow.installEditor(root);
+                PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
+                canvas.showNotebook(book);
+                files.addPropertyChangeListener("enabled", event -> {
+                    if (files.isEnabled()) {
+                        ready.countDown();
+                    }
+                });
+                root.getJMenuBar().getMenu(1).getItem(0).doClick();
+                assertFalse(canvas.isEnabled());
+            });
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            SwingUtilities.invokeAndWait(() -> {
+                PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
+                assertTrue(canvas.isEnabled());
+                assertTrue(canvas.redo.isEnabled());
+                assertEquals(0xff000000, canvas.page().getRGB(2815, 2815));
+                canvas.setSize(canvas.getPreferredSize());
+                canvas.selectTool(DrawingTool.ERASER);
+                Point dot = new Point(12, 12);
+                canvas.beginStroke(dot, 1);
+                canvas.endStroke(dot);
+                assertFalse(canvas.redo.isEnabled());
+            });
+        }
     }
 
     private static int[] pixels(PageCanvas page) {

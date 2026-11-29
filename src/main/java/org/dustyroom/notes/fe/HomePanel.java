@@ -86,10 +86,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
         JLabel heading = new JLabel("Yonaka Notes");
         JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 0));
-        JPanel placeholder = new JPanel();
-        placeholder.setPreferredSize(new Dimension(34, 34));
-        placeholder.setBorder(BorderFactory.createDashedBorder(heading.getForeground()));
-        brand.add(placeholder);
+        brand.add(new JLabel(NotebookWindow.applicationIcon(34)));
         brand.add(heading);
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 26f));
         JPanel header = new JPanel(new BorderLayout());

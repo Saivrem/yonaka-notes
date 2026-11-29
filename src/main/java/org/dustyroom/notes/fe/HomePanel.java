@@ -1,5 +1,8 @@
 package org.dustyroom.notes.fe;
 
+import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.icons.FlatFileViewDirectoryIcon;
+import com.formdev.flatlaf.util.UIScale;
 import java.awt.*;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -67,7 +70,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private final JButton save = UiText.button("file.save");
     private final JButton open = UiText.button("home.openBook");
     private final JButton create = UiText.button("file.new");
-    private final JButton browse = UiText.button("file.open");
+    private final JButton browse = new JButton();
     private final JToggleButton grid = new JToggleButton();
     private final JToggleButton list = new JToggleButton();
     private final JPanel views = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
@@ -97,9 +100,24 @@ final class HomePanel extends JPanel implements AutoCloseable {
         brand.add(titleBlock);
         JPanel header = new JPanel(new BorderLayout());
         header.add(brand, BorderLayout.WEST);
-        JPanel commands = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 0));
-        commands.add(create);
-        commands.add(browse);
+        create.putClientProperty(FlatClientProperties.STYLE_CLASS, "newNotebook");
+        create.setIcon(new NewNotebookIcon());
+        create.setIconTextGap(8);
+
+        browse.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_ROUND_RECT);
+        FlatFileViewDirectoryIcon folder = new FlatFileViewDirectoryIcon();
+        folder.setScale(1.2f);
+        browse.setIcon(folder);
+        browse.setPreferredSize(UIScale.scale(new Dimension(44, 44)));
+        UiText.tooltip(browse, "home.openBook");
+        UiText.accessible(browse, "home.openBook");
+
+        JPanel commands = new JPanel(new GridBagLayout());
+        GridBagConstraints action = new GridBagConstraints();
+        action.fill = GridBagConstraints.VERTICAL;
+        commands.add(create, action);
+        action.insets = new Insets(0, UIScale.scale(10), 0, 0);
+        commands.add(browse, action);
         header.add(commands, BorderLayout.EAST);
         create.addActionListener(event -> files.getItem(0).doClick(0));
         browse.addActionListener(event -> files.getItem(1).doClick(0));

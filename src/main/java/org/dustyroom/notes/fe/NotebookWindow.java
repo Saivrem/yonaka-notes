@@ -90,7 +90,7 @@ public final class NotebookWindow {
             settings.addActionListener(event -> appearance.choose(window));
         }
         JMenu help = window.getJMenuBar().getMenu(4);
-        HomePanel home = installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
+        HomePanel home = installHome(root, files,
                 NotebookFolder::selected, message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
         appearance.folderChanged = home::folderChanged;
         home.installReset(help, appearance);
@@ -118,13 +118,13 @@ public final class NotebookWindow {
         window.setVisible(true);
     }
 
-    static HomePanel installHome(JRootPane root, NotebookFiles files, RecentNotebooks store,
+    static HomePanel installHome(JRootPane root, NotebookFiles files,
                                  Supplier<Path> notebookFolder, Consumer<String> error) {
         Container editor = root.getContentPane();
         PageSidebar sidebar = (PageSidebar) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.WEST);
         JButton back = UiText.button("home.back");
         sidebar.add(back, BorderLayout.NORTH);
-        HomePanel home = new HomePanel(files, store, notebookFolder, error);
+        HomePanel home = new HomePanel(files, files.recent, notebookFolder, error);
         files.attachHome(home);
         CardLayout layout = new CardLayout();
         JPanel screens = new JPanel(layout);
@@ -192,7 +192,7 @@ public final class NotebookWindow {
     }
 
     static NotebookFiles installEditor(JRootPane root, Appearance appearance) {
-        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false, null), null,
+        return installEditor(root, appearance, RecentNotebooks.local(), () -> NotebookFiles.chooseFile(root, false, null), null,
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("file.title"), JOptionPane.ERROR_MESSAGE),
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }
@@ -210,10 +210,10 @@ public final class NotebookWindow {
 
     static NotebookFiles installEditor(JRootPane root, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                                        Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
-        return installEditor(root, new Appearance(), chooseOpen, chooseSave, showError, confirm, quit);
+        return installEditor(root, new Appearance(), RecentNotebooks.local(), chooseOpen, chooseSave, showError, confirm, quit);
     }
 
-    private static NotebookFiles installEditor(JRootPane root, Appearance appearance, Supplier<Path> chooseOpen,
+    static NotebookFiles installEditor(JRootPane root, Appearance appearance, RecentNotebooks recent, Supplier<Path> chooseOpen,
                                                Supplier<Path> chooseSave, Consumer<String> showError,
                                                Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
@@ -230,7 +230,7 @@ public final class NotebookWindow {
                 }
             };
         }
-        NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, close);
+        NotebookFiles files = new NotebookFiles(page, recent, chooseOpen, chooseSave, showError, confirm, close);
         JLabel position = new JLabel("", JLabel.TRAILING);
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);

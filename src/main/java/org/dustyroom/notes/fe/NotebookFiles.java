@@ -13,6 +13,7 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
@@ -32,6 +33,7 @@ import org.dustyroom.notes.be.persistence.BackgroundLibrary;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 final class NotebookFiles extends JMenu {
+    final RecentNotebooks recent;
     private final PageCanvas page;
     private final Supplier<Path> chooseSave;
     private final Consumer<String> showError;
@@ -124,10 +126,11 @@ final class NotebookFiles extends JMenu {
     }
 
 
-    NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
+    NotebookFiles(PageCanvas page, RecentNotebooks recent, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                   Supplier<Decision> confirm, Runnable quit) {
         UiText.text(this, "menu.file");
         this.page = page;
+        this.recent = recent;
         this.chooseSave = chooseSave;
         this.showError = showError;
         this.confirm = confirm;
@@ -336,6 +339,7 @@ final class NotebookFiles extends JMenu {
                 checkDocumentPath(path);
                 Notebook opened = TiffReader.open(path, papers);
                 try {
+                    restorePosition(opened);
                     if (hasDraft) {
                         draft.discard();
                     }
@@ -351,6 +355,22 @@ final class NotebookFiles extends JMenu {
                 currentPath = path;
                 firePropertyChange("documentOpened", null, new Document(path, notebook.id()));
             }));
+        }
+    }
+
+    private void restorePosition(Notebook notebook) throws IOException {
+        int savedPage;
+        try {
+            savedPage = recent.savedPage(notebook.id());
+        } catch (IOException failure) {
+            System.getLogger(NotebookFiles.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not read the saved notebook position", failure);
+            return;
+        }
+
+        int index = Math.clamp(savedPage, 0, notebook.pageCount() - 1);
+        if (index != notebook.currentIndex()) {
+            notebook.select(index);
         }
     }
 
@@ -467,16 +487,25 @@ final class NotebookFiles extends JMenu {
         run("op.save", target, () -> {
             checkDocumentPath(target);
             NotebookDocuments.save(notebook, target, copy);
+            String positionWarning = null;
+            try {
+                recent.savePage(notebook.id(), notebook.currentIndex());
+            } catch (IOException failure) {
+                positionWarning = I18n.text("file.positionFailure", target.getFileName(), failure.getMessage());
+            }
             if (draft != null) {
                 draft.discard();
             }
-            return target;
-        }, path -> {
+            return positionWarning;
+        }, positionWarning -> {
             checkpoint.stop();
             hasDraft = false;
-            boolean newPath = !path.equals(currentPath);
-            currentPath = path;
-            firePropertyChange(newPath ? "documentOpened" : "documentSaved", null, new Document(path, notebook.id()));
+            boolean newPath = !target.equals(currentPath);
+            currentPath = target;
+            firePropertyChange(newPath ? "documentOpened" : "documentSaved", null, new Document(target, notebook.id()));
+            if (positionWarning != null) {
+                showError.accept(positionWarning);
+            }
             if (afterSave != null) {
                 afterSave.run();
             }

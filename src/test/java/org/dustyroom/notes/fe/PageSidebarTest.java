@@ -16,6 +16,8 @@ import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.*;
@@ -33,13 +35,17 @@ class PageSidebarTest {
     @Test
     void appendedSheetKeepsItsNumberAndInkAfterSavingAndReopening(@TempDir Path directory) throws Exception {
         Path target = directory.resolve("two-sheets.tif");
+        Path copy = directory.resolve("copy.tif");
+        AtomicReference<Path> source = new AtomicReference<>(target);
+        AtomicReference<Path> destination = new AtomicReference<>(copy);
+        AtomicReference<String> error = new AtomicReference<>();
         try (Notebook existing = Notebook.blank(84, 84)) {
             NotebookDocuments.save(existing, target, true);
         }
 
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root, () -> target, () -> target, message -> fail(message),
+            files = NotebookWindow.installEditor(root, source::get, destination::get, error::set,
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
@@ -81,19 +87,51 @@ class PageSidebarTest {
             assertCanvas(false, true);
         });
         navigate(() -> files.getItem(2).doClick());
+        navigate(() -> list.setSelectedIndex(0));
         navigate(() -> files.getItem(1).doClick());
         SwingUtilities.invokeAndWait(() -> {
             assertFalse(canvas.notebook().isModified());
-            assertPage(1, 2);
-            assertCanvas(true, false);
-        });
-        navigate(() -> list.setSelectedIndex(1));
-        SwingUtilities.invokeAndWait(() -> {
             assertPage(2, 2);
             assertCanvas(false, true);
             assertPreview(list, 0, true, false);
             assertPreview(list, 1, false, true);
         });
+
+        navigate(() -> list.setSelectedIndex(0));
+        destination.set(null);
+        SwingUtilities.invokeAndWait(() -> files.getItem(3).doClick());
+        destination.set(directory.resolve("missing/failed.tif"));
+        navigate(() -> files.getItem(3).doClick());
+        assertTrue(error.get().contains("failed.tif"));
+        navigate(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> assertPage(2, 2));
+
+        destination.set(copy);
+        navigate(() -> files.getItem(3).doClick());
+        UUID originalId = TiffReader.details(target).info().id();
+        UUID copyId = TiffReader.details(copy).info().id();
+        assertNotEquals(originalId, copyId);
+        source.set(copy);
+        navigate(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> assertPage(2, 2));
+        navigate(() -> list.setSelectedIndex(0));
+        navigate(() -> files.getItem(2).doClick());
+
+        source.set(Files.move(target, directory.resolve("renamed.tif")));
+        navigate(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> assertPage(2, 2));
+        Path renamed = source.get();
+        source.set(copy);
+        navigate(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> assertPage(1, 2));
+
+        try (Notebook shortened = Notebook.blank(84, 84)) {
+            shortened.setId(originalId);
+            NotebookDocuments.save(shortened, renamed, false);
+        }
+        source.set(renamed);
+        navigate(() -> files.getItem(1).doClick());
+        SwingUtilities.invokeAndWait(() -> assertPage(1, 1));
     }
 
     @Test

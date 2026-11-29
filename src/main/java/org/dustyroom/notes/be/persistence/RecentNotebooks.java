@@ -24,6 +24,10 @@ public final class RecentNotebooks {
         this.database = database.toAbsolutePath();
     }
 
+    public static RecentNotebooks local() {
+        return new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3"));
+    }
+
     public record Entry(Path path, UUID id, BufferedImage cover, TiffReader.Details details) {
         public String title() {
             if (details != null && !details.info().title().isEmpty()) {
@@ -42,10 +46,40 @@ public final class RecentNotebooks {
                         path TEXT PRIMARY KEY, uuid TEXT NOT NULL, cover BLOB NOT NULL, opened INTEGER NOT NULL
                     )
                     """);
+            sql.execute("""
+                    CREATE TABLE IF NOT EXISTS notebook_position (
+                        uuid TEXT PRIMARY KEY NOT NULL, page_index INTEGER NOT NULL CHECK (page_index >= 0)
+                    )
+                    """);
             return connection;
         } catch (SQLException failure) {
             connection.close();
             throw failure;
+        }
+    }
+
+    public int savedPage(UUID id) throws IOException {
+        if (Files.notExists(database)) {
+            return 0;
+        }
+        try (Connection connection = connect();
+             PreparedStatement query = SqliteUtils.prepare(connection,
+                     "SELECT page_index FROM notebook_position WHERE uuid=?", id.toString());
+             ResultSet row = query.executeQuery()) {
+            return row.next() ? row.getInt(1) : 0;
+        } catch (SQLException failure) {
+            throw new IOException(failure);
+        }
+    }
+
+    public void savePage(UUID id, int index) throws IOException {
+        try (Connection connection = connect()) {
+            SqliteUtils.update(connection, """
+                    INSERT INTO notebook_position(uuid, page_index) VALUES(?, ?)
+                    ON CONFLICT(uuid) DO UPDATE SET page_index=excluded.page_index
+                    """, id.toString(), index);
+        } catch (SQLException failure) {
+            throw new IOException(failure);
         }
     }
 

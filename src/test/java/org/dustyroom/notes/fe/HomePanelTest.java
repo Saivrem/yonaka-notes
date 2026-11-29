@@ -77,12 +77,13 @@ class HomePanelTest {
         AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, () -> {
+            NotebookFiles files = NotebookWindow.installEditor(root, new Appearance(),
+                    new RecentNotebooks(directory.resolve("home.db")), () -> {
                 openRequests.incrementAndGet();
                 return null;
             }, destination::get, error::set,
                     answer::get, () -> fail("Unexpected quit"));
-            return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
+            return NotebookWindow.installHome(root, files,
                     () -> directory, error::set);
         });
         try {

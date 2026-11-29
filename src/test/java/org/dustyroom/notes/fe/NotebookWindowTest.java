@@ -14,6 +14,7 @@ import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.utils.RasterImages;
 import java.awt.image.MultiResolutionImage;
 import javax.swing.ImageIcon;
@@ -132,6 +133,26 @@ class NotebookWindowTest {
             assertEquals(1280, reopened.getHeight());
             assertEquals(Color.BLACK.getRGB(), reopened.getRGB(5, 7));
             assertEquals(Color.BLUE.getRGB(), reopened.getRGB(6, 7));
+        });
+    }
+
+    @Test
+    void unavailablePositionDatabaseStillAllowsSavingAndOpening(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("saved.tif");
+        RecentNotebooks unavailable = new RecentNotebooks(directory);
+        AtomicReference<String> warning = new AtomicReference<>();
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, new Appearance(), unavailable,
+                () -> file, () -> file, warning::set, () -> NotebookFiles.Decision.CANCEL, () -> {}));
+
+        clickAndWait(root, 2, "Save");
+        assertTrue(Files.isRegularFile(file));
+        SwingUtilities.invokeAndWait(() -> assertTrue(warning.get().contains("Saved saved.tif")));
+        warning.set(null);
+        clickAndWait(root, 1, "Open…");
+        SwingUtilities.invokeAndWait(() -> {
+            assertNull(warning.get());
+            assertEquals(0, EditorComponents.find(root, PageCanvas.class).notebook().currentIndex());
         });
     }
 

@@ -41,7 +41,7 @@ public final class LocalSettings {
                     clear(connection, "main", "imports", "paper", "notebook_paper");
                 }
                 if (hasRecent) {
-                    clear(connection, hasPaper ? "homedb" : "main", "recent");
+                    clear(connection, hasPaper ? "homedb" : "main", "recent", "notebook_position");
                 }
                 try {
                     settings.clear();

@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
+
 import java.awt.Color;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
@@ -35,7 +37,7 @@ class ImagePaperTest {
         try (Notebook notebook = new Notebook(RasterImages.blank(120, 160))) {
             PageCanvas canvas = new PageCanvas(notebook);
             SwingUtilities.invokeAndWait(() -> {
-                NotebookFiles files = new NotebookFiles(canvas, () -> null, () -> target, message -> fail(message),
+                NotebookFiles files = new NotebookFiles(canvas, RecentNotebooks.local(), () -> null, () -> target, message -> fail(message),
                         () -> NotebookFiles.Decision.CANCEL, () -> {});
                 PageMenu menu = new PageMenu(canvas, files, () -> source);
                 canvas.addPropertyChangeListener("page", event -> imported.countDown());
@@ -99,7 +101,7 @@ class ImagePaperTest {
         SwingUtilities.invokeAndWait(() -> {
             Notebook notebook = new Notebook(RasterImages.blank(20, 20));
             PageCanvas canvas = new PageCanvas(notebook);
-            NotebookFiles files = new NotebookFiles(canvas, () -> null, () -> null, message -> failed.countDown(),
+            NotebookFiles files = new NotebookFiles(canvas, RecentNotebooks.local(), () -> null, () -> null, message -> failed.countDown(),
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
             PageMenu menu = new PageMenu(canvas, files, selected::get);
             javax.swing.AbstractButton selector = InkColorControlsTest.button(menu, Paper.IMAGE.toString());

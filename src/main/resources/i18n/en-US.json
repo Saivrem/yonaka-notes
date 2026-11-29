@@ -205,7 +205,7 @@
     "error.resolutionLimit": "Page is too large for a double-resolution raster",
     "menu.help": "Help",
     "help.about": "About Yonaka Notes",
-    "about.description": "Yonaka Notes\nA handwriting notebook for local TIFF files.",
+    "about.description": "Yonaka Notes\nA handwriting notebook for local TIFF files.\n\nAuthor: Denys Sheviakov\n",
     "settings.theme": "Theme",
     "settings.sections": "Settings sections"
   }

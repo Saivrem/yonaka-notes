@@ -205,7 +205,7 @@
     "error.resolutionLimit": "Страница слишком велика для растра двойного разрешения",
     "menu.help": "Справка",
     "help.about": "О Yonaka Notes",
-    "about.description": "Yonaka Notes\nТетрадь для рукописных заметок в локальных TIFF-файлах.",
+    "about.description": "Yonaka Notes\nТетрадь для рукописных заметок в локальных TIFF-файлах.\n\nАвтор: Денис Шевяков\n",
     "settings.theme": "Тема",
     "settings.sections": "Разделы настроек"
   }

@@ -205,7 +205,7 @@
     "error.resolutionLimit": "ページが大きすぎるため倍解像度の画像を作成できません",
     "menu.help": "ヘルプ",
     "help.about": "Yonaka Notes について",
-    "about.description": "Yonaka Notes\n手書きノートをローカルの TIFF ファイルに保存できます。",
+    "about.description": "Yonaka Notes\n手書きノートをローカルの TIFF ファイルに保存できます。\n\n作者：Denis Sheviakov",
     "settings.theme": "テーマ",
     "settings.sections": "設定カテゴリ"
   }

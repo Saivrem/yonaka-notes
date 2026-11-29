@@ -73,7 +73,7 @@ public final class NotebookWindow {
         return mac && launcherPath != null;
     }
 
-    public static void open() {
+    public static void open(String... paths) {
         boolean mac = SystemInfo.isMacOS;
         if (mac) {
             System.setProperty("apple.laf.useScreenMenuBar", "true");
@@ -124,7 +124,16 @@ public final class NotebookWindow {
         }
         window.setSize(960, 720);
         window.setLocationRelativeTo(null);
+        if (mac && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {
+            Desktop.getDesktop().setOpenFileHandler(event -> SwingUtilities.invokeLater(() -> {
+                window.toFront();
+                event.getFiles().forEach(file -> files.requestOpen(file.toPath()));
+            }));
+        }
         window.setVisible(true);
+        for (String path : paths) {
+            files.requestOpen(Path.of(path));
+        }
     }
 
     static HomePanel installHome(JRootPane root, NotebookFiles files,

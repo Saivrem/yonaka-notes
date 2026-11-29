@@ -1,0 +1,14 @@
+<Include xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="TiffOpenWith" Guid="0E70A8AB-B69C-4EA2-B538-EF329A548E5E">
+        <RegistryKey Root="HKCU" Key="Software\Classes\YonakaNotes.Tiff">
+          <RegistryValue Type="string" Value="TIFF document" KeyPath="yes"/>
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Yonaka Notes.exe&quot; &quot;%1&quot;"/>
+        </RegistryKey>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.tif\OpenWithProgids" Name="YonakaNotes.Tiff" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.tiff\OpenWithProgids" Name="YonakaNotes.Tiff" Type="string" Value=""/>
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Include>

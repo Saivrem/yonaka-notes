@@ -14,6 +14,8 @@ Download the artifact for your platform from a successful [GitHub Actions build 
 - **Windows (x64)** — run the MSI or extract the portable ZIP.
 - **Linux (x64)** — install the DEB on Debian or Ubuntu, or extract the portable tar.gz.
 
+After installing the macOS app, Windows MSI or Linux DEB, right-click a `.tif` or `.tiff` file in your file manager and choose **Open With → Yonaka Notes**.
+
 To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 
 1. On **Home**, choose **New Notebook** and write on the blank page.

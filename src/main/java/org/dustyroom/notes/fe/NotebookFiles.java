@@ -18,6 +18,8 @@ import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -46,6 +48,7 @@ final class NotebookFiles extends JMenu {
     private final ExecutorService cleanup = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("notebook-cleanup").factory());
     private boolean handlingCommand;
+    private final Deque<Path> requestedFiles = new ArrayDeque<>();
     private final PaperStore papers = PaperStore.local();
     private Path currentPath;
     private HomePanel home;
@@ -215,6 +218,7 @@ final class NotebookFiles extends JMenu {
             action.run();
         } finally {
             handlingCommand = false;
+            scheduleRequestedOpen();
         }
     }
 
@@ -331,6 +335,21 @@ final class NotebookFiles extends JMenu {
             notebook.appendImage(BackgroundLibrary.read(path));
             return notebook;
         }, page::showNotebook);
+    }
+
+    void requestOpen(Path path) {
+        requestedFiles.addLast(path);
+        scheduleRequestedOpen();
+    }
+
+    private void scheduleRequestedOpen() {
+        if (!requestedFiles.isEmpty() && isEnabled() && !handlingCommand) {
+            SwingUtilities.invokeLater(() -> {
+                if (!requestedFiles.isEmpty()) {
+                    handleCommand(() -> open(requestedFiles.removeFirst()));
+                }
+            });
+        }
     }
 
     void open(Path path) {
@@ -550,6 +569,7 @@ final class NotebookFiles extends JMenu {
                     }
                     checkpointing = false;
                     setEnabled(true);
+                    scheduleRequestedOpen();
                 }
                 success.accept(result);
                 if (quitAfterCheckpoint) {

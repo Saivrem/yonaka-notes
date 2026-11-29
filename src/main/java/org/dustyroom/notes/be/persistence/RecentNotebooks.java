@@ -7,6 +7,10 @@ import java.nio.file.Path;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Locale;
+import java.util.stream.Stream;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.io.TiffReader;
@@ -71,15 +75,69 @@ public final class RecentNotebooks {
         return bytes.toByteArray();
     }
 
+    public List<Entry> entries(Path folder) throws IOException {
+        List<Entry> recent = readEntries(folder);
+        if (Files.notExists(folder)) {
+            return recent;
+        }
+        Set<Path> known = new HashSet<>();
+        recent.forEach(entry -> known.add(entry.path()));
+        NotebookDraft draft = new NotebookDraft(PaperStore.localDatabase().getParent());
+        List<Entry> result = new ArrayList<>(recent);
+        try (Stream<Path> children = Files.list(folder)) {
+            List<Path> candidates = children
+                    .filter(Files::isRegularFile)
+                    .sorted()
+                    .toList();
+            for (Path path : candidates) {
+                String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (known.contains(path) || name.startsWith(".yonaka-") || !(name.endsWith(".tif") || name.endsWith(".tiff"))) {
+                    continue;
+                }
+                TiffReader.Details details;
+                BufferedImage cover;
+                try {
+                    if (draft.reserved(path)) {
+                        continue;
+                    }
+                    details = TiffReader.details(path);
+                    cover = thumbnail(path, details);
+                } catch (IOException ignored) {
+                    continue;
+                }
+                UUID id = details.info().id();
+                if (id == null) {
+                    id = UUID.randomUUID();
+                }
+                try (Connection connection = connect()) {
+                    SqliteUtils.update(connection, """
+                            INSERT OR IGNORE INTO recent(path, uuid, cover, opened) VALUES(?, ?, ?, 0)
+                            """, path.toString(), id.toString(), png(cover));
+                } catch (SQLException failure) {
+                    throw new IOException(failure);
+                }
+                result.add(new Entry(path, id, cover, details));
+            }
+        }
+        return List.copyOf(result);
+    }
+
     public List<Entry> entries() throws IOException {
+        return readEntries(null);
+    }
+
+    private List<Entry> readEntries(Path folder) throws IOException {
         if (!Files.exists(database)) {
             return List.of();
         }
         List<Entry> entries = new ArrayList<>();
         try (Connection connection = connect(); Statement query = connection.createStatement();
-             ResultSet rows = query.executeQuery("SELECT path,uuid,cover FROM recent ORDER BY opened DESC,rowid DESC")) {
+             ResultSet rows = query.executeQuery("SELECT path,uuid,cover,opened FROM recent ORDER BY opened DESC,path")) {
             while (rows.next()) {
                 Path path = Path.of(rows.getString("path"));
+                if (rows.getLong("opened") == 0 && !path.getParent().equals(folder)) {
+                    continue;
+                }
                 if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
                     continue;
                 }

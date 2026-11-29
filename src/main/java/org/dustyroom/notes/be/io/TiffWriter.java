@@ -43,10 +43,14 @@ public final class TiffWriter {
     }
 
     public static List<TiffLayers.Page> save(Notebook notebook, Path destination, UUID id) throws IOException {
+        return save(notebook, destination, id, null);
+    }
+
+    public static List<TiffLayers.Page> save(Notebook notebook, Path destination, UUID id, BufferedImage activeInk) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
-            encode(notebook, staging, id);
+            encode(notebook, staging, id, activeInk);
             TiffLayers.link(staging, notebook.pageCount());
             List<TiffLayers.Page> layout = TiffLayers.read(staging);
             Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
@@ -56,7 +60,7 @@ public final class TiffWriter {
         }
     }
 
-    private static void encode(Notebook notebook, Path staging, UUID id) throws IOException {
+    private static void encode(Notebook notebook, Path staging, UUID id, BufferedImage activeInk) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(staging.toFile())) {
             writer.setOutput(output);
@@ -66,7 +70,7 @@ public final class TiffWriter {
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
                 int density = notebook.density(index);
-                BufferedImage ink = notebook.readPage(index);
+                BufferedImage ink = activeInk != null && index == notebook.currentIndex() ? activeInk : notebook.readPage(index);
                 BufferedImage paper = notebook.readBackground(index);
                 if (paper == null) {
                     paper = PaperRenderer.render(notebook.paper(index), ink.getWidth(), ink.getHeight(), density);

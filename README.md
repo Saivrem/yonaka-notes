@@ -1,6 +1,6 @@
 # Yonaka Notes
 
-Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application starts on **Home**. Choose **New Notebook** to start writing immediately on a blank page. The first **Save** asks where to write the TIFF and adds the notebook to Home. Use **Open…** for an existing TIFF. Recent notebooks appear in order of last use. Click a cover or a list row to open it. Hold the pointer still over a grid card for one second to see the description on its cover. Moving the pointer hides it.
+Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application opens your unfinished draft, or starts on **Home**. Choose **New Notebook** to start writing immediately on a blank page. The first **Save** asks where to write the TIFF and adds the notebook to Home. Use **Open…** for an existing TIFF. Recent notebooks appear in order of last use. Click a cover or a list row to open it. Hold the pointer still over a grid card for one second to see the description on its cover. Moving the pointer hides it.
 
 Choose **Details** below a cover or **ⓘ** on a list row to see numbered page previews, page count, file location and size. Edit the title, description or cover and choose **Save**. All three travel with the TIFF. Home uses the filename and first page by default. In Details you can choose from six clothbound colours or switch back to the first page. **Save As** creates a separate notebook. Home hides unavailable paths when it refreshes. Open a moved TIFF from its new location to see its saved title, description and cover. Use **← Home** above the page thumbnails to return. With unsaved edits you can save, discard, or cancel and stay in the editor.
 
@@ -23,6 +23,10 @@ Choose **Page → Adjust Image…** to align an image with existing handwriting.
 Paper choices are part of the notebook. Save and Save As write one opaque composite per page for Preview and other ordinary TIFF viewers. Each page also embeds a protected paper raster and a separate ink raster. Yonaka restores these and the default paper for new sheets from the file alone. Changing paper marks the notebook as modified.
 
 An older ink-only notebook can recover its previous paper choices from an existing local settings database. Save it once to embed the paper in the TIFF. Without the old settings, select the desired paper before saving. A third-party editor that flattens the TIFF can discard its editable layers; keep the original for further editing.
+
+Choose **Settings → Notebooks** to select the folder used by the first **Save** and by **Save As**. The default is **Yonaka-notebooks** inside your documents folder. Home also lists readable TIFF files directly inside the selected folder.
+
+Edits to a new notebook are checkpointed beside the settings database. Closing the window finishes the draft and reopens it on the next launch. **Home**, **New** and **Open** let you save, discard or cancel. Saving the TIFF or discarding the notebook removes its draft.
 
 Choose **File → Save** to write all pages in order as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves.
 
@@ -52,7 +56,7 @@ Use **Settings…** in the application menu on macOS or in **Edit** on Windows a
 
 Choose **View → Theme → System, Ayu Light or Ayu Dark** to change the theme immediately. The selected mode is shared with Settings and restored at startup. System follows the desktop appearance.
 
-**Help → About Yonaka Notes** introduces the application. Settings groups Appearance and Translations in a sidebar. **Apply** keeps the dialog open, **OK** saves and closes it, and **Cancel** discards pending appearance changes.
+**Help → About Yonaka Notes** introduces the application. Settings groups Appearance, Notebooks and Translations in a sidebar. **Apply** keeps the dialog open, **OK** saves and closes it, and **Cancel** discards pending appearance changes.
 
 ## Interface languages
 
@@ -78,9 +82,9 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 | Host | Gradle tasks | Output under `build/` |
 |---|---|---|
-| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.25.0-all.jar` and script distributions |
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.26.0-all.jar` and script distributions |
 | macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
 | Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
-Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.25.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.26.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.

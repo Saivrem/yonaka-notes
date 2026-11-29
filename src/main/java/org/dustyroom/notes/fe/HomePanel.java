@@ -171,7 +171,13 @@ final class HomePanel extends JPanel implements AutoCloseable {
         save.addActionListener(event -> saveDetails(this::showLibrary));
         inspector.registerKeyboardAction(event -> close.doClick(0), KeyStroke.getKeyStroke("ESCAPE"),
                 JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
-        close.addActionListener(event -> leave(this::showLibrary));
+        close.addActionListener(event -> leave(() -> {
+            if (folderRefreshPending) {
+                enter();
+            } else {
+                showLibrary();
+            }
+        }));
         open.addActionListener(event -> openSelected());
         DocumentListener changes = new DocumentListener() {
             public void insertUpdate(DocumentEvent event) { controls(); }
@@ -323,7 +329,17 @@ final class HomePanel extends JPanel implements AutoCloseable {
         save.setEnabled(editable && dirty());
     }
 
+    private boolean folderRefreshPending;
+
+    void folderChanged() {
+        folderRefreshPending = true;
+        if (active && !showingDetails) {
+            enter();
+        }
+    }
+
     void enter() {
+        folderRefreshPending = false;
         active = true;
         showLibrary();
         loading = true;
@@ -331,7 +347,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         int request = ++generation;
         Point position = scroll.getViewport().getViewPosition();
         Path selection = selected == null ? null : selected.path();
-        submit(store::entries, entries -> {
+        submit(() -> store.entries(NotebookFolder.selected()), entries -> {
             if (!active || request != generation) return;
             this.entries = new ArrayList<>(entries);
             selected = entries.stream()

@@ -2,6 +2,13 @@
   "id": "en-US",
   "name": "English",
   "messages": {
+    "settings.notebooks": "Notebooks",
+    "settings.unavailable": "The notebook folder is unavailable. Choose another location to save.",
+    "settings.folder": "Notebook folder",
+    "settings.browse": "Choose folder…",
+    "settings.defaultFolder": "Use default",
+    "draft.busy": "Another draft already exists or is open in another window. Save this notebook to a file.",
+    "draft.reserved": "This path is reserved for notebook recovery.",
     "home.details": "Details",
     "home.notebookDetails": "Notebook details",
     "home.close": "Close",

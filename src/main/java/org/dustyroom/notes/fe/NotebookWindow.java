@@ -3,6 +3,7 @@ package org.dustyroom.notes.fe;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
+import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.awt.CardLayout;
 import java.awt.Container;
 import java.awt.Component;
@@ -62,8 +63,10 @@ public final class NotebookWindow {
             settings.setName("settings");
             settings.addActionListener(event -> appearance.choose(window));
         }
-        installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
+        HomePanel home = installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
+        appearance.folderChanged = home::folderChanged;
+        files.startDraft(new NotebookDraft(PaperStore.localDatabase().getParent()));
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
@@ -145,7 +148,7 @@ public final class NotebookWindow {
     }
 
     static NotebookFiles installEditor(JRootPane root, Appearance appearance) {
-        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
+        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false, null), null,
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("file.title"), JOptionPane.ERROR_MESSAGE),
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }

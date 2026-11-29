@@ -73,6 +73,7 @@ tasks.register('languageIndex') {
 sourceSets.main.resources.srcDir(languageIndex)
 tasks.named('processResources') {
     dependsOn tasks.named('languageIndex')
+    from('LICENSE') { into 'META-INF' }
     inputs.property('releaseVersion', project.version.toString())
     filesMatching('version.txt') {
         expand(releaseVersion: project.version.toString())

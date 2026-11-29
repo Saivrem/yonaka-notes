@@ -217,7 +217,7 @@
     "help.resetMessage": "テーマ、言語、ノートフォルダーを初期化し、最近使ったノートと旧形式の用紙設定を消去しますか？\nローカル設定に依存する古い TIFF の用紙設定は失われます。\nノート、下書き、背景、翻訳ファイルは保持されます。",
     "help.about": "Yonaka Notes について",
     "about.version": "バージョン %1$s",
-    "about.description": "Yonaka Notes ・ 夜中\nもう少し書いていましょう。\n\n手書きノートをローカルの TIFF ファイルに保存できます。\n\n作者：Denis Sheviakov",
+    "about.description": "Yonaka Notes ・ 夜中\nもう少し書いていましょう。\n\n手書きノートをローカルの TIFF ファイルに保存できます。\n\n作者：Denis Sheviakov\nライセンス：GNU General Public License v3",
     "settings.theme": "テーマ",
     "settings.sections": "設定カテゴリ"
   }

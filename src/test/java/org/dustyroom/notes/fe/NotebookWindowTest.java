@@ -24,9 +24,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookWindowTest {
     @Test
-    void aboutIncludesTheAuthorAndBuildVersion() {
+    void aboutIncludesTheAuthorLicenseAndBuildVersion() {
         String about = NotebookWindow.aboutText();
         assertTrue(about.contains("Author: Denys Sheviakov"));
+        assertTrue(about.contains("License: GNU General Public License v3"));
         assertTrue(about.matches("(?s).*Version [0-9]+\\.[0-9]+\\.[0-9]+"));
     }
 

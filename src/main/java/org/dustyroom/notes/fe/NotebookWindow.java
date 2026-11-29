@@ -43,7 +43,7 @@ public final class NotebookWindow {
         appearance.start();
         JFrame window = new JFrame("Yonaka Notes");
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        NotebookFiles files = installEditor(window.getRootPane());
+        NotebookFiles files = installEditor(window.getRootPane(), appearance);
         if (mac && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
             Desktop.getDesktop().setPreferencesHandler(event -> SwingUtilities.invokeLater(() -> appearance.choose(window)));
         } else {
@@ -75,7 +75,11 @@ public final class NotebookWindow {
     }
 
     static NotebookFiles installEditor(JRootPane root) {
-        return installEditor(root, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
+        return installEditor(root, new Appearance());
+    }
+
+    static NotebookFiles installEditor(JRootPane root, Appearance appearance) {
+        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("file.title"), JOptionPane.ERROR_MESSAGE),
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }
@@ -93,6 +97,12 @@ public final class NotebookWindow {
 
     static NotebookFiles installEditor(JRootPane root, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                                        Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
+        return installEditor(root, new Appearance(), chooseOpen, chooseSave, showError, confirm, quit);
+    }
+
+    private static NotebookFiles installEditor(JRootPane root, Appearance appearance, Supplier<Path> chooseOpen,
+                                               Supplier<Path> chooseSave, Consumer<String> showError,
+                                               Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
         NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, quit);
         JLabel position = new JLabel("", JLabel.TRAILING);
@@ -132,6 +142,8 @@ public final class NotebookWindow {
         view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
         view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
         view.add(UiText.item("zoom.actual")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.MANUAL, 100));
+        view.addSeparator();
+        view.add(appearance.themeMenu());
         menu.add(view);
         JMenu help = UiText.menu("menu.help");
         help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,

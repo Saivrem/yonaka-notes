@@ -15,6 +15,7 @@ import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
+import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.UUID;
@@ -47,6 +48,69 @@ final class NotebookFiles extends JMenu {
     private HomePanel home;
     private boolean onHome;
 
+    private NotebookDraft draft;
+    private boolean hasDraft;
+    private boolean checkpointing;
+    private boolean quitAfterCheckpoint;
+    private final Timer checkpoint = new Timer(1200, event -> checkpoint());
+
+    void startDraft(NotebookDraft storage) {
+        draft = storage;
+        checkpoint.setRepeats(false);
+        page.addPropertyChangeListener("ink", event -> scheduleCheckpoint());
+        page.addPropertyChangeListener("page", event -> scheduleCheckpoint());
+        run("op.open", null, storage::restore, notebook -> {
+            if (notebook != null) {
+                replace(notebook);
+                hasDraft = true;
+                firePropertyChange("documentOpened", null, new Document(null, notebook.id()));
+            }
+        });
+    }
+
+    private void scheduleCheckpoint() {
+        if (draft != null && !onHome && currentPath == null) {
+            checkpoint.restart();
+        }
+    }
+
+    private void checkpoint() {
+        if (onHome || currentPath != null) {
+            return;
+        }
+        if (!isEnabled() || handlingCommand || page.gestureActive()) {
+            checkpoint.restart();
+            return;
+        }
+        Notebook notebook = page.notebook();
+        if (!notebook.isModified() && !hasDraft) {
+            return;
+        }
+        // Page navigation and file commands wait for the encoder. Pen input continues on the live raster.
+        BufferedImage ink = notebook.page();
+        BufferedImage snapshot = new BufferedImage(ink.getColorModel(), ink.copyData(null), ink.isAlphaPremultiplied(), null);
+        checkpointing = true;
+        run("op.save", null, () -> {
+            draft.write(notebook, snapshot);
+            return notebook;
+        }, ignored -> hasDraft = true);
+    }
+
+    private void discardThen(Runnable proceed) {
+        checkpoint.stop();
+        if (!hasDraft) {
+            proceed.run();
+            return;
+        }
+        run("file.discard", null, () -> {
+            draft.discard();
+            return true;
+        }, ignored -> {
+            hasDraft = false;
+            proceed.run();
+        });
+    }
+
     void attachHome(HomePanel panel) {
         home = panel;
     }
@@ -68,6 +132,9 @@ final class NotebookFiles extends JMenu {
         this.confirm = confirm;
         this.quit = quit;
         page.addPropertyChangeListener("historyNavigation", event -> {
+            if (!isEnabled()) {
+                return;
+            }
             boolean forward = Boolean.TRUE.equals(event.getNewValue());
             Notebook notebook = page.notebook();
             run(forward ? "edit.redo" : "edit.undo", currentPath, () -> {
@@ -81,11 +148,11 @@ final class NotebookFiles extends JMenu {
         });
 
         int shortcut = NotebookWindow.menuShortcutMask();
-        addItem("file.new", () -> leave(() -> {
+        addItem("file.new", () -> leave(() -> discardThen(() -> {
             replace(NotebookFactory.createBlank());
             currentPath = null;
             firePropertyChange("documentOpened", null, new Document(null, page.notebook().id()));
-        })).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
+        }))).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
         addItem("file.open", () -> open(chooseOpen.get()))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
         addItem("file.save", () -> save(currentPath, null))
@@ -97,22 +164,42 @@ final class NotebookFiles extends JMenu {
     }
 
     void requestQuit() {
-        handleCommand(this::confirmQuit);
+        if (checkpointing) {
+            quitAfterCheckpoint = true;
+        } else {
+            handleCommand(this::confirmQuit);
+        }
     }
 
     private void confirmQuit() {
-        leave(() -> {
-            setEnabled(false);
-            page.setEnabled(false);
-            release(page.notebook());
-            cleanup.execute(() -> {
-                if (home != null) {
-                    home.close();
-                }
-                SwingUtilities.invokeLater(quit);
-            });
-            cleanup.shutdown();
+        if (draft != null && !onHome && currentPath == null) {
+            page.finishStroke();
+            checkpoint.stop();
+            if (page.notebook().isModified() || hasDraft) {
+                Notebook notebook = page.notebook();
+                run("op.save", null, () -> {
+                    draft.write(notebook, null);
+                    draft.close();
+                    return true;
+                }, ignored -> finishQuit());
+                return;
+            }
+        }
+        leave(this::finishQuit);
+    }
+
+    private void finishQuit() {
+        checkpoint.stop();
+        setEnabled(false);
+        page.setEnabled(false);
+        release(page.notebook());
+        cleanup.execute(() -> {
+            if (home != null) {
+                home.close();
+            }
+            SwingUtilities.invokeLater(quit);
         });
+        cleanup.shutdown();
     }
 
     private void handleCommand(Runnable action) {
@@ -133,7 +220,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         page.finishStroke();
-        if (!page.notebook().isModified()) {
+        if (!page.notebook().isModified() && !hasDraft) {
             action.run();
             return;
         }
@@ -146,11 +233,11 @@ final class NotebookFiles extends JMenu {
     }
 
     void goHome(Runnable showHome) {
-        handleCommand(() -> leave(() -> {
+        handleCommand(() -> leave(() -> discardThen(() -> {
             replace(NotebookFactory.createBlank());
             currentPath = null;
             showHome.run();
-        }));
+        })));
     }
 
     private JMenuItem addItem(String name, Runnable action) {
@@ -159,8 +246,8 @@ final class NotebookFiles extends JMenu {
         return add(item);
     }
 
-    static Path chooseFile(Component parent, boolean save) {
-        JFileChooser chooser = new JFileChooser();
+    static Path chooseFile(Component parent, boolean save, Path folder) {
+        JFileChooser chooser = folder == null ? new JFileChooser() : new JFileChooser(folder.toFile());
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setFileFilter(new FileNameExtensionFilter(I18n.text("file.tiff"), "tif", "tiff"));
         int result = save ? chooser.showSaveDialog(parent) : chooser.showOpenDialog(parent);
@@ -240,7 +327,21 @@ final class NotebookFiles extends JMenu {
 
     void open(Path path) {
         if (path != null && isEnabled()) {
-            leave(() -> run("op.open", path, () -> TiffReader.open(path, papers), notebook -> {
+            leave(() -> run("op.open", path, () -> {
+                checkDocumentPath(path);
+                Notebook opened = TiffReader.open(path, papers);
+                try {
+                    if (hasDraft) {
+                        draft.discard();
+                    }
+                    return opened;
+                } catch (IOException failure) {
+                    opened.close();
+                    throw failure;
+                }
+            }, notebook -> {
+                hasDraft = false;
+                checkpoint.stop();
                 replace(notebook);
                 currentPath = path;
                 firePropertyChange("documentOpened", null, new Document(path, notebook.id()));
@@ -330,16 +431,42 @@ final class NotebookFiles extends JMenu {
     }
 
     private void save(Path current, Runnable afterSave, boolean copy) {
-        Path target = current == null ? chooseSave.get() : current;
+        if (current == null && chooseSave == null) {
+            run("file.save", null, () -> {
+                Path folder = NotebookFolder.selected();
+                try {
+                    Files.createDirectories(folder);
+                    return folder;
+                } catch (IOException failure) {
+                    return null;
+                }
+            }, folder -> handleCommand(() -> {
+                if (folder == null) {
+                    showError.accept(I18n.text("settings.unavailable"));
+                }
+                saveTo(chooseFile(page, true, folder), afterSave, copy);
+            }));
+            return;
+        }
+        saveTo(current == null ? chooseSave.get() : current, afterSave, copy);
+    }
+
+    private void saveTo(Path target, Runnable afterSave, boolean copy) {
         if (target == null) {
             return;
         }
 
         Notebook notebook = page.notebook();
         run("op.save", target, () -> {
+            checkDocumentPath(target);
             NotebookDocuments.save(notebook, target, copy);
+            if (draft != null) {
+                draft.discard();
+            }
             return target;
         }, path -> {
+            checkpoint.stop();
+            hasDraft = false;
             boolean newPath = !path.equals(currentPath);
             currentPath = path;
             firePropertyChange(newPath ? "documentOpened" : "documentSaved", null, new Document(path, notebook.id()));
@@ -349,9 +476,17 @@ final class NotebookFiles extends JMenu {
         });
     }
 
+    private void checkDocumentPath(Path path) throws IOException {
+        if (draft != null && draft.reserved(path)) {
+            throw new IOException(I18n.text("draft.reserved"));
+        }
+    }
+
     private <T> void run(String operation, Path path, Callable<T> task, Consumer<T> success) {
         setEnabled(false);
-        page.setEnabled(false);
+        if (!checkpointing) {
+            page.setEnabled(false);
+        }
         new SwingWorker<T, Void>() {
             @Override
             protected T doInBackground() throws Exception {
@@ -364,6 +499,7 @@ final class NotebookFiles extends JMenu {
                 try {
                     result = get();
                 } catch (ExecutionException exception) {
+                    quitAfterCheckpoint = false;
                     showError.accept(I18n.text("file.failure", I18n.text(operation),
                             path == null ? I18n.text("file.notebook") : path.getFileName(),
                             exception.getCause().getMessage()));
@@ -373,10 +509,17 @@ final class NotebookFiles extends JMenu {
                     showError.accept(I18n.text("file.interrupted"));
                     return;
                 } finally {
-                    page.setEnabled(!onHome);
+                    if (!checkpointing) {
+                        page.setEnabled(!onHome);
+                    }
+                    checkpointing = false;
                     setEnabled(true);
                 }
                 success.accept(result);
+                if (quitAfterCheckpoint) {
+                    quitAfterCheckpoint = false;
+                    requestQuit();
+                }
             }
         }.execute();
     }

@@ -3,6 +3,7 @@ package org.dustyroom.notes.fe;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
+import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.awt.CardLayout;
 import java.awt.Container;
 import java.awt.Component;
@@ -62,8 +63,10 @@ public final class NotebookWindow {
             settings.setName("settings");
             settings.addActionListener(event -> appearance.choose(window));
         }
-        installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
+        HomePanel home = installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
+        appearance.folderChanged = home::folderChanged;
+        files.startDraft(new NotebookDraft(PaperStore.localDatabase().getParent()));
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
@@ -101,9 +104,11 @@ public final class NotebookWindow {
         screens.add(editor, "editor");
         screens.add(home, "home");
 
-        JMenu edit = root.getJMenuBar().getMenu(1);
-        JMenu view = root.getJMenuBar().getMenu(2);
-        JMenu page = root.getJMenuBar().getMenu(3);
+        JMenuBar menus = root.getJMenuBar();
+        JMenu edit = menus.getMenu(1);
+        JMenu view = menus.getMenu(2);
+        JMenu page = menus.getMenu(3);
+        JMenu help = menus.getMenu(4);
         Component[] editorActions = Arrays.stream(edit.getMenuComponents())
                 .filter(item -> !"settings".equals(item.getName()))
                 .toArray(Component[]::new);
@@ -113,14 +118,28 @@ public final class NotebookWindow {
                 .toArray(Component[]::new);
         Consumer<Boolean> showHome = visible -> {
             files.setOnHome(visible);
-            page.setVisible(!visible);
+
             for (Component item : zoomActions) {
                 item.setVisible(!visible);
             }
             for (Component item : editorActions) {
                 item.setVisible(!visible);
             }
-            edit.setVisible(!visible || hasSettings);
+            if (visible == (page.getParent() == menus)) {
+                // The macOS screen menu appends menus when they become visible again.
+                menus.removeAll();
+                menus.add(files);
+                if (!visible || hasSettings) {
+                    menus.add(edit);
+                }
+                menus.add(view);
+                if (!visible) {
+                    menus.add(page);
+                }
+                menus.add(help);
+                menus.revalidate();
+                menus.repaint();
+            }
             layout.show(screens, visible ? "home" : "editor");
             if (visible) {
                 home.enter();
@@ -145,7 +164,7 @@ public final class NotebookWindow {
     }
 
     static NotebookFiles installEditor(JRootPane root, Appearance appearance) {
-        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false), () -> NotebookFiles.chooseFile(root, true),
+        return installEditor(root, appearance, () -> NotebookFiles.chooseFile(root, false, null), null,
                 message -> JOptionPane.showMessageDialog(root, message, I18n.text("file.title"), JOptionPane.ERROR_MESSAGE),
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }

@@ -2,6 +2,13 @@
   "id": "ru-RU",
   "name": "Русский",
   "messages": {
+    "settings.notebooks": "Тетради",
+    "settings.unavailable": "Папка тетрадей недоступна. Выберите другое место для сохранения.",
+    "settings.folder": "Папка тетрадей",
+    "settings.browse": "Выбрать папку…",
+    "settings.defaultFolder": "По умолчанию",
+    "draft.busy": "Уже существует черновик или он открыт в другом окне. Сохраните эту тетрадь в файл.",
+    "draft.reserved": "Этот путь используется для восстановления тетради.",
     "home.details": "Сведения",
     "home.notebookDetails": "Сведения о тетради",
     "home.close": "Закрыть",

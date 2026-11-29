@@ -2,6 +2,13 @@
   "id": "ja-JP",
   "name": "日本語",
   "messages": {
+    "settings.notebooks": "ノート",
+    "settings.unavailable": "ノートのフォルダーを利用できません。別の保存先を選択してください。",
+    "settings.folder": "ノートのフォルダー",
+    "settings.browse": "フォルダーを選択…",
+    "settings.defaultFolder": "既定値に戻す",
+    "draft.busy": "下書きが既に存在するか、別のウィンドウで開かれています。このノートをファイルに保存してください。",
+    "draft.reserved": "このパスはノートの復元用に予約されています。",
     "home.details": "詳細",
     "home.notebookDetails": "ノートの詳細",
     "home.close": "閉じる",

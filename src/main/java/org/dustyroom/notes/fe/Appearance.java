@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.Properties;
 import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
@@ -31,6 +32,8 @@ public final class Appearance {
     private final EnumMap<Mode, JRadioButtonMenuItem> choices = new EnumMap<>(Mode.class);
     private volatile Mode mode;
     private Boolean dark;
+    private final CompletableFuture<Path> defaultNotebookFolder = CompletableFuture.supplyAsync(NotebookFolder::defaultFolder);
+    Runnable folderChanged = () -> {};
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("system-appearance").factory());
 
@@ -149,11 +152,36 @@ public final class Appearance {
         appearance.add(language);
         JPanel appearancePage = new JPanel(new BorderLayout());
         appearancePage.add(appearance, BorderLayout.NORTH);
-        String[] sections = {"ui.appearance", "translations.title"};
+        Path defaultFolder = defaultNotebookFolder.join();
+        JTextField folder = new JTextField(settings.get("notebookFolder", defaultFolder.toString()));
+        folder.setEditable(false);
+        JLabel folderLabel = UiText.label("settings.folder");
+        folderLabel.setLabelFor(folder);
+        JButton browse = UiText.button("settings.browse");
+        browse.addActionListener(event -> {
+            JFileChooser chooser = new JFileChooser(folder.getText());
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            if (chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
+                folder.setText(chooser.getSelectedFile().getAbsolutePath());
+            }
+        });
+        JButton reset = UiText.button("settings.defaultFolder");
+        reset.addActionListener(event -> folder.setText(defaultFolder.toString()));
+        JPanel buttonsFolder = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        buttonsFolder.add(browse);
+        buttonsFolder.add(reset);
+        JPanel folderPage = new JPanel(new BorderLayout(0, 6));
+        folderPage.add(folderLabel, BorderLayout.NORTH);
+        folderPage.add(folder, BorderLayout.CENTER);
+        folderPage.add(buttonsFolder, BorderLayout.SOUTH);
+        JPanel notebooks = new JPanel(new BorderLayout());
+        notebooks.add(folderPage, BorderLayout.NORTH);
+        String[] sections = {"ui.appearance", "translations.title", "settings.notebooks"};
         CardLayout layout = new CardLayout();
         JPanel pages = new JPanel(layout);
         pages.add(appearancePage, sections[0]);
         pages.add(new TranslationPanel(profile(), languages), sections[1]);
+        pages.add(notebooks, sections[2]);
         JList<String> sidebar = new JList<>(sections);
         sidebar.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         sidebar.setFixedCellHeight(36);
@@ -174,6 +202,15 @@ public final class Appearance {
         JButton apply = UiText.button("ui.apply");
         JButton ok = UiText.button("swing.OptionPane.okButtonText");
         Runnable save = () -> {
+            String previousFolder = settings.get("notebookFolder", defaultFolder.toString());
+            if (!previousFolder.equals(folder.getText())) {
+                if (defaultFolder.toString().equals(folder.getText())) {
+                    settings.remove("notebookFolder");
+                } else {
+                    settings.put("notebookFolder", folder.getText());
+                }
+                folderChanged.run();
+            }
             selectMode(Mode.values()[themes.getSelectedIndex()]);
             Language selected = (Language) languages.getSelectedItem();
             if (!selected.id().equals(I18n.language().id())) {

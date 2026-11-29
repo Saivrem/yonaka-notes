@@ -340,6 +340,10 @@ final class PageCanvas extends JComponent {
         }
     }
 
+    boolean gestureActive() {
+        return previous != null || selection.dragging();
+    }
+
     void finishStroke() {
         if (selection.dragging()) {
             selection.cancelDrag();

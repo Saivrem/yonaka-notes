@@ -79,7 +79,6 @@
     "page.delete": "Delete Page",
     "page.deleteNumber": "Delete page %d",
     "page.clear": "Clear page ink",
-    "page.limit": "This page has too much ink to clear with Undo.",
     "page.pages": "Notebook pages",
     "page.blank": "Append a blank page",
     "page.options": "Add page options",

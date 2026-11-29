@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffLayers;
 import org.dustyroom.notes.be.io.TiffReader;
@@ -22,7 +25,9 @@ import org.dustyroom.notes.be.utils.RasterImages;
 
 public final class Notebook implements AutoCloseable {
     public static final int NEW_PAGE_DENSITY = 2;
-    static final long INK_EDIT_LIMIT = 32L * 1024 * 1024;
+    static final long HISTORY_BUDGET = 64L * 1024 * 1024;
+    private final ExecutorService historyWorker = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon(true).name("notebook-undo").factory());
     private static final int HISTORY_DEPTH = 5;
     private final List<NotebookSheet> sheets = new ArrayList<>();
     private List<NotebookSheet> savedOrder;
@@ -325,7 +330,7 @@ public final class Notebook implements AutoCloseable {
 
     private void applyPreparedEdit(BufferedImage target, InkEdit edit) {
         if (!edit.tiles.isEmpty()) {
-            edit.apply(target, true);
+            edit.applyResident(target, true);
             page = target;
             active().ink.change(target);
             commitEdit(edit);
@@ -351,21 +356,44 @@ public final class Notebook implements AutoCloseable {
         NotebookSheet sheet = active();
         sheet.ink.change(page);
         sheet.revision = edit.after;
-        if (edit.oversized) {
-            redo.clear();
-            undo.removeIf(step -> step.sheet() == sheet && !step.deletion());
-        } else {
-            remember(new Step(sheet, edit, -1));
-        }
+        remember(new Step(sheet, edit, -1));
     }
 
     private void remember(Step step) {
+        for (Step abandoned : redo) {
+            if (!abandoned.deletion()) {
+                abandoned.ink().discard(historyWorker);
+            }
+        }
         redo.clear();
         undo.addLast(step);
         if (undo.size() > HISTORY_DEPTH) {
             Step expired = undo.removeFirst();
             if (expired.deletion()) {
-                Thread.ofPlatform().name("deleted-sheet-cleanup").daemon(false).start(expired.sheet()::release);
+                historyWorker.execute(expired.sheet()::release);
+            } else {
+                expired.ink().discard(historyWorker);
+            }
+        }
+
+        // New edits clear Redo. Undo/Redo only transfer the same steps and never
+        // promote staged rasters, so the combined budget is unchanged by replay.
+        long resident = 64 * 1024; // Small history records, queues and archive descriptors.
+        for (Step candidate : undo) {
+            if (!candidate.deletion()) {
+                resident += candidate.ink().plannedResidentBytes();
+            }
+        }
+        for (Step candidate : undo) {
+            if (resident <= HISTORY_BUDGET) {
+                break;
+            }
+            if (!candidate.deletion()) {
+                long bytes = candidate.ink().plannedResidentBytes();
+                if (bytes > 0) {
+                    candidate.ink().spill(historyWorker);
+                    resident -= bytes;
+                }
             }
         }
     }
@@ -388,12 +416,18 @@ public final class Notebook implements AutoCloseable {
         if (step.deletion() || step.sheet() != active()) {
             return false;
         }
-        step.ink().apply(page, forward);
-        active().ink.change(page);
-        active().revision = forward ? step.ink().after : step.ink().before;
+        if (!step.ink().applyResident(page, forward)) {
+            return false;
+        }
+        finishInkReplay(step, forward);
         from.removeLast();
         (forward ? undo : redo).addLast(step);
         return true;
+    }
+
+    private void finishInkReplay(Step step, boolean forward) {
+        active().ink.change(page);
+        active().revision = forward ? step.ink().after : step.ink().before;
     }
 
     public void undo() throws IOException {
@@ -413,13 +447,20 @@ public final class Notebook implements AutoCloseable {
         }
         NotebookSheet sheet = step.sheet();
         if (!step.deletion()) {
-            if (sheet != active()) {
-                select(sheets.indexOf(sheet));
+            if (sheet == active()) {
+                step.ink().prepareReplay(page, forward).accept(page);
+            } else {
+                int index = sheets.indexOf(sheet);
+                BufferedImage target = readPage(index);
+                BufferedImage background = readBackground(index);
+                Consumer<BufferedImage> apply = step.ink().prepareReplay(target, forward);
+                activate(index, target);
+                sheet.background.image = background;
+                apply.accept(target);
+                warmNeighbors();
             }
-            replayActiveInk(forward);
-            return;
-        }
-        if (forward) {
+            finishInkReplay(step, forward);
+        } else if (forward) {
             removeSheet(sheets.indexOf(sheet));
         } else {
             restoreSheet(step);
@@ -621,10 +662,20 @@ public final class Notebook implements AutoCloseable {
 
     @Override
     public void close() {
+        for (Deque<Step> stack : List.of(undo, redo)) {
+            for (Step step : stack) {
+                if (!step.deletion()) {
+                    step.ink().discard(historyWorker);
+                }
+            }
+        }
+        historyWorker.close();
         sheets.forEach(NotebookSheet::release);
         undo.stream()
             .filter(Step::deletion)
             .map(Step::sheet)
             .forEach(NotebookSheet::release);
+        undo.clear();
+        redo.clear();
     }
 }

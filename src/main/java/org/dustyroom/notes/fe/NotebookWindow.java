@@ -127,7 +127,7 @@ public final class NotebookWindow {
         edit.add(toolbar.select);
         edit.add(toolbar.ink);
         menu.add(edit);
-        menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root), showError));
+        menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root)));
         JMenu view = UiText.menu("menu.view");
         view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
         view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));

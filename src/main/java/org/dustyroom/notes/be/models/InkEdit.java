@@ -2,23 +2,28 @@ package org.dustyroom.notes.be.models;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import org.dustyroom.notes.be.services.InkMove;
 import java.awt.image.DataBuffer;
 import java.awt.image.WritableRaster;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import org.dustyroom.notes.be.services.InkMove;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 /** Pixel changes for one gesture, clear or move. */
 final class InkEdit {
-    private static final int TILE = 32;
+    static final int TILE = 32;
     final long before;
     final long after;
-    final Map<Long, Tile> tiles = new HashMap<>();
+    volatile Map<Long, Tile> tiles = new HashMap<>();
     long bytes;
     private long lastKey = -1;
-    boolean oversized;
+    private volatile boolean spilling;
+    private volatile boolean discarded;
+    private volatile InkArchive archive;
 
     InkEdit(long before, long after) {
         this.before = before;
@@ -29,32 +34,23 @@ final class InkEdit {
         int left = x / TILE * TILE;
         int top = y / TILE * TILE;
         long key = (long) top * page.getWidth() + left;
-        if (oversized || key == lastKey) {
+        if (key == lastKey) {
             return;
         }
         lastKey = key;
         if (!tiles.containsKey(key)) {
             Tile tile = new Tile(page, left, top);
-            bytes += tile.bytes() * 2;
-            if (bytes > Notebook.INK_EDIT_LIMIT) {
-                tiles.clear();
-                oversized = true;
-            } else {
-                tiles.put(key, tile);
-            }
+            tiles.put(key, tile);
         }
     }
 
     boolean finish(BufferedImage page) {
-        if (oversized) {
-            return true;
-        }
         tiles.values().removeIf(tile -> {
             tile.after = tile.copy(page);
             if (Objects.deepEquals(tile.samples(tile.before), tile.samples(tile.after))) {
-                bytes -= tile.bytes() * 2;
                 return true;
             }
+            bytes += tile.bytes();
             return false;
         });
         return !tiles.isEmpty();
@@ -71,12 +67,9 @@ final class InkEdit {
                     continue;
                 }
                 Tile tile = new Tile(page, x, y);
-                bytes += tile.bytes() * 2;
-                if (bytes > Notebook.INK_EDIT_LIMIT) {
-                    throw new IllegalStateException("This page has too much ink to clear with Undo.");
-                }
                 WritableRaster blank = page.getColorModel().createCompatibleWritableRaster(width, height);
                 tile.after = new BufferedImage(page.getColorModel(), blank, page.isAlphaPremultiplied(), null);
+                bytes += tile.bytes();
                 tiles.put((long) y * page.getWidth() + x, tile);
             }
         }
@@ -118,19 +111,87 @@ final class InkEdit {
                 tile.after = InkMove.render(page, bounds, source, destination, dx, dy);
                 if (!Objects.deepEquals(tile.samples(tile.before), tile.samples(tile.after))) {
                     tiles.put((long) y * page.getWidth() + x, tile);
-                    bytes += tile.bytes() * 2;
+                    bytes += tile.bytes();
                 }
             }
         }
     }
 
-    void apply(BufferedImage page, boolean forward) {
-        for (Tile tile : tiles.values()) {
-            tile.apply(page, forward);
+    // Includes both pixel buffers plus a conservative allowance for the two BufferedImages,
+    // rasters, sample models, buffers, map node and key measured on JDK 25.
+    long plannedResidentBytes() {
+        if (spilling) {
+            return 0;
+        }
+        Map<Long, Tile> resident = tiles;
+        if (resident == null) {
+            return 0;
+        }
+        return bytes + 1536L * resident.size();
+    }
+
+    void spill(Executor worker) {
+        spilling = true;
+        worker.execute(() -> {
+            try {
+                if (!discarded) {
+                    InkArchive written = InkArchive.write(tiles.values());
+                    archive = written;
+                    tiles = null;
+                }
+            } catch (IOException | RuntimeException failure) {
+                System.getLogger(InkEdit.class.getName()).log(System.Logger.Level.WARNING,
+                        "Could not stage undo data. Keeping the edit in memory.", failure);
+            } finally {
+                spilling = false;
+            }
+        });
+    }
+
+    void discard(Executor worker) {
+        discarded = true;
+        if (spilling || archive != null) {
+            worker.execute(() -> {
+                if (archive != null) {
+                    archive.close();
+                }
+            });
         }
     }
 
-    private static final class Tile {
+    boolean applyResident(BufferedImage page, boolean forward) {
+        Map<Long, Tile> resident = tiles;
+        if (resident == null) {
+            return false;
+        }
+        applyTiles(page, forward, resident);
+        return true;
+    }
+
+    private static void applyTiles(BufferedImage page, boolean forward, Map<Long, Tile> resident) {
+        for (Tile tile : resident.values()) {
+            applyTile(page, tile.x, tile.y, forward ? tile.after : tile.before);
+        }
+    }
+
+    Consumer<BufferedImage> prepareReplay(BufferedImage page, boolean forward) throws IOException {
+        Map<Long, Tile> resident = tiles;
+        if (resident != null) {
+            return target -> applyTiles(target, forward, resident);
+        }
+        return archive.read(page, forward);
+    }
+
+    static void applyTile(BufferedImage page, int x, int y, BufferedImage source) {
+        if (RasterImages.isGray(source) && !RasterImages.isGray(page)) {
+            source = RasterImages.colorizeGray(source);
+        } else if (!source.getColorModel().hasAlpha() && page.getColorModel().hasAlpha()) {
+            source = RasterImages.withAlpha(source);
+        }
+        page.getRaster().setRect(x, y, source.getRaster());
+    }
+
+    static final class Tile {
         final int x;
         final int y;
         final int width;
@@ -157,19 +218,12 @@ final class InkEdit {
         }
 
         long bytes() {
-            DataBuffer data = before.getRaster().getDataBuffer();
+            return pixelBytes(before) + pixelBytes(after);
+        }
+
+        private long pixelBytes(BufferedImage image) {
+            DataBuffer data = image.getRaster().getDataBuffer();
             return (long) data.getSize() * data.getNumBanks() * DataBuffer.getDataTypeSize(data.getDataType()) / 8;
         }
-
-        void apply(BufferedImage page, boolean forward) {
-            BufferedImage source = forward ? after : before;
-            if (RasterImages.isGray(source) && !RasterImages.isGray(page)) {
-                source = RasterImages.colorizeGray(source);
-            } else if (!source.getColorModel().hasAlpha() && page.getColorModel().hasAlpha()) {
-                source = RasterImages.withAlpha(source);
-            }
-            page.getRaster().setRect(x, y, source.getRaster());
-        }
     }
-
 }

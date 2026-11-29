@@ -37,7 +37,7 @@ class ImagePaperTest {
             SwingUtilities.invokeAndWait(() -> {
                 NotebookFiles files = new NotebookFiles(canvas, () -> null, () -> target, message -> fail(message),
                         () -> NotebookFiles.Decision.CANCEL, () -> {});
-                PageMenu menu = new PageMenu(canvas, files, () -> source, message -> fail(message));
+                PageMenu menu = new PageMenu(canvas, files, () -> source);
                 canvas.addPropertyChangeListener("page", event -> imported.countDown());
                 InkColorControlsTest.button(menu, Paper.IMAGE.toString()).doClick();
             });
@@ -101,7 +101,7 @@ class ImagePaperTest {
             PageCanvas canvas = new PageCanvas(notebook);
             NotebookFiles files = new NotebookFiles(canvas, () -> null, () -> null, message -> failed.countDown(),
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
-            PageMenu menu = new PageMenu(canvas, files, selected::get, message -> fail(message));
+            PageMenu menu = new PageMenu(canvas, files, selected::get);
             javax.swing.AbstractButton selector = InkColorControlsTest.button(menu, Paper.IMAGE.toString());
             javax.swing.AbstractButton apply = InkColorControlsTest.button(menu, "Apply to notebook");
             selector.doClick();

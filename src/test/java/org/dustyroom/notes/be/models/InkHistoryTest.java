@@ -75,11 +75,13 @@ class InkHistoryTest {
     }
 
     @Test
-    void oversizedClearPreservesPixelsAndRevision() throws Exception {
+    void largeClearPreservesPixelsAndRevisionOnUndo() throws Exception {
         BufferedImage opaque = new BufferedImage(2100, 2100, BufferedImage.TYPE_INT_RGB);
         try (Notebook notebook = new Notebook(opaque)) {
-            assertThrows(IllegalStateException.class, notebook::clearInk);
-            assertSame(opaque, notebook.page());
+            notebook.clearInk();
+            assertEquals(0, notebook.page().getRGB(42, 42));
+            notebook.undo();
+            assertEquals(opaque.getRGB(42, 42), notebook.page().getRGB(42, 42));
             assertFalse(notebook.isModified());
             assertFalse(notebook.canUndo());
         }

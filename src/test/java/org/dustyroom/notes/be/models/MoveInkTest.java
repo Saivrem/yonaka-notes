@@ -84,7 +84,7 @@ class MoveInkTest {
     }
 
     @Test
-    void aMoveLargerThanTheHistoryBudgetCanStillBeUndoneAndRedone() throws Exception {
+    void largeMoveCanStillBeUndoneAndRedone() throws Exception {
         BufferedImage image = new BufferedImage(2048, 2080, BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D graphics = image.createGraphics();
         try {
@@ -95,7 +95,6 @@ class MoveInkTest {
         }
         try (Notebook notebook = new Notebook(image)) {
             notebook.moveInk(image.getRaster().getBounds(), 0, -image.getHeight());
-            assertTrue((long) image.getWidth() * image.getHeight() * 8 > Notebook.INK_EDIT_LIMIT);
             assertEquals(0, image.getRGB(2047, 2079));
             notebook.undo();
             assertEquals(Color.BLUE.getRGB(), image.getRGB(2047, 2079));

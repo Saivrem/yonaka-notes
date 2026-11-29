@@ -356,7 +356,9 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private boolean folderRefreshPending;
 
     void installReset(JMenu help, Appearance appearance) {
-        help.addSeparator();
+        if (help.getItemCount() > 0) {
+            help.addSeparator();
+        }
         JMenuItem reset = help.add(UiText.item("help.reset"));
         files.addPropertyChangeListener("enabled", event -> reset.setEnabled(files.isEnabled()));
         reset.addActionListener(event -> {

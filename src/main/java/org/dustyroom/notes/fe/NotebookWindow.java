@@ -15,6 +15,8 @@ import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import java.awt.Desktop;
 import java.io.IOException;
+import java.net.URI;
+import javax.swing.JTextField;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +46,7 @@ import javax.swing.WindowConstants;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 public final class NotebookWindow {
+    private static final URI PROJECT = URI.create("https://github.com/Saivrem/yonaka-notes");
     private static final Image BRAND_IMAGE = new ImageIcon(Objects.requireNonNull(
             NotebookWindow.class.getResource("/org/dustyroom/notes/branding/yonaka-notes.png"))).getImage();
 
@@ -268,17 +271,48 @@ public final class NotebookWindow {
         menu.add(view);
         menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root)));
         JMenu help = UiText.menu("menu.help");
-        help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,
-                aboutText(), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE, applicationIcon(64)));
+        if (SystemInfo.isMacOS && SwingUtilities.getWindowAncestor(root) instanceof JFrame
+                && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_ABOUT)) {
+            Desktop.getDesktop().setAboutHandler(event -> SwingUtilities.invokeLater(() -> showAbout(root)));
+        } else {
+            help.add(UiText.item("help.about")).addActionListener(event -> showAbout(root));
+        }
         menu.add(help);
         root.setJMenuBar(menu);
         return files;
     }
 
+    private static void showAbout(JRootPane root) {
+        JTextField address = new JTextField(PROJECT.toString());
+        address.setEditable(false);
+        address.getAccessibleContext().setAccessibleName(I18n.text("about.project"));
+        Object link = address;
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+            JButton project = UiText.button("about.project");
+            project.setToolTipText(PROJECT.toString());
+            project.addActionListener(event -> {
+                try {
+                    Desktop.getDesktop().browse(PROJECT);
+                } catch (IOException | UnsupportedOperationException | SecurityException failure) {
+                    JOptionPane.showMessageDialog(project, address, I18n.text("about.project"),
+                            JOptionPane.INFORMATION_MESSAGE);
+                }
+            });
+            link = project;
+        }
+        JOptionPane.showMessageDialog(root, new Object[]{aboutText(), link}, I18n.text("help.about"),
+                JOptionPane.INFORMATION_MESSAGE, applicationIcon(64));
+    }
+
     static String aboutText() {
         try (InputStream resource = Objects.requireNonNull(NotebookWindow.class.getResourceAsStream("/version.txt"))) {
             String version = new String(resource.readAllBytes(), StandardCharsets.UTF_8).strip();
-            return I18n.text("about.description").stripTrailing() + "\n" + I18n.text("about.version", version);
+            return """
+                    %s
+                    %s
+
+                    %s""".formatted(I18n.text("about.description").stripTrailing(),
+                    I18n.text("about.version", version), I18n.text("about.credits"));
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }

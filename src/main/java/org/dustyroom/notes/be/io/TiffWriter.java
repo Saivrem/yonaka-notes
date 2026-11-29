@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
@@ -80,7 +81,7 @@ public final class TiffWriter {
                 }
                 String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.defaultPaper().name();
                 boolean hasOriginal = notebook.paper(index) == Paper.IMAGE;
-                writeImage(writer, parameters, composite, description, density, index == 0 ? id : null, hasOriginal, notebook.resolution(index));
+                writeImage(writer, parameters, composite, description, density, index == 0 ? notebook.info().withId(id) : null, hasOriginal, notebook.resolution(index));
                 writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false, null);
                 writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false, null);
                 if (hasOriginal) {
@@ -97,7 +98,7 @@ public final class TiffWriter {
     }
 
     private static void writeImage(ImageWriter writer, ImageWriteParam params, BufferedImage image,
-                                   String description, int compositeDensity, UUID id, boolean hasOriginal, PrintResolution resolution) throws IOException {
+                                   String description, int compositeDensity, NotebookInfo info, boolean hasOriginal, PrintResolution resolution) throws IOException {
         IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), params);
         TIFFDirectory directory = TIFFDirectory.createFromMetadata(metadata);
         TIFFTag name = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_IMAGE_DESCRIPTION);
@@ -128,8 +129,8 @@ public final class TiffWriter {
             directory.addTIFFField(new TIFFField(children, TIFFTag.TIFF_LONG, 2, new long[2]));
         }
         metadata = directory.getAsMetadata();
-        if (id != null) {
-            metadata = NotebookXmp.write(metadata, id);
+        if (info != null) {
+            metadata = NotebookXmp.write(metadata, info);
         }
         writer.writeToSequence(new IIOImage(image, null, metadata), params);
     }

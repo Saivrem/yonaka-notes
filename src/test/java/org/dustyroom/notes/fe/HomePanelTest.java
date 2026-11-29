@@ -1,0 +1,211 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Point;
+import java.awt.Container;
+import java.awt.Component;
+import java.util.List;
+import java.util.UUID;
+import javax.swing.AbstractButton;
+import javax.swing.JTextArea;
+import java.awt.event.MouseEvent;
+import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.NotebookCover;
+import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JRootPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.dustyroom.notes.fe.InkColorControlsTest.button;
+import static org.junit.jupiter.api.Assertions.*;
+
+class HomePanelTest {
+    @Test
+    void homeProtectsUnsavedInkAndReopensAnEditedNotebook(@TempDir Path directory) throws Exception {
+        Path path = directory.resolve("notebook.tiff");
+        AtomicReference<Path> destination = new AtomicReference<>();
+        AtomicReference<String> error = new AtomicReference<>();
+        AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
+        JRootPane root = new JRootPane();
+        HomePanel home = edt(() -> {
+            NotebookFiles files = NotebookWindow.installEditor(root, () -> null, destination::get, error::set,
+                    answer::get, () -> fail("Unexpected quit"));
+            return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
+                    error::set);
+        });
+        try {
+            edt(() -> {
+                assertTrue(home.isVisible());
+                assertFalse(root.getJMenuBar().getMenu(0).getItem(2).isEnabled());
+                button(home, "New Notebook").doClick(0);
+                assertFalse(home.isVisible());
+                button(root.getContentPane(), "← Home").doClick(0);
+                assertTrue(home.isVisible());
+                assertFalse(Files.exists(path));
+                assertFalse(Files.exists(directory.resolve("home.db")));
+                button(home, "New Notebook").doClick(0);
+                PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
+                canvas.setSize(canvas.getPreferredSize());
+                Point dot = new Point(10, 10);
+                canvas.beginStroke(dot, 1);
+                canvas.endStroke(dot);
+                button(root.getContentPane(), "← Home").doClick(0);
+                assertFalse(home.isVisible());
+                assertTrue(canvas.notebook().isModified());
+                answer.set(NotebookFiles.Decision.SAVE);
+                button(root.getContentPane(), "← Home").doClick(0);
+                assertFalse(home.isVisible());
+                assertTrue(canvas.notebook().isModified());
+                destination.set(directory.resolve("absent/file.tiff"));
+                button(root.getContentPane(), "← Home").doClick(0);
+                return null;
+            });
+            until(() -> error.get() != null);
+            edt(() -> {
+                assertFalse(home.isVisible());
+                destination.set(path);
+                button(root.getContentPane(), "← Home").doClick(0);
+                return null;
+            });
+            until(() -> home.isVisible() && button(home, "List").isEnabled()
+                    && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
+            assertEquals(NotebookCover.PAGE, TiffReader.details(path).info().cover());
+            edt(() -> {
+                assertEquals(path.getFileName().toString(), button(home, "notebook.tiff").getAccessibleContext().getAccessibleName());
+                button(home, "Details · notebook.tiff").doClick(0);
+                assertTrue(EditorComponents.find(home, JTextField.class).isEditable());
+                button(home, "Close").doClick(0);
+                button(home, "List").doClick(0);
+                button(home, "Details · notebook.tiff").doClick(0);
+                EditorComponents.find(home, JTextField.class).setText("漢字");
+                button(home, "Plum").doClick(0);
+                button(home, "Save").doClick(0);
+                return null;
+            });
+            until(() -> button(home, "漢字") != null);
+            assertEquals("漢字", TiffReader.details(path).info().title());
+            assertEquals(NotebookCover.PLUM, TiffReader.details(path).info().cover());
+            byte[] original = Files.readAllBytes(path);
+            edt(() -> {
+                button(home, "漢字").doClick(0);
+                return null;
+            });
+            until(() -> !home.isVisible());
+            edt(() -> {
+                PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
+                assertEquals("漢字", canvas.notebook().info().title());
+                canvas.beginStroke(new Point(20, 20), 1);
+                canvas.endStroke(new Point(20, 20));
+                answer.set(NotebookFiles.Decision.DISCARD);
+                button(root.getContentPane(), "← Home").doClick(0);
+                assertTrue(home.isVisible());
+                assertTrue(button(home, "List").isSelected());
+                return null;
+            });
+            assertArrayEquals(original, Files.readAllBytes(path));
+        } finally {
+            home.close();
+        }
+    }
+
+    @Test
+    void detailsButtonsAlignAcrossWrappedTitlesAndUseTheirOwnNotebook() throws Exception {
+        edt(() -> {
+            HomeCards cards = new HomeCards();
+            UUID id = UUID.randomUUID();
+            Entry first = entry(id, "Short");
+            Entry second = entry(id, "A notebook title that wraps in grid view");
+            AtomicReference<Entry> opened = new AtomicReference<>();
+            AtomicReference<Entry> inspected = new AtomicReference<>();
+            cards.display(List.of(first, second), true, opened::set, inspected::set);
+            cards.setSize(450, 300);
+            layout(cards);
+
+            AbstractButton left = button(cards, "Details · " + first.title());
+            AbstractButton right = button(cards, "Details · " + second.title());
+            Point leftEdge = SwingUtilities.convertPoint(left, 0, left.getHeight(), cards);
+            Point rightEdge = SwingUtilities.convertPoint(right, 0, right.getHeight(), cards);
+            assertTrue(leftEdge.x < rightEdge.x);
+            assertEquals(leftEdge.y, rightEdge.y);
+            right.doClick(0);
+            assertEquals(second, inspected.get());
+            assertNull(opened.get());
+            button(cards, first.title()).doClick(0);
+            assertEquals(first, opened.get());
+            return null;
+        });
+    }
+
+    @Test
+    void stationaryHoverShowsDescriptionInsideCoverAndMovementDismissesIt() throws Exception {
+        AbstractButton cover = edt(() -> {
+            HomeCards cards = new HomeCards();
+            Entry entry = entry(UUID.randomUUID(), "Travel");
+            cards.display(List.of(entry), true, ignored -> {}, ignored -> {});
+            cards.setSize(150, 300);
+            layout(cards);
+            return button(cards, entry.title());
+        });
+        JTextArea note = edt(() -> EditorComponents.find(cover, JTextArea.class));
+        edt(() -> {
+            hover(cover, MouseEvent.MOUSE_ENTERED);
+            assertFalse(note.isVisible());
+            return null;
+        });
+        until(note::isVisible);
+        edt(() -> {
+            assertEquals("Portable notes", note.getText());
+            assertTrue(cover.contains(SwingUtilities.convertPoint(note, 0, 0, cover)));
+            assertTrue(cover.contains(SwingUtilities.convertPoint(note, note.getWidth()-1, note.getHeight()-1, cover)));
+            hover(cover, MouseEvent.MOUSE_MOVED);
+            assertFalse(note.isVisible());
+            return null;
+        });
+        until(note::isVisible);
+        edt(() -> {
+            hover(cover, MouseEvent.MOUSE_EXITED);
+            assertFalse(note.isVisible());
+            return null;
+        });
+    }
+
+    private static void hover(AbstractButton button, int id) {
+        button.dispatchEvent(new MouseEvent(button, id, System.currentTimeMillis(), 0, 20, 20, 0, false));
+    }
+
+    private static Entry entry(UUID id, String name) {
+        NotebookInfo info = new NotebookInfo(id, name, "Portable notes");
+        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2));
+    }
+
+    private static void layout(Container parent) {
+        parent.doLayout();
+        for (Component child : parent.getComponents()) {
+            if (child instanceof Container group) {
+                layout(group);
+            }
+        }
+    }
+
+    private static <T> T edt(Callable<T> action) throws Exception {
+        FutureTask<T> task = new FutureTask<>(action);
+        SwingUtilities.invokeAndWait(task);
+        return task.get();
+    }
+
+    private static void until(Callable<Boolean> check) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!edt(check)) {
+            assertTrue(System.nanoTime() < deadline, "Timed out waiting for Home");
+            Thread.sleep(20);
+        }
+    }
+}

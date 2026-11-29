@@ -3,6 +3,14 @@ package org.dustyroom.notes.fe;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Container;
+import java.awt.Component;
+import java.util.Arrays;
+import javax.swing.JMenuItem;
+import javax.swing.JButton;
+import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import java.awt.Desktop;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
@@ -43,14 +51,19 @@ public final class NotebookWindow {
         appearance.start();
         JFrame window = new JFrame("Yonaka Notes");
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        NotebookFiles files = installEditor(window.getRootPane(), appearance);
+        JRootPane root = window.getRootPane();
+        NotebookFiles files = installEditor(root, appearance);
         if (mac && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
             Desktop.getDesktop().setPreferencesHandler(event -> SwingUtilities.invokeLater(() -> appearance.choose(window)));
         } else {
             JMenu edit = window.getJMenuBar().getMenu(1);
             edit.addSeparator();
-            edit.add(UiText.item("ui.settings")).addActionListener(event -> appearance.choose(window));
+            JMenuItem settings = edit.add(UiText.item("ui.settings"));
+            settings.setName("settings");
+            settings.addActionListener(event -> appearance.choose(window));
         }
+        installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
+                message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
         window.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
@@ -72,6 +85,59 @@ public final class NotebookWindow {
         window.setSize(960, 720);
         window.setLocationRelativeTo(null);
         window.setVisible(true);
+    }
+
+    static HomePanel installHome(JRootPane root, NotebookFiles files, RecentNotebooks store,
+                                 Consumer<String> error) {
+        Container editor = root.getContentPane();
+        PageSidebar sidebar = (PageSidebar) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.WEST);
+        JButton back = UiText.button("home.back");
+        sidebar.add(back, BorderLayout.NORTH);
+        HomePanel home = new HomePanel(files, store, error);
+        files.attachHome(home);
+        CardLayout layout = new CardLayout();
+        JPanel screens = new JPanel(layout);
+        root.setContentPane(screens);
+        screens.add(editor, "editor");
+        screens.add(home, "home");
+
+        JMenu edit = root.getJMenuBar().getMenu(1);
+        JMenu view = root.getJMenuBar().getMenu(2);
+        JMenu page = root.getJMenuBar().getMenu(3);
+        Component[] editorActions = Arrays.stream(edit.getMenuComponents())
+                .filter(item -> !"settings".equals(item.getName()))
+                .toArray(Component[]::new);
+        boolean hasSettings = editorActions.length < edit.getMenuComponentCount();
+        Component[] zoomActions = Arrays.stream(view.getMenuComponents())
+                .filter(item -> !(item instanceof JMenu))
+                .toArray(Component[]::new);
+        Consumer<Boolean> showHome = visible -> {
+            files.setOnHome(visible);
+            page.setVisible(!visible);
+            for (Component item : zoomActions) {
+                item.setVisible(!visible);
+            }
+            for (Component item : editorActions) {
+                item.setVisible(!visible);
+            }
+            edit.setVisible(!visible || hasSettings);
+            layout.show(screens, visible ? "home" : "editor");
+            if (visible) {
+                home.enter();
+            } else {
+                home.exit();
+            }
+        };
+        back.addActionListener(event -> files.goHome(() -> showHome.accept(true)));
+        files.addPropertyChangeListener("enabled", event -> back.setEnabled(files.isEnabled()));
+        files.addPropertyChangeListener("documentOpened", event -> {
+            home.remember((NotebookFiles.Document) event.getNewValue(), true);
+            showHome.accept(false);
+        });
+        files.addPropertyChangeListener("documentSaved", event ->
+                home.remember((NotebookFiles.Document) event.getNewValue(), false));
+        showHome.accept(true);
+        return home;
     }
 
     static NotebookFiles installEditor(JRootPane root) {

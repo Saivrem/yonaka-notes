@@ -12,11 +12,16 @@ final class EditorButton {
         button.setPreferredSize(new Dimension(48, 36));
     }
 
+    static void compact(JButton button) {
+        button.setMargin(new Insets(0, 2, 0, 2));
+        button.setPreferredSize(new Dimension(34, 24));
+    }
+
     static JButton history(Action action, boolean redo) {
         JButton button = new JButton(action);
         button.setHideActionText(true);
         button.setIcon(new HistoryIcon(redo));
-        size(button);
+        compact(button);
         UiText.bind(button, "description", target -> {
             String name = (String) action.getValue(Action.NAME);
             target.setToolTipText(name);
@@ -26,13 +31,14 @@ final class EditorButton {
     }
 
     private record HistoryIcon(boolean redo) implements Icon {
-        public int getIconWidth() { return 24; }
-        public int getIconHeight() { return 24; }
+        public int getIconWidth() { return 18; }
+        public int getIconHeight() { return 18; }
 
         public void paintIcon(Component component, Graphics graphics, int x, int y) {
             Graphics2D pen = (Graphics2D) graphics.create();
             try {
                 pen.translate(x, y);
+                pen.scale(0.75, 0.75);
                 if (redo) {
                     pen.translate(24, 0);
                     pen.scale(-1, 1);

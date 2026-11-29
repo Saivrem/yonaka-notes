@@ -86,6 +86,7 @@
     "paper.grid": "Grid",
     "paper.ruled": "Ruled",
     "paper.dots": "Dots",
+    "paper.imageName": "Image",
     "paper.image": "Fit Image to Page…",
     "zoom.percent": "Zoom percentage",
     "zoom.tip": "Enter 1–1600%% and press Return",

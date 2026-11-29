@@ -46,8 +46,8 @@ class PageSidebarTest {
             JPanel actions = (JPanel) EditorComponents.find(sidebar, JScrollPane.class).getViewport().getView();
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
-            JPanel editor = (JPanel) ((BorderLayout) root.getContentPane().getLayout()).getLayoutComponent(BorderLayout.CENTER);
-            JPanel status = (JPanel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            BorderLayout layout = (BorderLayout) root.getContentPane().getLayout();
+            JPanel status = (JPanel) layout.getLayoutComponent(BorderLayout.SOUTH);
             position = EditorComponents.find(status, JLabel.class);
         });
 

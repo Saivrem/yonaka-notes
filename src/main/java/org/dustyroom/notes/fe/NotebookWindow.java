@@ -95,13 +95,14 @@ public final class NotebookWindow {
                                        Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
         NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, quit);
-        JLabel position = new JLabel("", JLabel.TRAILING);
-        position.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 10));
+        JLabel position = new JLabel("", JLabel.LEADING);
+        position.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 12, 2, 4));
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);
         editor.add(new JScrollPane(workspace));
         PenToolbar toolbar = new PenToolbar(page, files);
         JPanel status = new JPanel(new BorderLayout());
+        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 1, 8));
         status.add(position, BorderLayout.WEST);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
         controls.add(EditorButton.history(page.undo, false));
@@ -109,7 +110,7 @@ public final class NotebookWindow {
         controls.add(new ZoomControl(workspace));
         status.add(controls, BorderLayout.EAST);
         editor.add(toolbar, BorderLayout.NORTH);
-        editor.add(status, BorderLayout.SOUTH);
+        root.getContentPane().add(status, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
         if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
             TabletInput tablet = new TabletInput(window, page);

@@ -50,7 +50,7 @@ final class PageSidebar extends JPanel {
         JPanel column = new JPanel(new BorderLayout());
         column.add(pages, BorderLayout.NORTH);
         JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 3));
-        append.setPreferredSize(new Dimension(SIZE, 44));
+        append.setPreferredSize(new Dimension(SIZE, 32));
         footer.add(append);
         column.add(footer, BorderLayout.CENTER);
         JScrollPane strip = new JScrollPane(column);
@@ -114,7 +114,7 @@ final class PageSidebar extends JPanel {
     private void setPreview(int index, Icon preview) {
         previews.put(index, preview);
         if (index == notebook.pageCount() - 1) {
-            append.setPreferredSize(new Dimension(Math.max(44, preview.getIconWidth()), 44));
+            append.setPreferredSize(new Dimension(Math.max(44, preview.getIconWidth()), 32));
         }
     }
 

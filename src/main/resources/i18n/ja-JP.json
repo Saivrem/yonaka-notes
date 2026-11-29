@@ -86,6 +86,7 @@
     "paper.grid": "方眼",
     "paper.ruled": "罫線",
     "paper.dots": "ドット",
+    "paper.imageName": "画像",
     "paper.image": "画像を用紙に合わせる…",
     "zoom.percent": "拡大率",
     "zoom.tip": "1～1600%% を入力して Enter キーを押してください",

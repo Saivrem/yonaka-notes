@@ -31,6 +31,7 @@ class EditorControlsTest {
             assertTrue(InkColorControlsTest.button(paperMenu, "Dots").isSelected());
             InkColorControlsTest.button(paperMenu, "Grid").doClick();
             assertTrue(((JMenuItem) choices.getComponent(3)).isSelected());
+            assertEquals("Grid ▾", picker.getText());
             assertTrue(picker.getAccessibleContext().getAccessibleName().contains("Grid"));
             files.setEnabled(false);
             assertFalse(picker.isEnabled());

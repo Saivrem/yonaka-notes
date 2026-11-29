@@ -9,7 +9,7 @@ import javax.swing.*;
 
 final class ZoomControl extends JPanel {
     ZoomControl(PageWorkspace workspace) {
-        super(new FlowLayout(FlowLayout.TRAILING, 2, 4));
+        super(new FlowLayout(FlowLayout.TRAILING, 2, 2));
         JTextField percent = new JTextField(5);
         percent.setHorizontalAlignment(JTextField.TRAILING);
         UiText.accessible(percent, "zoom.percent");
@@ -17,7 +17,7 @@ final class ZoomControl extends JPanel {
         add(percent);
 
         JButton modes = new JButton("▾");
-        EditorButton.size(modes);
+        EditorButton.compact(modes);
         UiText.accessible(modes, "zoom.mode");
         UiText.tooltip(modes, "zoom.mode");
         add(modes);

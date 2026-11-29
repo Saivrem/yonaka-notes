@@ -44,9 +44,13 @@ class HomePanelTest {
         try {
             edt(() -> {
                 assertTrue(home.isVisible());
+                assertEquals(3, root.getJMenuBar().getMenuCount());
+                assertEquals("Help", root.getJMenuBar().getMenu(2).getText());
                 assertFalse(root.getJMenuBar().getMenu(0).getItem(2).isEnabled());
                 button(home, "New Notebook").doClick(0);
                 assertFalse(home.isVisible());
+                assertEquals("Page", root.getJMenuBar().getMenu(3).getText());
+                assertEquals("Help", root.getJMenuBar().getMenu(4).getText());
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertTrue(home.isVisible());
                 assertFalse(Files.exists(path));

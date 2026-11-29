@@ -39,7 +39,7 @@ class HomePanelTest {
             NotebookFiles files = NotebookWindow.installEditor(root, () -> null, destination::get, error::set,
                     answer::get, () -> fail("Unexpected quit"));
             return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
-                    error::set);
+                    () -> directory, error::set);
         });
         try {
             edt(() -> {

@@ -15,12 +15,20 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.utils.RasterImages;
+import javax.swing.ImageIcon;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookWindowTest {
+    @Test
+    void shouldLoadAboutIconAtDialogSize() {
+        ImageIcon icon = NotebookWindow.applicationIcon(64);
+        assertEquals(64, icon.getIconWidth());
+        assertEquals(64, icon.getIconHeight());
+    }
+
     @Test
     void newNotebookMenuReplacesTheDisplayedPage() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

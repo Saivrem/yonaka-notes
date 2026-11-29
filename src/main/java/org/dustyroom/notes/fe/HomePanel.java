@@ -12,6 +12,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -26,6 +27,7 @@ import org.dustyroom.notes.fe.i18n.UiText;
 
 final class HomePanel extends JPanel implements AutoCloseable {
     private final RecentNotebooks store;
+    private final Supplier<Path> notebookFolder;
     private final NotebookFiles files;
     private final Consumer<String> error;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
@@ -75,9 +77,10 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private boolean loading;
     private int generation;
 
-    HomePanel(NotebookFiles files, RecentNotebooks store, Consumer<String> error) {
+    HomePanel(NotebookFiles files, RecentNotebooks store, Supplier<Path> notebookFolder, Consumer<String> error) {
         super(new BorderLayout(16, 16));
         this.files = files;
+        this.notebookFolder = notebookFolder;
         this.store = store;
         this.error = error;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
@@ -347,7 +350,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         int request = ++generation;
         Point position = scroll.getViewport().getViewPosition();
         Path selection = selected == null ? null : selected.path();
-        submit(() -> store.entries(NotebookFolder.selected()), entries -> {
+        submit(() -> store.entries(notebookFolder.get()), entries -> {
             if (!active || request != generation) return;
             this.entries = new ArrayList<>(entries);
             selected = entries.stream()

@@ -54,6 +54,7 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
 ['Mac', 'Windows', 'Linux'].each { platform ->
     def mac = platform == 'Mac'
     def win = platform == 'Windows'
+    def icon = mac ? file('packaging/branding/yonaka-notes.icns') : (win ? file('packaging/branding/yonaka-notes.ico') : file('src/main/resources/org/dustyroom/notes/branding/yonaka-notes.png'))
     def folder = root.map { it.dir(platform.toLowerCase(Locale.ROOT)) }
     def image = folder.map { it.dir("image/${appName}" + (mac ? '.app' : '')) }
     def jpackage = { jdk.get().metadata.installationPath.file(win ? 'bin/jpackage.exe' : 'bin/jpackage').asFile }
@@ -68,7 +69,7 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
             delete(destination)
             def parts = versionText.tokenize('.')
             def buildVersion = mac ? "${parts[0].toInteger() + 1}.${parts[1]}.${parts[2]}" : versionText
-            def args = [jpackage(), '--type', 'app-image', '--dest', destination, '--name', appName,
+            def args = [jpackage(), '--type', 'app-image', '--dest', destination, '--name', appName, '--icon', icon,
                         '--vendor', 'Dustyroom', '--app-version', buildVersion, '--description', 'TIFF handwriting notebook',
                         '--input', input.get().destinationDir, '--main-jar', fat.get().archiveFileName.get(),
                         '--main-class', application.mainClass.get(), '--java-options', '--enable-native-access=ALL-UNNAMED',
@@ -111,7 +112,7 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
                 def dest = folder.get().dir(format).asFile
                 delete(dest)
                 def args = [jpackage(), '--type', format, '--name', appName, '--app-version', versionText,
-                            '--vendor', 'Dustyroom', '--app-image', image.get().asFile, '--dest', dest]
+                            '--vendor', 'Dustyroom', '--icon', icon, '--app-image', image.get().asFile, '--dest', dest]
                 args += win ? ['--win-per-user-install', '--win-menu', '--win-shortcut',
                                '--win-upgrade-uuid','8b5619ee-4522-42a6-a043-af93995b7b31'] :
                               ['--linux-package-name','yonaka-notes','--linux-shortcut','--linux-menu-group','Graphics']

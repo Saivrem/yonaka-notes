@@ -1,33 +1,134 @@
-name: Tests
+name: Build and test
 
 on:
-  pull_request:
-    branches: [main]
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
-    name: Test (${{ matrix.platform }})
-    runs-on: ${{ matrix.runner }}
+  verify:
+    name: Test and package / ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: Linux
-            runner: ubuntu-latest
-          - platform: macOS
-            runner: macos-latest
-          - platform: Windows
-            runner: windows-latest
+          - os: macos-15
+            platform: macos
+            arch: aarch64
+            tasks: packageDmg
+            artifact: YonakaNotes-macOS-arm64-dmg
+            packages: build/packages/mac/dmg/*.dmg
+          - os: windows-2022
+            platform: windows
+            arch: x64
+            tasks: packageMsi packageWindowsZip
+            artifact: YonakaNotes-windows-x64
+            packages: |
+              build/packages/windows/msi/*.msi
+              build/packages/windows/portable/*.zip
+          - os: ubuntu-22.04
+            platform: linux
+            arch: x64
+            tasks: packageDeb packageLinuxTar
+            artifact: YonakaNotes-linux-x64
+            packages: |
+              build/packages/linux/deb/*.deb
+              build/packages/linux/*.tar.gz
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
-      - name: Run tests
-        run: ./gradlew test
+          architecture: ${{ matrix.arch }}
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Install DEB packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot xdg-utils
+          # Hosted runners lack the standard Desktop menu directory used by xdg-desktop-menu.
+          sudo mkdir -p /usr/share/desktop-directories
+      - name: Locate WiX 3 tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $wixBin = Join-Path $env:WIX 'bin'
+          if (!(Test-Path (Join-Path $wixBin 'candle.exe')) -or !(Test-Path (Join-Path $wixBin 'light.exe'))) {
+            throw 'WiX 3 candle.exe and light.exe are required by JDK 25 jpackage.'
+          }
+          $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Test, verify SQLite and build packages
+        shell: bash
+        run: bash ./gradlew --no-daemon clean build ${{ matrix.tasks }}
+      - name: Check icon inside DMG
+        if: runner.os == 'macOS'
+        run: |
+          mount="$PWD/build/mounted-dmg"
+          mkdir -p "$mount"
+          hdiutil attach build/packages/mac/dmg/*.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          contents="$mount/Yonaka Notes.app/Contents"
+          icon=$(plutil -extract CFBundleIconFile raw "$contents/Info.plist")
+          cmp packaging/branding/yonaka-notes.icns "$contents/Resources/${icon%.icns}.icns"
+      - name: Check icon inside DEB
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb -x build/packages/linux/deb/*.deb build/extracted-deb
+          launcher=$(find build/extracted-deb -name '*.desktop' -print -quit)
+          icon=$(sed -n 's/^Icon=//p' "$launcher")
+          test -n "$icon"
+          cmp src/main/resources/org/dustyroom/notes/branding/yonaka-notes.png "build/extracted-deb$icon"
+      - name: Check launcher icon inside MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-Item build/packages/windows/msi/*.msi).FullName
+          $dest = Join-Path $PWD 'build/extracted-msi'
+          $install = Start-Process msiexec -Wait -PassThru -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$dest`""
+          if ($install.ExitCode -ne 0) { throw "MSI extraction failed ($($install.ExitCode))" }
+          $exe = Get-ChildItem $dest -Recurse -Filter 'Yonaka Notes.exe' | Select-Object -First 1
+          Add-Type -AssemblyName System.Drawing
+          $actual = [System.Drawing.Icon]::ExtractAssociatedIcon($exe.FullName).ToBitmap()
+          $expected = [System.Drawing.Icon]::new((Resolve-Path 'packaging/branding/yonaka-notes.ico').Path, $actual.Size).ToBitmap()
+          for ($y = 0; $y -lt $actual.Height; $y++) {
+            for ($x = 0; $x -lt $actual.Width; $x++) {
+              if ($actual.GetPixel($x,$y).ToArgb() -ne $expected.GetPixel($x,$y).ToArgb()) {
+                throw "Installed launcher icon differs at $x,$y"
+              }
+            }
+          }
+      - name: Upload native packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.packages }}
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload runnable JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: yonaka-notes-jar-${{ matrix.platform }}
+          path: build/libs/*-all.jar
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.platform }}
+          path: |
+            build/reports/tests/test/
+            build/test-results/test/
+          if-no-files-found: warn
+          retention-days: 14

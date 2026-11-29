@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1024" height="1024">
+  <title>Yonaka Notes</title>
+  <defs>
+    <linearGradient id="night" x2=".35" y2="1">
+      <stop stop-color="#31394d"/><stop offset=".035" stop-color="#20263a"/>
+      <stop offset=".43" stop-color="#111529"/><stop offset="1" stop-color="#090c19"/>
+    </linearGradient>
+    <linearGradient id="paper" x1=".1" y1=".05" x2=".95" y2=".9">
+      <stop stop-color="#f7e5ce"/><stop offset=".45" stop-color="#fff2de"/>
+      <stop offset=".8" stop-color="#f5e2c9"/><stop offset="1" stop-color="#fff0dc"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".25" y1=".2" x2=".75" y2=".85">
+      <stop stop-color="#80400f"/><stop offset=".44" stop-color="#ae6015"/>
+      <stop offset=".75" stop-color="#f7ab37"/><stop offset="1" stop-color="#ffcf70"/>
+    </linearGradient>
+  </defs>
+  <rect x="51" y="52" width="1150" height="1150" rx="257" fill="url(#night)"/>
+  <path fill="url(#fold)" d="M324 1031 Q572 901 732 857 Q880 814 884 595 Q806 698 687 745 Q582 777 324 1031Z"/>
+  <path fill="url(#paper)" d="M324 1031 Q419 696 395 491 C469 416 578 419 654 350 Q700 312 744 250 Q754 236 769 245 L963 366 Q981 376 971 393 Q885 533 884 597 C878 675 808 710 730 739 C625 777 506 912 324 1031Z"/>
+  <path fill="#111427" d="M324 1031 L548 660 A44 44 0 1 1 568 670Z"/>
+</svg>

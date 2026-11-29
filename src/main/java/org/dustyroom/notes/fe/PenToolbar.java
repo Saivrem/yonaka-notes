@@ -11,7 +11,7 @@ final class PenToolbar extends JPanel {
     final JMenu ink = UiText.menu("ink.menu");
     final JMenuItem select = UiText.item("ink.select");
 
-    PenToolbar(PageCanvas page, NotebookFiles files) {
+    PenToolbar(PageCanvas page, NotebookFiles files, PageWorkspace workspace) {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 3));
         add(tools, BorderLayout.WEST);
@@ -41,6 +41,14 @@ final class PenToolbar extends JPanel {
         UiText.accessible(clear, "page.clear");
         clear.addActionListener(event -> page.clearInk());
         tools.add(clear);
+        JSeparator divider = new JSeparator(SwingConstants.VERTICAL);
+        divider.setPreferredSize(new Dimension(1, EditorButton.STATUS_HEIGHT));
+        tools.add(divider);
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
+        navigation.add(EditorButton.history(page.undo, false));
+        navigation.add(EditorButton.history(page.redo, true));
+        navigation.add(new ZoomControl(workspace));
+        tools.add(navigation);
         Runnable updateClear = () -> clear.setEnabled(page.isEnabled() && files.isEnabled());
         files.addPropertyChangeListener("enabled", event -> updateClear.run());
         page.addPropertyChangeListener("enabled", event -> updateClear.run());

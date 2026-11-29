@@ -24,6 +24,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookWindowTest {
     @Test
+    void aboutIncludesTheAuthorAndBuildVersion() {
+        String about = NotebookWindow.aboutText();
+        assertTrue(about.contains("Author: Denys Sheviakov"));
+        assertTrue(about.matches("(?s).*Version [0-9]+\\.[0-9]+\\.[0-9]+"));
+    }
+
+    @Test
     void shouldLoadAboutIconAtDialogSize() {
         ImageIcon icon = NotebookWindow.applicationIcon(64);
         assertEquals(64, icon.getIconWidth());

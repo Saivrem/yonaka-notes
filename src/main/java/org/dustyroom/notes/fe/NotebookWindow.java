@@ -13,7 +13,10 @@ import javax.swing.JButton;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import java.awt.Desktop;
-import java.awt.FlowLayout;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.awt.Taskbar;
@@ -230,15 +233,10 @@ public final class NotebookWindow {
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);
         editor.add(new JScrollPane(workspace));
-        PenToolbar toolbar = new PenToolbar(page, files);
+        PenToolbar toolbar = new PenToolbar(page, files, workspace);
         JPanel status = new JPanel(new BorderLayout());
         status.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 2, 3, 12));
         status.add(position, BorderLayout.EAST);
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
-        controls.add(EditorButton.history(page.undo, false));
-        controls.add(EditorButton.history(page.redo, true));
-        controls.add(new ZoomControl(workspace));
-        status.add(controls, BorderLayout.WEST);
         editor.add(toolbar, BorderLayout.NORTH);
         editor.add(status, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
@@ -263,9 +261,18 @@ public final class NotebookWindow {
         menu.add(new PageMenu(page, files, () -> NotebookFiles.chooseImage(root)));
         JMenu help = UiText.menu("menu.help");
         help.add(UiText.item("help.about")).addActionListener(event -> JOptionPane.showMessageDialog(root,
-                I18n.text("about.description"), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE, applicationIcon(64)));
+                aboutText(), I18n.text("help.about"), JOptionPane.INFORMATION_MESSAGE, applicationIcon(64)));
         menu.add(help);
         root.setJMenuBar(menu);
         return files;
+    }
+
+    static String aboutText() {
+        try (InputStream resource = Objects.requireNonNull(NotebookWindow.class.getResourceAsStream("/version.txt"))) {
+            String version = new String(resource.readAllBytes(), StandardCharsets.UTF_8).strip();
+            return I18n.text("about.description").stripTrailing() + "\n" + I18n.text("about.version", version);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 }

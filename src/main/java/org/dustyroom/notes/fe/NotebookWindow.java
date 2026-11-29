@@ -189,7 +189,20 @@ public final class NotebookWindow {
                                                Supplier<Path> chooseSave, Consumer<String> showError,
                                                Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
-        NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, quit);
+        Runnable close = quit;
+        if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
+            TabletInput tablet = new TabletInput(window, page);
+            window.addWindowListener(tablet);
+            window.addWindowFocusListener(tablet);
+            close = () -> {
+                try {
+                    tablet.detach();
+                } finally {
+                    quit.run();
+                }
+            };
+        }
+        NotebookFiles files = new NotebookFiles(page, chooseOpen, chooseSave, showError, confirm, close);
         JLabel position = new JLabel("", JLabel.TRAILING);
         JPanel editor = new JPanel(new BorderLayout());
         PageWorkspace workspace = new PageWorkspace(page);
@@ -206,11 +219,6 @@ public final class NotebookWindow {
         editor.add(toolbar, BorderLayout.NORTH);
         editor.add(status, BorderLayout.SOUTH);
         root.getContentPane().add(editor);
-        if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
-            TabletInput tablet = new TabletInput(window, page);
-            window.addWindowListener(tablet);
-            window.addWindowFocusListener(tablet);
-        }
         root.getContentPane().add(new PageSidebar(page, files, position), BorderLayout.WEST);
 
         JMenuBar menu = new JMenuBar();

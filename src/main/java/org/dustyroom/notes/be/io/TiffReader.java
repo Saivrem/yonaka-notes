@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.dustyroom.notes.be.models.NotebookInfo;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
@@ -39,10 +40,9 @@ public final class TiffReader {
         Notebook notebook = new Notebook(path, layout.size(), readDirectory(path, first.ink(), 0).image());
         try (Source source = new Source(path, first.image())) {
             // Read only metadata from the primary IFD. XMP tag 700 is an extension tag.
-            UUID id = source.documentId();
-            if (id != null) {
-                notebook.setId(id);
-            }
+            NotebookInfo info = source.info();
+            notebook.loadInfo(info);
+            UUID id = info.id();
             if (first.layered()) {
                 Map<Integer, Paper> overrides = new HashMap<>();
                 for (int i = 0; i < layout.size(); i++) {
@@ -74,6 +74,21 @@ public final class TiffReader {
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException impossible) {
             throw new AssertionError(impossible);
+        }
+    }
+
+    public record Details(NotebookInfo info, int pages) {}
+
+    public static Details details(Path path) throws IOException {
+        List<TiffLayers.Page> pages = TiffLayers.read(path);
+        try (Source source = new Source(path, pages.getFirst().image())) {
+            return new Details(source.info(), pages.size());
+        }
+    }
+
+    public static BufferedImage cover(Path path, int size) throws IOException {
+        try (FileImageInputStream input = new FileImageInputStream(path.toFile())) {
+            return readDirectory(path, TiffLayers.first(input), size).image();
         }
     }
 
@@ -111,7 +126,7 @@ public final class TiffReader {
             }
         }
 
-        UUID documentId() throws IOException {
+        NotebookInfo info() throws IOException {
             TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
             params.setReadUnknownTags(true);
             params.setSourceRegion(new java.awt.Rectangle(0, 0, 1, 1));

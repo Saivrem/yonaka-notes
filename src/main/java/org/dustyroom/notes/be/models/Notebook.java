@@ -34,7 +34,7 @@ public final class Notebook implements AutoCloseable {
     private final Set<NotebookSheet> cached = new HashSet<>();
     private final Deque<Step> undo = new ArrayDeque<>();
     private final Deque<Step> redo = new ArrayDeque<>();
-    private UUID id = UUID.randomUUID();
+    private NotebookInfo info = new NotebookInfo(UUID.randomUUID(), "", "");
     private Paper defaultPaper = Paper.PLAIN;
     private Path source;
     private int current;
@@ -79,12 +79,20 @@ public final class Notebook implements AutoCloseable {
         return sheets.get(index).resolution;
     }
 
+    public NotebookInfo info() {
+        return info;
+    }
+
+    public void loadInfo(NotebookInfo metadata) {
+        info = metadata.withId(Objects.requireNonNullElse(metadata.id(), id()));
+    }
+
     public UUID id() {
-        return id;
+        return info.id();
     }
 
     public void setId(UUID id) {
-        this.id = Objects.requireNonNull(id);
+        info = info.withId(Objects.requireNonNull(id));
     }
 
     public void loadPapers(NotebookPaper presets) {

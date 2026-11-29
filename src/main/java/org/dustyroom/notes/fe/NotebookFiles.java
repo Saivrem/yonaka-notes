@@ -17,6 +17,7 @@ import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -32,6 +33,8 @@ final class NotebookFiles extends JMenu {
     private final PageCanvas page;
     private final Supplier<Path> chooseSave;
     private final Consumer<String> showError;
+    record Document(Path path, UUID id) {}
+
     enum Decision { SAVE, DISCARD, CANCEL }
 
     private final Supplier<Decision> confirm;
@@ -41,6 +44,20 @@ final class NotebookFiles extends JMenu {
     private boolean handlingCommand;
     private final PaperStore papers = PaperStore.local();
     private Path currentPath;
+    private HomePanel home;
+    private boolean onHome;
+
+    void attachHome(HomePanel panel) {
+        home = panel;
+    }
+
+    void setOnHome(boolean value) {
+        onHome = value;
+        page.setEnabled(!value);
+        getItem(2).setEnabled(!value);
+        getItem(3).setEnabled(!value);
+    }
+
 
     NotebookFiles(PageCanvas page, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                   Supplier<Decision> confirm, Runnable quit) {
@@ -67,6 +84,7 @@ final class NotebookFiles extends JMenu {
         addItem("file.new", () -> leave(() -> {
             replace(NotebookFactory.createBlank());
             currentPath = null;
+            firePropertyChange("documentOpened", null, new Document(null, page.notebook().id()));
         })).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
         addItem("file.open", () -> open(chooseOpen.get()))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
@@ -87,7 +105,12 @@ final class NotebookFiles extends JMenu {
             setEnabled(false);
             page.setEnabled(false);
             release(page.notebook());
-            cleanup.execute(() -> SwingUtilities.invokeLater(quit));
+            cleanup.execute(() -> {
+                if (home != null) {
+                    home.close();
+                }
+                SwingUtilities.invokeLater(quit);
+            });
             cleanup.shutdown();
         });
     }
@@ -105,6 +128,11 @@ final class NotebookFiles extends JMenu {
     }
 
     private void leave(Runnable action) {
+        if (onHome) {
+            home.leave(action);
+            return;
+        }
+        page.finishStroke();
         if (!page.notebook().isModified()) {
             action.run();
             return;
@@ -115,6 +143,14 @@ final class NotebookFiles extends JMenu {
             case DISCARD -> action.run();
             case CANCEL -> { }
         }
+    }
+
+    void goHome(Runnable showHome) {
+        handleCommand(() -> leave(() -> {
+            replace(NotebookFactory.createBlank());
+            currentPath = null;
+            showHome.run();
+        }));
     }
 
     private JMenuItem addItem(String name, Runnable action) {
@@ -202,11 +238,12 @@ final class NotebookFiles extends JMenu {
         return image;
     }
 
-    private void open(Path path) {
-        if (path != null) {
+    void open(Path path) {
+        if (path != null && isEnabled()) {
             leave(() -> run("op.open", path, () -> TiffReader.open(path, papers), notebook -> {
                 replace(notebook);
                 currentPath = path;
+                firePropertyChange("documentOpened", null, new Document(path, notebook.id()));
             }));
         }
     }
@@ -303,7 +340,9 @@ final class NotebookFiles extends JMenu {
             NotebookDocuments.save(notebook, target, copy);
             return target;
         }, path -> {
+            boolean newPath = !path.equals(currentPath);
             currentPath = path;
+            firePropertyChange(newPath ? "documentOpened" : "documentSaved", null, new Document(path, notebook.id()));
             if (afterSave != null) {
                 afterSave.run();
             }
@@ -334,7 +373,7 @@ final class NotebookFiles extends JMenu {
                     showError.accept(I18n.text("file.interrupted"));
                     return;
                 } finally {
-                    page.setEnabled(true);
+                    page.setEnabled(!onHome);
                     setEnabled(true);
                 }
                 success.accept(result);

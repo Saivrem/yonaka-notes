@@ -1,6 +1,8 @@
 # Yonaka Notes
 
-Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application opens with a blank white raster page. Choose **File → New Notebook** to start again with a fresh page.
+Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application starts on **Home**. Choose **New Notebook** for a blank page or **Open…** for a TIFF. Recent notebooks appear in order of last use. Click a cover in **Grid**, or select a row in **List** and press Enter to open it.
+
+The list inspector shows the file location and page count. Edit the title and description and choose **Save** to write them into the TIFF. Both fields travel with the file. **Save As** creates a separate notebook. If a file moves, use **Locate file…** on its missing entry. Use **← Home** above the page thumbnails to return. With unsaved edits you can save, discard, or cancel and stay in the editor.
 
 Choose **File → Open…** to open a local `.tif` or `.tiff` file. Select a numbered thumbnail on the left to switch pages. By default the sheet fits the available width. Use the arrow beside the percentage to choose **Fit Window** (whole sheet) or **Fit Width**. For a fixed zoom, enter 1–1600% in the percentage field and press Return. A custom zoom stays fixed as you resize the window. Scroll to reach the rest of a magnified page. The outline marks the writable area. With the list focused, use Up and Down to navigate. The counter at the far right of the status bar shows the current page and total. Choose **+** below the list to append a blank page the size of the active one and start writing on it. Choose **Page → New page from image…** to create a sheet from an image. The selected image becomes the protected background of a new page at its original raster dimensions, with a blank ink layer. At 100% zoom a 1600 × 1200 image occupies 800 × 600 logical units. If opening fails, the current page stays visible.
 
@@ -76,9 +78,9 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 | Host | Gradle tasks | Output under `build/` |
 |---|---|---|
-| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.24.0-all.jar` and script distributions |
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.25.0-all.jar` and script distributions |
 | macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
 | Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
-Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.24.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.25.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.

@@ -142,7 +142,7 @@ public final class TiffLayers {
         return role.equals(layer.description()) && layer.width() == page.width() && layer.height() == page.height();
     }
 
-    private static long first(ImageInputStream in) throws IOException {
+    static long first(ImageInputStream in) throws IOException {
         int order = in.readUnsignedShort();
         if (order == 0x4949) {
             in.setByteOrder(ByteOrder.LITTLE_ENDIAN);

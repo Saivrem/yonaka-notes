@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.persistence;
 
-import java.io.IOException;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -60,18 +61,27 @@ class PaperStoreTest {
     }
 
     @Test
-    void newerSchemaIsLeftIntact(@TempDir Path directory) throws Exception {
+    void preservesNewerColumnsAndSchemaVersion(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("settings.sqlite3");
+        PaperStore store = new PaperStore(file);
+        UUID id = store.identify("source");
+        store.applyToNotebook(id, Paper.RULED);
+        store.set(id, 0, Paper.DOTS);
         try (Connection connection = SqliteUtils.connect(file);
-             java.sql.Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA user_version = 3");
+             Statement sql = connection.createStatement()) {
+            sql.execute("ALTER TABLE paper ADD COLUMN annotation TEXT DEFAULT ''");
+            sql.execute("UPDATE paper SET annotation='future data'");
+            sql.execute("PRAGMA user_version = 3");
         }
-        assertThrows(IOException.class, () -> new PaperStore(file).load(UUID.randomUUID()));
+        store.set(id, 0, Paper.GRID);
+        assertEquals(Paper.RULED, store.loadLegacy(id).defaultPaper());
+        assertEquals(Map.of(0, Paper.GRID), store.load(id).overrides());
         try (Connection connection = SqliteUtils.connect(file);
-             java.sql.Statement statement = connection.createStatement();
-             java.sql.ResultSet row = statement.executeQuery("PRAGMA user_version")) {
+             Statement sql = connection.createStatement();
+             ResultSet row = sql.executeQuery("SELECT annotation, user_version FROM paper, pragma_user_version")) {
             assertTrue(row.next());
-            assertEquals(3, row.getInt(1));
+            assertEquals("future data", row.getString(1));
+            assertEquals(3, row.getInt(2));
         }
     }
 }

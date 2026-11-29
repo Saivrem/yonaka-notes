@@ -38,10 +38,10 @@ public final class PaperStore {
                 row.next();
                 version = row.getInt(1);
             }
-            if (version == 2) {
+            if (version >= 2) {
                 return connection;
             }
-            if (version < 0 || version > 2) {
+            if (version < 0) {
                 throw new SQLException("Unsupported paper database version " + version);
             }
             SqliteUtils.inTransaction(connection, () -> {
@@ -83,7 +83,7 @@ public final class PaperStore {
 
     public UUID identify(String hash) throws IOException {
         try (Connection connection = connect()) {
-            SqliteUtils.update(connection, "INSERT INTO imports VALUES (?, ?) ON CONFLICT DO NOTHING",
+            SqliteUtils.update(connection, "INSERT INTO imports (sha256, document) VALUES (?, ?) ON CONFLICT DO NOTHING",
                     hash, UUID.randomUUID().toString());
             try (PreparedStatement query = SqliteUtils.prepare(connection, "SELECT document FROM imports WHERE sha256=?", hash);
                  ResultSet row = query.executeQuery()) {
@@ -110,7 +110,7 @@ public final class PaperStore {
              Statement schema = connection.createStatement();
              ResultSet version = schema.executeQuery("PRAGMA user_version")) {
             version.next();
-            return readPaper(connection, id, version.getInt(1) == 2);
+            return readPaper(connection, id, version.getInt(1) >= 2);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.legacyPaper"), failure);
         }
@@ -140,7 +140,10 @@ public final class PaperStore {
 
     public void set(UUID id, int page, Paper preset) throws IOException {
         try (Connection connection = connect()) {
-            SqliteUtils.update(connection, "INSERT OR REPLACE INTO paper VALUES (?, ?, ?)", id.toString(), page, preset.name());
+            SqliteUtils.update(connection, """
+                    INSERT INTO paper (document, page, preset) VALUES (?, ?, ?)
+                    ON CONFLICT(document, page) DO UPDATE SET preset=excluded.preset
+                    """, id.toString(), page, preset.name());
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.savePaper"), failure);
         }
@@ -149,7 +152,10 @@ public final class PaperStore {
     public void applyToNotebook(UUID id, Paper preset) throws IOException {
         try (Connection connection = connect()) {
             SqliteUtils.inTransaction(connection, () -> {
-                SqliteUtils.update(connection, "INSERT OR REPLACE INTO notebook_paper VALUES (?, ?)", id.toString(), preset.name());
+                SqliteUtils.update(connection, """
+                        INSERT INTO notebook_paper (document, preset) VALUES (?, ?)
+                        ON CONFLICT(document) DO UPDATE SET preset=excluded.preset
+                        """, id.toString(), preset.name());
                 SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
             });
         } catch (SQLException failure) {

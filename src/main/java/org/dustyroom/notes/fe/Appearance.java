@@ -23,6 +23,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
+import java.util.prefs.BackingStoreException;
+import org.dustyroom.notes.be.persistence.LocalSettings;
 import javax.swing.*;
 
 public final class Appearance {
@@ -133,6 +135,22 @@ public final class Appearance {
     public static void loadLanguage() {
         String selected = Preferences.userNodeForPackage(Appearance.class).get("language", "en-US");
         I18n.loadProfile(new TranslationFiles(profile()).load(), selected);
+    }
+
+    void clearLocalSettings() throws IOException, BackingStoreException {
+        LocalSettings.reset(PaperStore.localDatabase(), settings);
+    }
+
+    void applyDefaults() {
+        mode = Mode.System;
+        JRadioButtonMenuItem system = choices.get(mode);
+        if (system != null) {
+            system.setSelected(true);
+        }
+        worker.execute(this::checkSystemTheme);
+        I18n.select("en-US");
+        UiText.refresh();
+        folderChanged.run();
     }
 
     void choose(Window parent) {

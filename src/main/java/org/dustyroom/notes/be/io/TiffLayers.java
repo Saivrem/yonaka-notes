@@ -16,6 +16,7 @@ import org.dustyroom.notes.be.models.ImagePlacement;
 /** Classic TIFF directory links. ImageIO handles all pixel encoding and decoding. */
 public final class TiffLayers {
     static final int RASTER_DENSITY = 65000;
+    static final int PAPER_NAME = 65002;
     static final int ORIGINAL_IFD = 65001;
     static final int SUB_IFDS = 330;
     static final String FORMAT = "Yonaka Notes/1 ";
@@ -25,14 +26,14 @@ public final class TiffLayers {
     static final String ORIGINAL = FORMAT + "Original ";
 
     public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault, int density,
-                       long original, ImagePlacement placement, PrintResolution resolution) {
+                       long original, ImagePlacement placement, PrintResolution resolution, String paperName) {
         boolean layered() {
             return background != 0;
         }
     }
 
     private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height, int density,
-                             long originalField, long original, PrintResolution resolution) { }
+                             long originalField, long original, PrintResolution resolution, String paperName) { }
 
     private TiffLayers() { }
 
@@ -79,12 +80,12 @@ public final class TiffLayers {
                             placement = new ImagePlacement(Integer.parseInt(values[0]), Integer.parseInt(values[1]),
                                     Integer.parseInt(values[2]), Integer.parseInt(values[3]));
                         }
-                        pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement, dir.resolution()));
+                        pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement, dir.resolution(), preset == Paper.IMAGE ? dir.paperName() : null));
                     } catch (IllegalArgumentException failure) {
                         throw new IOException(I18n.text("error.paper"), failure);
                     }
                 } else {
-                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.resolution()));
+                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.resolution(), null));
                 }
                 offset = dir.next();
             }
@@ -168,6 +169,7 @@ public final class TiffLayers {
         long originalField = 0;
         long original = 0;
         String description = "";
+        String paperName = null;
         long width = 0;
         long height = 0;
         int density = 1;
@@ -206,6 +208,15 @@ public final class TiffLayers {
                     yDenominator = in.readUnsignedInt();
                 }
             }
+            if (tag == PAPER_NAME && type == 1 && count > 0 && count <= 1024) {
+                long position = count <= 4 ? in.getStreamPosition() - 4 : value;
+                if (position >= 8 && position <= in.length() - count) {
+                    in.seek(position);
+                    byte[] bytes = new byte[(int) count];
+                    in.readFully(bytes);
+                    paperName = new String(bytes, StandardCharsets.UTF_8);
+                }
+            }
             if (tag == ORIGINAL_IFD && type == 4 && count == 1) {
                 originalField = in.getStreamPosition() - 4;
                 original = value;
@@ -227,6 +238,6 @@ public final class TiffLayers {
         if ((unit == 2 || unit == 3) && xNumerator > 0 && xDenominator > 0 && yNumerator > 0 && yDenominator > 0) {
             resolution = new PrintResolution(xNumerator, xDenominator, yNumerator, yDenominator, unit);
         }
-        return new Directory(offset, nextField, next, children, description, width, height, density, originalField, original, resolution);
+        return new Directory(offset, nextField, next, children, description, width, height, density, originalField, original, resolution, paperName);
     }
 }

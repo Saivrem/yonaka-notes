@@ -17,6 +17,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JLabel;
 import javax.swing.JRootPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -28,6 +29,44 @@ import static org.dustyroom.notes.fe.InkColorControlsTest.button;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HomePanelTest {
+    @Test
+    void mottoSitsBelowTheTitleAtTheSameLeadingEdge(@TempDir Path directory) throws Exception {
+        edt(() -> {
+            JRootPane root = new JRootPane();
+            NotebookFiles files = NotebookWindow.installEditor(root);
+            try (HomePanel home = new HomePanel(files, new RecentNotebooks(directory.resolve("home.db")),
+                    () -> directory, message -> fail(message))) {
+                home.setSize(960, 720);
+                layout(home);
+                JLabel title = findLabel(home, "Yonaka Notes ・ 夜中");
+                JLabel motto = findLabel(home, "もう少し書いていましょう。");
+                assertNotNull(title);
+                assertNotNull(motto);
+                Point top = SwingUtilities.convertPoint(title, 0, 0, home);
+                Point subtitle = SwingUtilities.convertPoint(motto, 0, 0, home);
+                assertEquals(top.x, subtitle.x);
+                assertTrue(subtitle.y >= top.y + title.getHeight());
+                assertTrue(motto.getWidth() >= motto.getPreferredSize().width);
+            }
+            return null;
+        });
+    }
+
+    private static JLabel findLabel(Container parent, String text) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JLabel label && text.equals(label.getText())) {
+                return label;
+            }
+            if (child instanceof Container container) {
+                JLabel match = findLabel(container, text);
+                if (match != null) {
+                    return match;
+                }
+            }
+        }
+        return null;
+    }
+
     @Test
     void homeProtectsUnsavedInkAndReopensAnEditedNotebook(@TempDir Path directory) throws Exception {
         Path path = directory.resolve("notebook.tiff");

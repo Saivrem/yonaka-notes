@@ -4,6 +4,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.awt.color.ICC_ColorSpace;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -85,14 +86,14 @@ public final class TiffWriter {
                 }
                 String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.defaultPaper().name();
                 boolean hasOriginal = notebook.paper(index) == Paper.IMAGE;
-                writeImage(writer, parameters, composite, description, density, index == 0 ? notebook.info().withId(id) : null, hasOriginal, notebook.resolution(index));
-                writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false, null);
-                writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false, null);
+                writeImage(writer, parameters, composite, description, density, index == 0 ? notebook.info().withId(id) : null, hasOriginal, notebook.resolution(index), notebook.paperName(index));
+                writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false, null, null);
+                writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false, null, null);
                 if (hasOriginal) {
                     ImagePlacement placement = notebook.placement(index);
                     String settings = "%s%d %d %d %d".formatted(TiffLayers.ORIGINAL, placement.x(), placement.y(),
                             placement.scale(), placement.opacity());
-                    writeImage(writer, parameters, notebook.readOriginal(index), settings, 0, null, false, null);
+                    writeImage(writer, parameters, notebook.readOriginal(index), settings, 0, null, false, null, null);
                 }
             }
             writer.endWriteSequence();
@@ -102,7 +103,7 @@ public final class TiffWriter {
     }
 
     private static void writeImage(ImageWriter writer, ImageWriteParam params, BufferedImage image,
-                                   String description, int compositeDensity, NotebookInfo info, boolean hasOriginal, PrintResolution resolution) throws IOException {
+                                   String description, int compositeDensity, NotebookInfo info, boolean hasOriginal, PrintResolution resolution, String paperName) throws IOException {
         IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), params);
         TIFFDirectory directory = TIFFDirectory.createFromMetadata(metadata);
         TIFFTag name = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_IMAGE_DESCRIPTION);
@@ -119,6 +120,11 @@ public final class TiffWriter {
             byte[] profile = space.getProfile().getData();
             TIFFTag icc = BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_ICC_PROFILE);
             directory.addTIFFField(new TIFFField(icc, TIFFTag.TIFF_UNDEFINED, profile.length, profile));
+        }
+        if (paperName != null && hasOriginal) {
+            byte[] bytes = paperName.getBytes(StandardCharsets.UTF_8);
+            TIFFTag tag = new TIFFTag("YonakaPaperName", TiffLayers.PAPER_NAME, 1 << TIFFTag.TIFF_BYTE);
+            directory.addTIFFField(new TIFFField(tag, TIFFTag.TIFF_BYTE, bytes.length, bytes));
         }
         if (hasOriginal) {
             TIFFTag original = new TIFFTag("YonakaOriginalIFD", TiffLayers.ORIGINAL_IFD, 1 << TIFFTag.TIFF_LONG);
@@ -146,7 +152,7 @@ public final class TiffWriter {
             try (FileImageOutputStream output = new FileImageOutputStream(temporary.toFile())) {
                 writer.setOutput(output);
                 writer.prepareWriteSequence(null);
-                writeImage(writer, writer.getDefaultWriteParam(), image, TiffLayers.INK, 0, null, false, null);
+                writeImage(writer, writer.getDefaultWriteParam(), image, TiffLayers.INK, 0, null, false, null, null);
                 writer.endWriteSequence();
             } finally {
                 writer.dispose();

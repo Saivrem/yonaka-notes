@@ -1,6 +1,6 @@
 # Yonaka Notes
 
-Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application opens your unfinished draft, or starts on **Home**. Choose **New Notebook** to start writing immediately on a blank page. The first **Save** asks where to write the TIFF and adds the notebook to Home. Use **Open…** for an existing TIFF. Recent notebooks appear in order of last use. Click a cover or a list row to open it. Hold the pointer still over a grid card for one second to see the description on its cover. Moving the pointer hides it.
+Yonaka Notes is the working name for a desktop handwriting notebook built around local TIFF files. The application opens your unfinished draft, or starts on **Home**. Choose the yellow **New Notebook** button to start writing immediately on a blank page. The first **Save** asks where to write the TIFF and adds the notebook to Home. Use the round folder button to its right to open an existing TIFF. Recent notebooks appear in order of last use. Click a cover or a list row to open it. Hold the pointer still over a grid card for one second to see the description on its cover. Moving the pointer hides it.
 
 Choose **Details** below a cover or **ⓘ** on a list row to see numbered page previews, page count, file location and size. Edit the title, description or cover and choose **Save**. All three travel with the TIFF. Home uses the filename and first page by default. In Details you can choose from six clothbound colours or switch back to the first page. **Save As** creates a separate notebook. Home hides unavailable paths when it refreshes. Open a moved TIFF from its new location to see its saved title, description and cover. Use **← Home** above the page thumbnails to return. With unsaved edits you can save, discard, or cancel and stay in the editor.
 
@@ -86,12 +86,12 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 | Host | Gradle tasks | Output under `build/` |
 |---|---|---|
-| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.30.0-all.jar` and script distributions |
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.31.0-all.jar` and script distributions |
 | macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
 | Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
-Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.30.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.31.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
 
 GitHub Actions runs the build and native packaging tasks for pull requests and pushes to main. Download the platform-specific installer, portable package (Windows or Linux), or executable JAR from the workflow artifacts. The workflow checks the application icon and project license inside each installer before uploading it.
 

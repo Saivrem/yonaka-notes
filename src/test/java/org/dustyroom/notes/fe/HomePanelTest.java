@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
@@ -70,12 +71,16 @@ class HomePanelTest {
     @Test
     void homeProtectsUnsavedInkAndReopensAnEditedNotebook(@TempDir Path directory) throws Exception {
         Path path = directory.resolve("notebook.tiff");
+        AtomicInteger openRequests = new AtomicInteger();
         AtomicReference<Path> destination = new AtomicReference<>();
         AtomicReference<String> error = new AtomicReference<>();
         AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, () -> null, destination::get, error::set,
+            NotebookFiles files = NotebookWindow.installEditor(root, () -> {
+                openRequests.incrementAndGet();
+                return null;
+            }, destination::get, error::set,
                     answer::get, () -> fail("Unexpected quit"));
             return NotebookWindow.installHome(root, files, new RecentNotebooks(directory.resolve("home.db")),
                     () -> directory, error::set);
@@ -86,7 +91,23 @@ class HomePanelTest {
                 assertEquals(3, root.getJMenuBar().getMenuCount());
                 assertEquals("Help", root.getJMenuBar().getMenu(2).getText());
                 assertFalse(root.getJMenuBar().getMenu(0).getItem(2).isEnabled());
-                button(home, "New Notebook").doClick(0);
+                AbstractButton create = button(home, "New Notebook");
+                AbstractButton browse = button(create.getParent(), "Open notebook");
+                home.setSize(960, 720);
+                layout(home);
+                assertNotNull(create.getIcon());
+                assertNotNull(browse.getIcon());
+                assertTrue(browse.getText().isEmpty());
+                assertEquals("Open notebook", browse.getToolTipText());
+                assertEquals(create.getHeight(), browse.getHeight());
+                assertEquals(browse.getHeight(), browse.getWidth());
+                assertTrue(browse.getX() > create.getX() + create.getWidth());
+                assertTrue(create.isFocusable());
+                assertTrue(browse.isFocusable());
+                browse.doClick(0);
+                assertEquals(1, openRequests.get());
+                assertTrue(home.isVisible());
+                create.doClick(0);
                 assertFalse(home.isVisible());
                 assertEquals("Page", root.getJMenuBar().getMenu(3).getText());
                 assertEquals("Help", root.getJMenuBar().getMenu(4).getText());

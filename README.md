@@ -42,7 +42,7 @@ Before creating a new notebook, opening another file, or quitting (including clo
 
 Choose **Pencil** for a narrow graphite-gray line. Pressure changes its darkness continuously while its width stays fixed for the gesture. With a mouse the tone stays constant. **Highlighter** draws a broad, pressure-independent stroke. It starts yellow at 25% opacity and accepts up to 50%. Size controls the width of both tools. Each pencil or highlighter gesture is one Undo step.
 
-Choose black, red or blue in **Edit → Ink**, or choose **Custom color…** for a custom color. **Opacity…** sets pen or pencil opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. Each drawing tool remembers its color and opacity while the editor is open. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
+Click the round ink color between stroke width and Clear page ink to choose a hue and saturation on the wheel. Adjust brightness or enter RGB values (0–255) or a six-digit HEX color below the wheel. **OK** applies the color to the current tool and **Cancel** keeps its previous color. Choose black, red or blue in **Edit → Ink**, or choose **Custom color…** for a custom color. **Opacity…** sets pen or pencil opacity from 0 to 100. New sessions start with black at 100%. Each gesture uses the settings from pen-down. Retracing a translucent line within the same gesture keeps its opacity, and lifting the pen starts a new stroke that blends over the previous ink. Each drawing tool remembers its color and opacity while the editor is open. The eraser keeps its full strength. Color and transparency survive saving and reopening the TIFF.
 
 Choose **Edit → Selection**, then drag around the ink with the mouse or pen. Drag from inside the frame to preview the move and release to place it. Drag from outside to select another region. Press Esc during a drag to cancel. The paper stays in place. Transparent areas leave destination ink visible, and content beyond the page edge is clipped. One Undo restores the whole move, including clipped ink.
 
@@ -82,9 +82,9 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 | Host | Gradle tasks | Output under `build/` |
 |---|---|---|
-| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.26.0-all.jar` and script distributions |
+| Current host | `./gradlew clean build` | Executable `libs/yonaka-notes-0.27.0-all.jar` and script distributions |
 | macOS | `./gradlew packageDmg` | `packages/mac/image/Yonaka Notes.app` and the drag-to-Applications image in `packages/mac/dmg/` |
 | Windows | `gradlew.bat packageWindowsZip packageMsi` | Portable ZIP in `packages/windows/portable/` and per-user MSI in `packages/windows/msi/` |
 | Debian/Ubuntu | `./gradlew packageLinuxTar packageDeb` | Portable tar.gz in `packages/linux/` and DEB in `packages/linux/deb/` |
 
-Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.26.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
+Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.27.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.

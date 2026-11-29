@@ -37,8 +37,8 @@ final class TabletInput extends WindowAdapter implements StylusListener {
             System.loadLibrary("jawt");
             StylusManager manager = StylusManager.getInstance();
             manager.attachStylusListener(this, window);
-            manager.enableStylusListener(this, true);
             attached = true;
+            manager.enableStylusListener(this, true);
             canvas.setNativeInput(true);
         } catch (LinkageError | RuntimeException failure) {
             System.getLogger(TabletInput.class.getName()).log(System.Logger.Level.WARNING,
@@ -51,12 +51,19 @@ final class TabletInput extends WindowAdapter implements StylusListener {
         canvas.finishStroke();
     }
 
-    @Override
-    public void windowClosed(WindowEvent event) {
-        if (attached) {
-            attached = false;
-            canvas.setNativeInput(false);
-            StylusManager.getInstance().detachStylusListener(this, window);
+    void detach() {
+        window.removeWindowListener(this);
+        window.removeWindowFocusListener(this);
+        if (!attached) {
+            return;
+        }
+        attached = false;
+        canvas.setNativeInput(false);
+        StylusManager manager = StylusManager.getInstance();
+        try {
+            manager.enableStylusListener(this, false);
+        } finally {
+            manager.detachStylusListener(this, window);
         }
     }
 

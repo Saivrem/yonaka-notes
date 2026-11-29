@@ -139,7 +139,7 @@ class PageSidebarTest {
     }
 
     private JMenuItem deleteItem(JRootPane root) {
-        JMenu menu = root.getJMenuBar().getMenu(2);
+        JMenu menu = root.getJMenuBar().getMenu(3);
         JMenuItem item = menu.getItem(menu.getItemCount() - 1);
         assertEquals("Delete Page", item.getText());
         return item;
@@ -149,7 +149,7 @@ class PageSidebarTest {
         list.setSize(list.getPreferredSize());
         Rectangle cell = list.getCellBounds(index, index);
         for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
-            list.dispatchEvent(new MouseEvent(list, type, 0, 0, cell.x + 14, cell.y + cell.height - 14,
+            list.dispatchEvent(new MouseEvent(list, type, 0, 0, cell.x + cell.width - 14, cell.y + cell.height - 14,
                     1, false, MouseEvent.BUTTON1));
         }
     }

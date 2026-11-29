@@ -14,7 +14,9 @@ import org.dustyroom.notes.fe.settings.TranslationPanel;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -24,25 +26,70 @@ import javax.swing.*;
 
 public final class Appearance {
     enum Mode { System, Light, Dark }
-    private final Preferences settings = Preferences.userNodeForPackage(Appearance.class);
-    private volatile Mode mode = Mode.valueOf(settings.get("theme", Mode.System.name()));
+    private final Preferences settings;
+    private final BooleanSupplier detectSystemDark;
+    private final EnumMap<Mode, JRadioButtonMenuItem> choices = new EnumMap<>(Mode.class);
+    private volatile Mode mode;
     private Boolean dark;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("system-appearance").factory());
 
+    public Appearance() {
+        this(Preferences.userNodeForPackage(Appearance.class), Appearance::systemDark);
+    }
+
+    Appearance(Preferences settings, BooleanSupplier detectSystemDark) {
+        this.settings = settings;
+        this.detectSystemDark = detectSystemDark;
+        mode = Mode.valueOf(settings.get("theme", Mode.System.name()));
+    }
+
     void start() {
         apply(mode == Mode.Dark);
         UiText.installDefaults();
-        worker.scheduleWithFixedDelay(() -> {
-            if (mode == Mode.System) {
-                boolean detected = systemDark();
-                SwingUtilities.invokeLater(() -> {
-                    if (mode == Mode.System) {
-                        apply(detected);
-                    }
-                });
-            }
-        }, 0, 5, TimeUnit.SECONDS);
+        worker.scheduleWithFixedDelay(this::checkSystemTheme, 0, 5, TimeUnit.SECONDS);
+    }
+
+    private void checkSystemTheme() {
+        if (mode == Mode.System) {
+            boolean detected = detectSystemDark.getAsBoolean();
+            SwingUtilities.invokeLater(() -> {
+                if (mode == Mode.System && !worker.isShutdown()) {
+                    apply(detected);
+                }
+            });
+        }
+    }
+
+    JMenu themeMenu() {
+        JMenu menu = UiText.menu("settings.theme");
+        ButtonGroup group = new ButtonGroup();
+        for (Mode option : Mode.values()) {
+            JRadioButtonMenuItem item = UiText.radioItem("theme." + option.name().toLowerCase(Locale.ROOT));
+            choices.put(option, item);
+            group.add(item);
+            menu.add(item);
+            item.setSelected(option == mode);
+            item.addActionListener(event -> selectMode(option));
+        }
+        return menu;
+    }
+
+    private void selectMode(Mode selected) {
+        if (mode == selected) {
+            return;
+        }
+        mode = selected;
+        settings.put("theme", selected.name());
+        JRadioButtonMenuItem item = choices.get(selected);
+        if (item != null) {
+            item.setSelected(true);
+        }
+        if (selected == Mode.System) {
+            worker.execute(this::checkSystemTheme);
+        } else {
+            apply(selected == Mode.Dark);
+        }
     }
 
     private static boolean systemDark() {
@@ -127,15 +174,13 @@ public final class Appearance {
         JButton apply = UiText.button("ui.apply");
         JButton ok = UiText.button("swing.OptionPane.okButtonText");
         Runnable save = () -> {
-            mode = Mode.values()[themes.getSelectedIndex()];
-            settings.put("theme", mode.name());
+            selectMode(Mode.values()[themes.getSelectedIndex()]);
             Language selected = (Language) languages.getSelectedItem();
-            I18n.select(selected.id());
-            settings.put("language", selected.id());
-            if (mode != Mode.System) {
-                apply(mode == Mode.Dark);
+            if (!selected.id().equals(I18n.language().id())) {
+                I18n.select(selected.id());
+                settings.put("language", selected.id());
+                UiText.refresh();
             }
-            UiText.refresh();
         };
         cancel.addActionListener(event -> dialog.dispose());
         apply.addActionListener(event -> save.run());

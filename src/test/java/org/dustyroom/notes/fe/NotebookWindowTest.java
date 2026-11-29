@@ -31,7 +31,11 @@ class NotebookWindowTest {
 
             JMenu file = root.getJMenuBar().getMenu(0);
             JMenuItem newNotebook = file.getItem(0);
-            assertEquals("File", file.getText());
+            String[] menuNames = {"File", "Edit", "View", "Page", "Help"};
+            assertEquals(menuNames.length, root.getJMenuBar().getMenuCount());
+            for (int index = 0; index < menuNames.length; index++) {
+                assertEquals(menuNames[index], root.getJMenuBar().getMenu(index).getText());
+            }
             assertEquals("New Notebook", newNotebook.getText());
             newNotebook.doClick();
 

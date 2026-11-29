@@ -89,9 +89,11 @@ public final class NotebookWindow {
             settings.setName("settings");
             settings.addActionListener(event -> appearance.choose(window));
         }
+        JMenu help = window.getJMenuBar().getMenu(4);
         HomePanel home = installHome(root, files, new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3")),
                 NotebookFolder::selected, message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
         appearance.folderChanged = home::folderChanged;
+        home.installReset(help, appearance);
         files.startDraft(new NotebookDraft(PaperStore.localDatabase().getParent()));
         window.addWindowListener(new WindowAdapter() {
             @Override

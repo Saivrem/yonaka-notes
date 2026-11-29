@@ -84,7 +84,8 @@ final class HomePanel extends JPanel implements AutoCloseable {
         this.store = store;
         this.error = error;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
-        JLabel heading = new JLabel("Yonaka Notes");
+        JLabel heading = new JLabel("Yonaka Notes ・ 夜中");
+        JLabel heading2 = new JLabel("もう少し読んでいましょう");
         JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 0));
         brand.add(new JLabel(NotebookWindow.applicationIcon(34)));
         brand.add(heading);
@@ -331,6 +332,24 @@ final class HomePanel extends JPanel implements AutoCloseable {
 
     private boolean folderRefreshPending;
 
+    void installReset(JMenu help, Appearance appearance) {
+        help.addSeparator();
+        JMenuItem reset = help.add(UiText.item("help.reset"));
+        files.addPropertyChangeListener("enabled", event -> reset.setEnabled(files.isEnabled()));
+        reset.addActionListener(event -> {
+            String[] options = {I18n.text("ui.cancel"), I18n.text("help.resetAction")};
+            int choice = JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this),
+                    I18n.text("help.resetMessage"), I18n.text("help.reset"),
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+            if (choice == 1 && files.isEnabled()) {
+                busy(() -> {
+                    appearance.clearLocalSettings();
+                    return null;
+                }, ignored -> appearance.applyDefaults());
+            }
+        });
+    }
+
     void folderChanged() {
         folderRefreshPending = true;
         if (active && !showingDetails) {
@@ -435,9 +454,10 @@ final class HomePanel extends JPanel implements AutoCloseable {
                 result = operation.call();
             } catch (Exception failure) {
                 SwingUtilities.invokeLater(() -> {
+                    boolean report = active || editingFile;
                     finished.run();
                     String message = I18n.text("home.error", failure.getMessage());
-                    if (active) {
+                    if (report) {
                         error.accept(message);
                     } else {
                         notice.setText(message);

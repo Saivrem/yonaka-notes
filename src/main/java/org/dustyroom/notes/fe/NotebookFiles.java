@@ -28,6 +28,7 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.persistence.BackgroundLibrary;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
 final class NotebookFiles extends JMenu {
@@ -277,13 +278,25 @@ final class NotebookFiles extends JMenu {
         return chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile().toPath() : null;
     }
 
+    void useBackground(BackgroundLibrary library, Path path, boolean importing) {
+        if (path == null || !isEnabled()) {
+            return;
+        }
+        Notebook notebook = page.notebook();
+        run("op.image", path, () -> {
+            BufferedImage image = importing ? library.importImage(path) : BackgroundLibrary.read(path);
+            notebook.fitImagePaper(image, BackgroundLibrary.name(path));
+            return notebook;
+        }, page::showNotebook);
+    }
+
     void importPaper(Path path) {
         if (path == null || !isEnabled()) {
             return;
         }
         Notebook notebook = page.notebook();
         run("op.image", path, () -> {
-            notebook.fitImagePaper(readImage(path));
+            notebook.fitImagePaper(BackgroundLibrary.read(path));
             return notebook;
         }, page::showNotebook);
     }
@@ -312,17 +325,9 @@ final class NotebookFiles extends JMenu {
         }
         Notebook notebook = page.notebook();
         run("op.create", path, () -> {
-            notebook.appendImage(readImage(path));
+            notebook.appendImage(BackgroundLibrary.read(path));
             return notebook;
         }, page::showNotebook);
-    }
-
-    private static BufferedImage readImage(Path path) throws IOException {
-        BufferedImage image = ImageIO.read(path.toFile());
-        if (image == null) {
-            throw new IOException(I18n.text("file.unsupported"));
-        }
-        return image;
     }
 
     void open(Path path) {

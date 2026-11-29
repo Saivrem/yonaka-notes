@@ -7,6 +7,7 @@ import org.dustyroom.notes.be.models.NotebookSheet.Layer;
 /** Owns the inactive side of a paper change. The sheet owns the active layers. */
 final class PaperEdit {
     private Paper preset;
+    private String name;
     private ImagePlacement placement = ImagePlacement.FIT;
     private Layer background = new Layer();
     private Layer original = new Layer();
@@ -17,7 +18,8 @@ final class PaperEdit {
         this.revision = revision;
     }
 
-    void image(BufferedImage rendered, BufferedImage source) throws IOException {
+    void image(BufferedImage rendered, BufferedImage source, String name) throws IOException {
+        this.name = name;
         original.change(source);
         original.stage(true);
         original.image = null;
@@ -36,6 +38,7 @@ final class PaperEdit {
     void exchange(NotebookSheet sheet, BufferedImage rendered) {
         Layer previousBackground = sheet.background;
         Layer previousOriginal = sheet.original;
+        String previousName = sheet.paperName;
         Paper previousPreset = sheet.paper;
         ImagePlacement previousPlacement = sheet.placement;
         long previousRevision = sheet.revision;
@@ -44,12 +47,14 @@ final class PaperEdit {
         sheet.background.image = rendered;
         sheet.original = original;
         sheet.paper = preset;
+        sheet.paperName = name;
         sheet.placement = placement;
         sheet.revision = revision;
 
         background = previousBackground;
         original = previousOriginal;
         preset = previousPreset;
+        name = previousName;
         placement = previousPlacement;
         revision = previousRevision;
         if (preset == Paper.IMAGE) {

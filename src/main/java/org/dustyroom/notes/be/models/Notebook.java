@@ -114,6 +114,7 @@ public final class Notebook implements AutoCloseable {
         for (int index = 0; index < pages.size(); index++) {
             NotebookSheet sheet = sheets.get(index);
             TiffLayers.Page layer = pages.get(index);
+            sheet.paperName = layer.paperName();
             sheet.resolution = layer.resolution();
             sheet.density = layer.density() == NEW_PAGE_DENSITY ? NEW_PAGE_DENSITY : 1;
             sheet.ink.stored = new StoredPage(source, index, layer.ink());
@@ -143,6 +144,10 @@ public final class Notebook implements AutoCloseable {
         return sheets.get(index).background.read();
     }
 
+    public String paperName(int index) {
+        return sheets.get(index).paperName;
+    }
+
     public ImagePlacement placement(int index) {
         return sheets.get(index).placement;
     }
@@ -157,10 +162,14 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void fitImagePaper(BufferedImage original) throws IOException {
-        installImage(original, false);
+        fitImagePaper(original, null);
     }
 
-    private void installImage(BufferedImage original, boolean append) throws IOException {
+    public void fitImagePaper(BufferedImage original, String name) throws IOException {
+        installImage(original, false, name);
+    }
+
+    private void installImage(BufferedImage original, boolean append, String name) throws IOException {
         // TIFF palettes have no per-entry alpha. Expand transparent palettes before storing the source.
         if (original.getColorModel() instanceof java.awt.image.IndexColorModel palette && palette.hasAlpha()) {
             original = palette.convertToIntDiscrete(original.getRaster(), false);
@@ -172,7 +181,7 @@ public final class Notebook implements AutoCloseable {
         if (append) {
             appendImageSheet(sheet, original, paper, NEW_PAGE_DENSITY, null, ImagePlacement.FIT);
         } else {
-            changeImagePaper(paper, original);
+            changeImagePaper(paper, original, name);
         }
     }
 
@@ -219,14 +228,14 @@ public final class Notebook implements AutoCloseable {
         if (image.getWidth() != page.getWidth() || image.getHeight() != page.getHeight()) {
             throw new IllegalArgumentException("Background must match the sheet dimensions");
         }
-        changeImagePaper(image, null);
+        changeImagePaper(image, null, null);
     }
 
-    private void changeImagePaper(BufferedImage rendered, BufferedImage original) throws IOException {
+    private void changeImagePaper(BufferedImage rendered, BufferedImage original, String name) throws IOException {
         finishGesture();
         PaperEdit edit = new PaperEdit(Paper.IMAGE, ++sequence);
         try {
-            edit.image(rendered, original);
+            edit.image(rendered, original, name);
         } catch (IOException | RuntimeException failure) {
             edit.release();
             throw failure;
@@ -614,7 +623,9 @@ public final class Notebook implements AutoCloseable {
             paper = PaperRenderer.renderImage(original, width, height, placement);
         }
 
-        appendImageSheet(new NotebookSheet(), original, paper, density(current) * factor, resolution(current), placement);
+        NotebookSheet copy = new NotebookSheet();
+        copy.paperName = paperName(current);
+        appendImageSheet(copy, original, paper, density(current) * factor, resolution(current), placement);
     }
 
     public void append() throws IOException {
@@ -631,7 +642,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void appendImage(BufferedImage paper) throws IOException {
-        installImage(paper, true);
+        installImage(paper, true, null);
     }
 
     public void append(SheetSize size) throws IOException {

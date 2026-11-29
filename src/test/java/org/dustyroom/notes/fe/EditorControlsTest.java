@@ -2,9 +2,18 @@ package org.dustyroom.notes.fe;
 
 import com.formdev.flatlaf.FlatPropertiesLaf;
 import java.awt.*;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import javax.imageio.ImageIO;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
+import org.dustyroom.notes.be.persistence.BackgroundLibrary;
+import org.junit.jupiter.api.io.TempDir;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -28,7 +37,7 @@ class EditorControlsTest {
         JPopupMenu choices = picker.getComponentPopupMenu();
         clickAndWait(page, (JMenuItem) choices.getComponent(1));
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(4, choices.getComponentCount());
+            assertNotNull(InkColorControlsTest.button(choices, "Import background…"));
             assertEquals(Paper.DOTS, page.notebook().paper(0));
             assertTrue(InkColorControlsTest.button(paperMenu, "Dots").isSelected());
         });
@@ -48,6 +57,47 @@ class EditorControlsTest {
             assertTrue(picker.getAccessibleContext().getAccessibleName().contains("Grid"));
             files.setEnabled(false);
             assertFalse(picker.isEnabled());
+        });
+    }
+
+    @Test
+    void libraryChoiceAppliesImageAndShowsItsFilename(@TempDir Path directory) throws Exception {
+        BackgroundLibrary library = new BackgroundLibrary(directory.resolve("backgrounds"));
+        Files.createDirectory(library.directory());
+        Path path = library.directory().resolve("漢字.png");
+        ImageIO.write(new BufferedImage(4, 5, BufferedImage.TYPE_INT_RGB), "PNG", path.toFile());
+        JRootPane root = new JRootPane();
+        CountDownLatch loaded = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> {
+            NotebookFiles files = NotebookWindow.installEditor(root);
+            PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+            PaperPicker picker = new PaperPicker(page, files, library);
+            JMenu user = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "My backgrounds");
+            JPopupMenu popup = user.getPopupMenu();
+            popup.addContainerListener(new ContainerAdapter() {
+                @Override
+                public void componentAdded(ContainerEvent event) {
+                    if (event.getChild() instanceof JMenuItem item && "漢字".equals(item.getText())) {
+                        loaded.countDown();
+                    }
+                }
+            });
+            for (PopupMenuListener listener : popup.getPopupMenuListeners()) {
+                listener.popupMenuWillBecomeVisible(new PopupMenuEvent(popup));
+            }
+            root.putClientProperty("libraryMenu", user);
+            root.putClientProperty("libraryPicker", picker);
+        });
+        assertTrue(loaded.await(5, TimeUnit.SECONDS));
+        PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+        JMenu user = (JMenu) root.getClientProperty("libraryMenu");
+        clickAndWait(page, user.getItem(0));
+        SwingUtilities.invokeAndWait(() -> {
+            PaperPicker picker = (PaperPicker) root.getClientProperty("libraryPicker");
+            assertEquals("漢字 ▾", picker.getText());
+            assertEquals(Paper.IMAGE, page.notebook().paper(0));
+            assertTrue(page.undo.isEnabled());
+            page.notebook().close();
         });
     }
 

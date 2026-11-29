@@ -13,6 +13,7 @@ final class NotebookSheet {
     Layer background = new Layer();
     Layer original = new Layer();
     Paper paper;
+    String paperName;
     ImagePlacement placement = ImagePlacement.FIT;
     PrintResolution resolution;
     int density = 1;
@@ -21,6 +22,7 @@ final class NotebookSheet {
 
     void clearPaper() {
         paper = null;
+        paperName = null;
         placement = ImagePlacement.FIT;
         background.reset();
         original.reset();

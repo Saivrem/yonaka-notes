@@ -7,9 +7,12 @@ import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.models.SheetSize;
+import org.dustyroom.notes.fe.i18n.UiText;
 
 final class SheetSizeDialog extends JPanel {
     private final JComboBox<String> format = new JComboBox<>(new String[]{"A4", "A5", "Letter", I18n.text("size.custom")});
+    private final JToggleButton portrait = new JToggleButton();
+    private final JToggleButton landscape = new JToggleButton();
     private final JTextField width = new JTextField("210");
     private final JTextField height = new JTextField("297");
     private final JTextField dpi = new JTextField("300");
@@ -19,11 +22,21 @@ final class SheetSizeDialog extends JPanel {
 
     SheetSizeDialog() {
         super(new GridLayout(0, 2, 8, 6));
-        field(I18n.text("size.format"), format);
-        field(I18n.text("size.width"), width);
-        field(I18n.text("size.height"), height);
-        field(I18n.text("size.dpi"), dpi);
-        field(I18n.text("size.raster"), preview);
+        ButtonGroup orientation = new ButtonGroup();
+        orientation.add(portrait);
+        orientation.add(landscape);
+        portrait.setSelected(true);
+        UiText.text(portrait, "size.portrait");
+        UiText.text(landscape, "size.landscape");
+        JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0));
+        buttons.add(portrait);
+        buttons.add(landscape);
+        field("size.format", format);
+        field("size.orientation", buttons);
+        field("size.width", width);
+        field("size.height", height);
+        field("size.dpi", dpi);
+        field("size.raster", preview);
         DocumentListener listener = new DocumentListener() {
             public void insertUpdate(DocumentEvent event) { updatePreview(); }
             public void removeUpdate(DocumentEvent event) { updatePreview(); }
@@ -32,12 +45,14 @@ final class SheetSizeDialog extends JPanel {
         width.getDocument().addDocumentListener(listener);
         height.getDocument().addDocumentListener(listener);
         dpi.getDocument().addDocumentListener(listener);
+        portrait.addActionListener(event -> selectFormat());
+        landscape.addActionListener(event -> selectFormat());
         format.addActionListener(event -> selectFormat());
         selectFormat();
     }
 
-    private void field(String name, JComponent input) {
-        JLabel label = new JLabel(name);
+    private void field(String key, JComponent input) {
+        JLabel label = UiText.label(key);
         label.setLabelFor(input);
         add(label);
         add(input);
@@ -50,11 +65,14 @@ final class SheetSizeDialog extends JPanel {
             case 2 -> new String[]{"215.9", "279.4"};
             default -> null;
         };
+        portrait.setEnabled(dimensions != null);
+        landscape.setEnabled(dimensions != null);
         width.setEditable(dimensions == null);
         height.setEditable(dimensions == null);
         if (dimensions != null) {
-            width.setText(dimensions[0]);
-            height.setText(dimensions[1]);
+            boolean horizontal = landscape.isSelected();
+            width.setText(dimensions[horizontal ? 1 : 0]);
+            height.setText(dimensions[horizontal ? 0 : 1]);
         }
         updatePreview();
     }

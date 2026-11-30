@@ -87,6 +87,7 @@ class EditorControlsTest {
         Files.createDirectory(library.directory());
         Path path = library.directory().resolve("漢字.png");
         ImageIO.write(new BufferedImage(4, 5, BufferedImage.TYPE_INT_RGB), "PNG", path.toFile());
+        library.save(library.entries().getFirst(), "Renamed sheet", "Practice");
         JRootPane root = new JRootPane();
         CountDownLatch loaded = new CountDownLatch(1);
         SwingUtilities.invokeAndWait(() -> {
@@ -94,11 +95,12 @@ class EditorControlsTest {
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             PaperPicker picker = new PaperPicker(page, files, library);
             JMenu user = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "My backgrounds");
+            assertNotNull(InkColorControlsTest.button(picker.getComponentPopupMenu(), "Manage backgrounds…"));
             JPopupMenu popup = user.getPopupMenu();
             popup.addContainerListener(new ContainerAdapter() {
                 @Override
                 public void componentAdded(ContainerEvent event) {
-                    if (event.getChild() instanceof JMenuItem item && "漢字".equals(item.getText())) {
+                    if (event.getChild() instanceof JMenuItem item && "Renamed sheet".equals(item.getText())) {
                         loaded.countDown();
                     }
                 }
@@ -115,7 +117,7 @@ class EditorControlsTest {
         clickAndWait(page, user.getItem(0));
         SwingUtilities.invokeAndWait(() -> {
             PaperPicker picker = (PaperPicker) root.getClientProperty("libraryPicker");
-            assertEquals("漢字 ▾", picker.getText());
+            assertEquals("Renamed sheet ▾", picker.getText());
             assertEquals(Paper.IMAGE, page.notebook().paper(0));
             assertTrue(page.undo.isEnabled());
             page.notebook().close();

@@ -301,12 +301,23 @@ final class NotebookFiles extends JMenu {
         return chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile().toPath() : null;
     }
 
-    void useBackground(BackgroundLibrary library, Path path, boolean importing) {
+    void importBackground(BackgroundLibrary library, Path path) {
         if (path == null || !isEnabled()) {
             return;
         }
-        applyBackground(path, BackgroundLibrary.name(path),
-                () -> importing ? library.importImage(path) : BackgroundLibrary.read(path));
+        Notebook notebook = page.notebook();
+        run("op.image", path, () -> {
+            BufferedImage image = library.importImage(path);
+            Path imported = library.directory().resolve(path.getFileName());
+            notebook.fitImagePaper(image, BackgroundLibrary.details(imported).title());
+            return notebook;
+        }, page::showNotebook);
+    }
+
+    void useBackground(BackgroundLibrary.Entry entry) {
+        if (isEnabled()) {
+            applyBackground(entry.file(), entry.title(), () -> BackgroundLibrary.read(entry.file()));
+        }
     }
 
     void importPaper(Path path) {

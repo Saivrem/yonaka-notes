@@ -34,6 +34,7 @@ To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 | Undo or redo | Click the curved arrows beside the zoom field. |
 | Zoom | Enter a percentage and press Return, or choose **Fit Width** or **Fit Window** from the arrow menu. |
 | Add or switch pages | Click **+** under the thumbnails to add a sheet. Click a thumbnail to select it. |
+| Write calligraphy | Select **Ink brush** in the tool picker. Ease pressure while moving for a fine ending, or stop under pressure for a full one. |
 | Write music, sketch or take structured notes | Under **Background preset → Worksheets**, choose **Music** for manuscript paper or tablature, or **Other** for isometric dots or Cornell notes. |
 | Practice Japanese handwriting | Open **Background preset → Worksheets → Languages**. Choose a hiragana or katakana row, or use the blank kanji grid. |
 | Change the paper | Choose plain, ruled, grid or dots from **Background preset**, or import an image guide. |

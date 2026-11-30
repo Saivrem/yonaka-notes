@@ -31,6 +31,15 @@ record ToolIcon(DrawingTool tool) implements Icon {
                     pen.drawLine(14, 6, 18, 10);
                     pen.drawLine(5, 15, 9, 19);
                 }
+                case BRUSH -> {
+                    outline(pen, 10, 12, 19, 2, 21, 4, 13, 15);
+                    Path2D bristles = new Path2D.Double();
+                    bristles.moveTo(10, 11);
+                    bristles.curveTo(5, 12, 8, 17, 2, 21);
+                    bristles.curveTo(8, 22, 15, 18, 14, 14);
+                    bristles.closePath();
+                    pen.fill(bristles);
+                }
                 case HIGHLIGHTER -> {
                     outline(pen, 5, 14, 15, 3, 21, 9, 11, 20);
                     outline(pen, 5, 14, 3, 21, 8, 21, 11, 20);

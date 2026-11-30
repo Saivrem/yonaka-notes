@@ -22,9 +22,13 @@ class LanguageSwitchTest {
             PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
             AbstractButton clear = InkColorControlsTest.button(toolbar, "Clear page ink");
             assertEquals("Clear page ink", clear.getToolTipText());
+            AbstractButton brush = InkColorControlsTest.button(root, "Ink brush");
+            brush.doClick(0);
             try {
                 I18n.select("ru-RU");
                 UiText.refresh();
+                assertSame(brush, InkColorControlsTest.button(root, "Кисть для туши"));
+                assertEquals("Кисть для туши", brush.getToolTipText());
                 JMenu help = root.getJMenuBar().getMenu(root.getJMenuBar().getMenuCount() - 1);
                 assertEquals("Справка", help.getText());
                 assertEquals("О Yonaka Notes", help.getItem(0).getText());
@@ -36,6 +40,8 @@ class LanguageSwitchTest {
                 assertSame(clear, InkColorControlsTest.button(toolbar, "Очистить чернила страницы"));
                 I18n.select("ja-JP");
                 UiText.refresh();
+                assertSame(brush, InkColorControlsTest.button(root, "墨筆"));
+                assertEquals("墨筆", brush.getToolTipText());
                 assertEquals("ページ", root.getJMenuBar().getMenu(3).getText());
                 assertSame(notebook, canvas.notebook());
                 assertEquals(ink, notebook.page().getRGB(10, 10));

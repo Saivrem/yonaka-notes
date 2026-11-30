@@ -12,6 +12,7 @@ import java.util.Map;
 public final class InkPen {
     public static final int MAX_WIDTH = 64;
 
+    private static final double BRUSH_TIP = 0.5;
     private static final int GRID = 8;
     private static final double HALF_DIAGONAL = Math.sqrt(0.5);
     private final DrawingTool tool;
@@ -52,10 +53,19 @@ public final class InkPen {
     public static double width(DrawingTool tool, int size, double pressure) {
         return switch (tool) {
             case PENCIL -> Math.max(1, size / 2.0);
+            case BRUSH -> brushWidth(size, pressure);
             case HIGHLIGHTER -> Math.min(MAX_WIDTH / 2, size * 4);
             case ERASER -> Math.min(MAX_WIDTH, 1.2 * diameter(size, pressure));
             case PEN -> diameter(size, pressure);
         };
+    }
+
+    private static double brushWidth(int size, double pressure) {
+        if (!Double.isFinite(pressure)) {
+            return Math.max(1, size / 4.0);
+        }
+        double load = Math.clamp(pressure, 0, 1);
+        return BRUSH_TIP + (size - BRUSH_TIP) * load;
     }
 
     public void setSegmentPressure(double from, double to) {
@@ -99,8 +109,9 @@ public final class InkPen {
     }
 
     public void stroke(BufferedImage page, Point start, Point end, double startWidth, double width, PixelCapture capture) {
-        if (!(startWidth >= 1 && startWidth <= MAX_WIDTH && width >= 1 && width <= MAX_WIDTH)) {
-            throw new IllegalArgumentException("Pen width must be between 1 and " + MAX_WIDTH);
+        double minimum = tool == DrawingTool.BRUSH ? BRUSH_TIP : 1;
+        if (!(startWidth >= minimum && startWidth <= MAX_WIDTH && width >= minimum && width <= MAX_WIDTH)) {
+            throw new IllegalArgumentException("Stroke width must be between " + minimum + " and " + MAX_WIDTH);
         }
 
         Graphics2D ink = page.createGraphics();

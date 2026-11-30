@@ -18,6 +18,8 @@ jobs:
     name: Test and package / ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +54,13 @@ jobs:
           java-version: '25'
           architecture: ${{ matrix.arch }}
       - uses: gradle/actions/setup-gradle@v5
+      - name: Read release version
+        id: version
+        shell: bash
+        run: echo "version=$(bash ./gradlew --quiet printVersion)" >> "$GITHUB_OUTPUT"
+      - name: Test release publication
+        if: runner.os == 'Linux'
+        run: python3 -m unittest discover -s packaging/tests -v
       - name: Install DEB packaging tools
         if: runner.os == 'Linux'
         run: |
@@ -166,3 +175,46 @@ jobs:
             build/test-results/test/
           if-no-files-found: warn
           retention-days: 14
+
+  release:
+    name: Publish release
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      issues: read
+      actions: read
+    concurrency:
+      group: release-${{ needs.verify.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - name: Check Windows redistribution decision
+        id: eligibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          closed_at=$(gh api "repos/$GITHUB_REPOSITORY/issues/76" --jq 'if .state == "closed" and .state_reason == "completed" then .closed_at else "" end')
+          created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
+          if [[ -n "$closed_at" && "$closed_at" < "$created_at" ]]; then
+            echo "decision=ready" >> "$GITHUB_OUTPUT"
+          else
+            echo "Publication requires a main build started after #76 was completed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.eligibility.outputs.decision == 'ready'
+      - name: Download tested packages and platform JARs
+        if: steps.eligibility.outputs.decision == 'ready'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '{YonakaNotes-*,yonaka-notes-jar-*}'
+          path: release-input
+      - name: Publish tested binaries
+        if: steps.eligibility.outputs.decision == 'ready'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: >-
+          python3 packaging/tools/publish_release.py
+          --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA"
+          --version "$RELEASE_VERSION" --artifacts release-input --output release-assets

@@ -112,6 +112,7 @@
     "file.tiff": "Изображения TIFF (*.tif, *.tiff)",
     "file.unsupported": "Неподдерживаемый формат изображения",
     "file.interrupted": "Файловая операция прервана.",
+    "file.draftCleanupFailure": "Файл %s сохранён. Не удалось удалить черновик восстановления. %s",
     "file.positionFailure": "Файл %s сохранён, но запомнить текущую страницу не удалось. %s",
     "file.failure": "Не удалось %1$s %2$s. %3$s",
     "file.notebook": "тетрадь",

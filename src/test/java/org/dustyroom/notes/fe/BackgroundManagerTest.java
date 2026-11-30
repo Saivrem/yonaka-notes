@@ -20,6 +20,8 @@ class BackgroundManagerTest {
     void previewsLegacyBackgroundAndSavesEdits(@TempDir Path directory) throws Exception {
         Path image = directory.resolve("lesson.png");
         ImageIO.write(RasterImages.filled(16, 20, Color.GRAY), "PNG", image.toFile());
+        Files.copy(image, directory.resolve("broken.png"));
+        Files.writeString(directory.resolve("broken.png.properties"), "title=\\uZZZZ");
         byte[] expected = Files.readAllBytes(image);
         BackgroundLibrary library = new BackgroundLibrary(directory);
         JRootPane root = new JRootPane();

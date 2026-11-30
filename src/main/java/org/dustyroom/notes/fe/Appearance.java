@@ -34,7 +34,7 @@ public final class Appearance {
     private final EnumMap<Mode, JRadioButtonMenuItem> choices = new EnumMap<>(Mode.class);
     private volatile Mode mode;
     private Boolean dark;
-    private final CompletableFuture<Path> defaultNotebookFolder = CompletableFuture.supplyAsync(NotebookFolder::defaultFolder);
+    private boolean choosing;
     Runnable folderChanged = () -> {};
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("system-appearance").factory());
@@ -154,6 +154,26 @@ public final class Appearance {
     }
 
     void choose(Window parent) {
+        if (choosing) {
+            return;
+        }
+        choosing = true;
+        CompletableFuture.supplyAsync(NotebookFolder::defaultFolder).whenCompleteAsync((folder, failure) -> {
+            try {
+                if (parent.isDisplayable() && !worker.isShutdown()) {
+                    if (failure == null) {
+                        choose(parent, folder);
+                    } else {
+                        JOptionPane.showMessageDialog(parent, I18n.text("settings.unavailable"));
+                    }
+                }
+            } finally {
+                choosing = false;
+            }
+        }, SwingUtilities::invokeLater);
+    }
+
+    private void choose(Window parent, Path defaultFolder) {
         DefaultComboBoxModel<Language> languages = new DefaultComboBoxModel<>(I18n.languages().toArray(Language[]::new));
         languages.setSelectedItem(I18n.language());
         JComboBox<Language> language = new JComboBox<>(languages);
@@ -170,7 +190,6 @@ public final class Appearance {
         appearance.add(language);
         JPanel appearancePage = new JPanel(new BorderLayout());
         appearancePage.add(appearance, BorderLayout.NORTH);
-        Path defaultFolder = defaultNotebookFolder.join();
         JTextField folder = new JTextField(settings.get("notebookFolder", defaultFolder.toString()));
         folder.setEditable(false);
         JLabel folderLabel = UiText.label("settings.folder");

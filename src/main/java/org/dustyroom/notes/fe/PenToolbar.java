@@ -4,12 +4,17 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
 import java.util.EnumMap;
+import java.util.Locale;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.DrawingTool;
 
 final class PenToolbar extends JPanel {
     final JMenu ink = UiText.menu("ink.menu");
     final JMenuItem select = UiText.item("ink.select");
+
+    private static String key(DrawingTool tool) {
+        return "tool." + tool.name().toLowerCase(Locale.ROOT);
+    }
 
     PenToolbar(PageCanvas page, NotebookFiles files, PageWorkspace workspace) {
         super(new BorderLayout());
@@ -78,7 +83,7 @@ final class PenToolbar extends JPanel {
         Runnable refresh = () -> {
             DrawingTool tool = page.tool();
             picker.setIcon(new ToolIcon(tool));
-            String toolKey = "tool." + tool.name().toLowerCase(java.util.Locale.ROOT);
+            String toolKey = key(tool);
             UiText.bind(picker, "description", button -> {
                 String text = I18n.text("ink.tool", I18n.text(toolKey));
                 button.setToolTipText(text);
@@ -99,7 +104,7 @@ final class PenToolbar extends JPanel {
             choices.forEach((choice, item) -> item.setSelected(!page.selecting() && choice == tool));
         };
         for (DrawingTool tool : DrawingTool.values()) {
-            String name = "tool." + tool.name().toLowerCase(java.util.Locale.ROOT);
+            String name = key(tool);
             JMenuItem item = new ToolChoice(tool);
             UiText.tooltip(item, name);
             UiText.accessible(item, name);

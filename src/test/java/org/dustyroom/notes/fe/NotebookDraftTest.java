@@ -30,6 +30,7 @@ class NotebookDraftTest {
     private PageCanvas page;
     private String error;
     private int prompts;
+    private int saveDialogs;
     private NotebookFiles.Decision decision = NotebookFiles.Decision.CANCEL;
     private final CountDownLatch quit = new CountDownLatch(1);
 
@@ -52,7 +53,10 @@ class NotebookDraftTest {
     private void install() throws Exception {
         edt(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root, () -> null, () -> directory.resolve("saved.tif"),
+            files = NotebookWindow.installEditor(root, () -> null, () -> {
+                saveDialogs++;
+                return directory.resolve("saved.tif");
+            },
                     message -> error = message, () -> {
                         prompts++;
                         return decision;
@@ -127,6 +131,42 @@ class NotebookDraftTest {
             assertEquals(2, saved.pageCount());
             assertEquals(Color.BLACK.getRGB(), saved.page().getRGB(17, 17));
         }
+    }
+
+    @Test
+    void successfulSaveKeepsDestinationWhenDraftCleanupFails() throws Exception {
+        try (NotebookDraft storage = new NotebookDraft(directory); Notebook book = Notebook.blank(20, 20)) {
+            storage.write(book, null);
+        }
+        install();
+        Path draft = directory.resolve("draft.tif");
+        Files.delete(draft);
+        Files.createDirectory(draft);
+        Path obstacle = Files.createFile(draft.resolve("prevent-delete"));
+
+        CountDownLatch opened = new CountDownLatch(1);
+        Path target = directory.resolve("saved.tif");
+        SwingUtilities.invokeAndWait(() -> {
+            files.addPropertyChangeListener("documentOpened", event -> {
+                if (target.equals(((NotebookFiles.Document) event.getNewValue()).path())) {
+                    opened.countDown();
+                }
+            });
+            files.getItem(2).doClick(0);
+        });
+        awaitIdle();
+        assertEquals(0L, opened.getCount());
+        assertNotNull(error);
+        try (Notebook saved = TiffReader.open(target)) {
+            assertEquals(1, saved.pageCount());
+        }
+        Files.delete(obstacle);
+        error = null;
+        SwingUtilities.invokeAndWait(() -> files.getItem(2).doClick(0));
+        awaitIdle();
+        assertNull(error);
+        assertEquals(1, saveDialogs);
+        assertFalse(Files.exists(draft));
     }
 
     @Test

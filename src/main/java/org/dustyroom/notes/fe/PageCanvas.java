@@ -184,14 +184,14 @@ final class PageCanvas extends JComponent {
             @Override
             public void mousePressed(MouseEvent event) {
                 if (!nativeInput && SwingUtilities.isLeftMouseButton(event)) {
-                    beginStroke(event.getPoint(), 1);
+                    beginStroke(event.getPoint(), Double.NaN);
                 }
             }
 
             @Override
             public void mouseDragged(MouseEvent event) {
                 if (!nativeInput && (event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
-                    continueStroke(event.getPoint(), 1);
+                    continueStroke(event.getPoint(), Double.NaN);
                 }
             }
 

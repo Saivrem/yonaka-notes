@@ -65,7 +65,8 @@ public final class InkPen {
     }
 
     private static double pencilTone(double pressure) {
-        return Double.isFinite(pressure) ? 0.15 + 0.85 * Math.clamp(pressure, 0, 1) : 1;
+        double pressureLevel = Double.isFinite(pressure) ? Math.clamp(pressure, 0, 1) : 0.5;
+        return 0.15 + 0.85 * pressureLevel;
     }
 
     public static void draw(BufferedImage page, Point start, Point end, int width) {
@@ -197,9 +198,22 @@ public final class InkPen {
             Object original = previous == null ? page.getRaster().getDataElements(x, y, null) : previous.original();
             edges.put(key, new Edge(mask, tone, original));
         }
+        if (tool == DrawingTool.PENCIL) {
+            tone *= graphiteCoverage(x, y, tone);
+        }
         float coverage = (float) (tone * Long.bitCount(mask) / (GRID * GRID));
         ink.setComposite(AlphaComposite.getInstance(isErasing() ? AlphaComposite.DST_OUT : AlphaComposite.SRC_OVER, coverage));
         ink.fillRect(x, y, 1, 1);
+    }
+
+    private static double graphiteCoverage(int x, int y, double tone) {
+        // Hash page coordinates so adjacent segments share the same paper grain.
+        int hash = x * 0x1f1f1f1f + y * 0x6c8e9cf5;
+        hash = (hash ^ (hash >>> 16)) * 0x85ebca6b;
+        hash ^= hash >>> 13;
+        double grain = (hash & 255) / 255.0;
+        double floor = 0.12 + 0.28 * tone;
+        return floor + (1 - floor) * grain;
     }
 
     private static boolean covered(double u, double v, double du, double dv, double radius, double dr,

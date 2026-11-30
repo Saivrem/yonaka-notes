@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Color;
 import java.awt.Point;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
@@ -41,9 +42,14 @@ class DrawingToolsTest {
             page.setOpacity(70);
             InkColorControlsTest.button(root, "Blue").doClick();
             Point pencil = new Point(20, 20);
-            page.beginStroke(pencil, 1);
-            page.endStroke(pencil);
+            page.dispatchEvent(new MouseEvent(page, MouseEvent.MOUSE_PRESSED, 0, 0, 20, 20, 1, false, MouseEvent.BUTTON1));
+            page.dispatchEvent(new MouseEvent(page, MouseEvent.MOUSE_RELEASED, 0, 0, 20, 20, 1, false, MouseEvent.BUTTON1));
+            int mouseDot = page.page().getRGB(40, 40);
             JMenu edit = root.getJMenuBar().getMenu(1);
+            edit.getItem(0).doClick();
+            page.beginStroke(pencil, 0.5);
+            page.endStroke(pencil);
+            assertEquals(mouseDot, page.page().getRGB(40, 40));
             edit.getItem(0).doClick();
             assertEquals(0, page.page().getRGB(40, 40));
             assertEquals(0xff404000, page.page().getRGB(80, 80));

@@ -2,6 +2,12 @@
   "id": "ru-RU",
   "name": "Русский",
   "messages": {
+    "worksheet.menu": "Прописи",
+    "worksheet.hiragana": "Хирагана",
+    "worksheet.katakana": "Катакана",
+    "worksheet.kanji": "Кандзи",
+    "worksheet.grid": "Пустая сетка",
+    "worksheet.export": "Сохранить шаблон как PNG…",
     "settings.notebooks": "Тетради",
     "settings.unavailable": "Папка тетрадей недоступна. Выберите другое место для сохранения.",
     "settings.folder": "Папка тетрадей",

@@ -12,6 +12,7 @@ import subprocess
 # Keep each downloaded artifact in its own directory. The platform JARs
 # share a filename, but contain different native Stylus libraries.
 PACKAGES = (
+    ("YonakaNotes-worksheets", "worksheets", ".zip"),
     ("YonakaNotes-macOS-arm64-dmg", "macos-arm64", ".dmg"),
     ("YonakaNotes-linux-x64", "linux-x64", ".deb"),
     ("YonakaNotes-linux-x64", "linux-x64", ".tar.gz"),

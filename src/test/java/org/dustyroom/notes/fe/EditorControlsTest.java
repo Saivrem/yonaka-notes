@@ -119,6 +119,23 @@ class EditorControlsTest {
         });
     }
 
+    @Test
+    void worksheetPickerAppliesKanaAsUndoableImagePaper() throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+        PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
+        JMenu worksheets = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
+        JMenu kana = (JMenu) worksheets.getItem(0);
+        clickAndWait(page, kana.getItem(0));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("あいうえお ▾", picker.getText());
+            assertEquals(Paper.IMAGE, page.notebook().paper(0));
+            assertTrue(page.undo.isEnabled());
+            page.notebook().close();
+        });
+    }
+
     private void clickAndWait(PageCanvas page, AbstractButton button) throws Exception {
         CountDownLatch changed = new CountDownLatch(1);
         SwingUtilities.invokeAndWait(() -> {

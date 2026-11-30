@@ -23,7 +23,7 @@ Use JDK 25 and run the Gradle wrapper on the target operating system. On Windows
 
 Launch the standalone JAR with `java -jar build/libs/yonaka-notes-0.35.0-all.jar`. Use `packageMacApp`, `packageWindowsApp` or `packageLinuxApp` for an application directory alone. The corresponding `verifyMacApp`, `verifyWindowsApp` and `verifyLinuxApp` tasks exercise catalogs, SQLite, Stylus and a TIFF save/open cycle with the packaged Java runtime. Installer tasks depend on this verification. macOS uses an ad-hoc signature. Creating the MSI requires WiX compatible with the selected JDK; creating the DEB requires dpkg and fakeroot.
 
-GitHub Actions runs the build and native packaging tasks for pull requests and pushes to main. Download the platform-specific installer, portable package (Windows or Linux), or executable JAR from the workflow artifacts. The workflow checks the application icon and project license inside each installer before uploading it.
+GitHub Actions runs the build and native packaging tasks on all three platforms for pull requests and on macOS and Linux for pushes to main. Download the platform-specific installer, portable package (Windows or Linux), or executable JAR from the workflow artifacts. The workflow checks the application icon and project license inside each installer before uploading it.
 
 ## Contribute a translation
 
@@ -31,6 +31,6 @@ To contribute a bundled language, copy `src/main/resources/i18n/en-US.json`, giv
 
 ## GitHub Releases
 
-After all three platform builds pass on a push to main, the release job publishes their tested files under the Gradle version tag (`vMAJOR.MINOR.PATCH`) at that commit. The release includes the macOS ARM64 DMG, Windows x64 MSI and ZIP, Linux x64 DEB and tar.gz, and one executable JAR per platform. Choose the JAR for your OS and architecture to use its bundled Stylus library. Run `sha256sum -c SHA256SUMS` alongside all eight downloaded files to check them.
+After the macOS and Linux builds pass on a push to main, the release job publishes their tested files under the Gradle version tag (`vMAJOR.MINOR.PATCH`) at that commit. The release includes the macOS ARM64 DMG, Linux x64 DEB and tar.gz, and one executable JAR per platform. Choose the JAR for your OS and architecture to use its bundled Stylus library. Run `sha256sum -c SHA256SUMS` alongside all five downloaded files to check them.
 
-Publication starts once [the Windows redistribution decision](https://github.com/Saivrem/yonaka-notes/issues/76) is closed as completed. While it is pending, CI continues uploading workflow artifacts. After resolution, use a main build containing the approved Windows binary. The publisher stages uploads in a draft, verifies the uploaded hashes, and then publishes. A rerun for the same commit can resume an interrupted draft. Already published versions are skipped.
+Windows release packages are disabled pending [the Windows redistribution decision](https://github.com/Saivrem/yonaka-notes/issues/76). The publisher stages uploads in a draft, verifies the uploaded hashes, and then publishes. A rerun for the same commit can resume an interrupted draft. Already published versions are skipped.

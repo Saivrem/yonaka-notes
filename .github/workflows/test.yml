@@ -15,22 +15,24 @@ concurrency:
 
 jobs:
   verify:
-    name: Test and package / ${{ matrix.platform }}
-    runs-on: ${{ matrix.os }}
+    name: Test and package / ${{ matrix.target.platform }}
+    runs-on: ${{ matrix.target.os }}
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
-        include:
+        event: ["${{ github.event_name }}"]
+        target:
           - os: macos-15
             platform: macos
             arch: aarch64
             tasks: packageDmg
             artifact: YonakaNotes-macOS-arm64-dmg
             packages: build/packages/mac/dmg/*.dmg
-          - os: windows-2022
+          - &windows
+            os: windows-2022
             platform: windows
             arch: x64
             tasks: packageMsi packageWindowsZip
@@ -46,13 +48,16 @@ jobs:
             packages: |
               build/packages/linux/deb/*.deb
               build/packages/linux/*.tar.gz
+        exclude:
+          - event: push
+            target: *windows
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
-          architecture: ${{ matrix.arch }}
+          architecture: ${{ matrix.target.arch }}
       - uses: gradle/actions/setup-gradle@v5
       - name: Read release version
         id: version
@@ -81,9 +86,9 @@ jobs:
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
-            xvfb-run -a bash ./gradlew --no-daemon clean build ${{ matrix.tasks }}
+            xvfb-run -a bash ./gradlew --no-daemon clean build ${{ matrix.target.tasks }}
           else
-            bash ./gradlew --no-daemon clean build ${{ matrix.tasks }}
+            bash ./gradlew --no-daemon clean build ${{ matrix.target.tasks }}
           fi
       - name: Check icon and license inside DMG
         if: runner.os == 'macOS'
@@ -154,14 +159,14 @@ jobs:
       - name: Upload native packages
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.packages }}
+          name: ${{ matrix.target.artifact }}
+          path: ${{ matrix.target.packages }}
           if-no-files-found: error
           retention-days: 14
       - name: Upload runnable JAR
         uses: actions/upload-artifact@v4
         with:
-          name: yonaka-notes-jar-${{ matrix.platform }}
+          name: yonaka-notes-jar-${{ matrix.target.platform }}
           path: build/libs/*-all.jar
           if-no-files-found: error
           retention-days: 14
@@ -169,7 +174,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports-${{ matrix.platform }}
+          name: test-reports-${{ matrix.target.platform }}
           path: |
             build/reports/tests/test/
             build/test-results/test/
@@ -183,34 +188,18 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
-      issues: read
       actions: read
     concurrency:
       group: release-${{ needs.verify.outputs.version }}
       cancel-in-progress: false
     steps:
-      - name: Check Windows redistribution decision
-        id: eligibility
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          closed_at=$(gh api "repos/$GITHUB_REPOSITORY/issues/76" --jq 'if .state == "closed" and .state_reason == "completed" then .closed_at else "" end')
-          created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
-          if [[ -n "$closed_at" && "$closed_at" < "$created_at" ]]; then
-            echo "decision=ready" >> "$GITHUB_OUTPUT"
-          else
-            echo "Publication requires a main build started after #76 was completed." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - uses: actions/checkout@v4
-        if: steps.eligibility.outputs.decision == 'ready'
       - name: Download tested packages and platform JARs
-        if: steps.eligibility.outputs.decision == 'ready'
         uses: actions/download-artifact@v4
         with:
           pattern: '{YonakaNotes-*,yonaka-notes-jar-*}'
           path: release-input
       - name: Publish tested binaries
-        if: steps.eligibility.outputs.decision == 'ready'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.verify.outputs.version }}

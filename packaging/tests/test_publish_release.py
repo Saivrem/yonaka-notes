@@ -31,17 +31,17 @@ class ReleaseTest(unittest.TestCase):
     def publish(self):
         release.publish("owner/repo", COMMIT, VERSION, self.source, self.output)
 
-    def test_manifest_covers_all_eight_packages(self):
+    def test_manifest_covers_all_five_packages(self):
         assets = release.prepare_assets(self.source, self.output, VERSION)
-        self.assertEqual(9, len(assets))
+        self.assertEqual(6, len(assets))
         lines = assets[-1].read_text().splitlines()
-        self.assertEqual(8, len(lines))
+        self.assertEqual(5, len(lines))
         for path, line in zip(assets, lines):
             self.assertEqual(f"{release.checksum(path)}  {path.name}", line)
 
     def test_platform_jars_keep_their_native_payload(self):
         release.prepare_assets(self.source, self.output, VERSION)
-        for platform in ["macos-arm64", "windows-x64", "linux-x64"]:
+        for platform in ["macos-arm64", "linux-x64"]:
             jar = self.output / f"YonakaNotes-{VERSION}-{platform}.jar"
             self.assertEqual(platform.encode(), jar.read_bytes())
 

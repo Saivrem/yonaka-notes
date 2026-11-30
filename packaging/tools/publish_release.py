@@ -9,16 +9,13 @@ import shutil
 import subprocess
 
 
-# Keep each downloaded artifact in its own directory. All three source JARs
+# Keep each downloaded artifact in its own directory. The platform JARs
 # share a filename, but contain different native Stylus libraries.
 PACKAGES = (
     ("YonakaNotes-macOS-arm64-dmg", "macos-arm64", ".dmg"),
-    ("YonakaNotes-windows-x64", "windows-x64", ".msi"),
-    ("YonakaNotes-windows-x64", "windows-x64", ".zip"),
     ("YonakaNotes-linux-x64", "linux-x64", ".deb"),
     ("YonakaNotes-linux-x64", "linux-x64", ".tar.gz"),
     ("yonaka-notes-jar-macos", "macos-arm64", ".jar"),
-    ("yonaka-notes-jar-windows", "windows-x64", ".jar"),
     ("yonaka-notes-jar-linux", "linux-x64", ".jar"),
 )
 

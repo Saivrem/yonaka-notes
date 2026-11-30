@@ -170,6 +170,7 @@
     "ink.tool": "Drawing tool: %1$s",
     "ink.width": "Stroke width",
     "tool.pen": "Pen",
+    "tool.brush": "Ink brush",
     "tool.pencil": "Pencil",
     "tool.highlighter": "Highlighter",
     "tool.eraser": "Eraser",

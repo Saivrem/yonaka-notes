@@ -17,6 +17,48 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DrawingToolsTest {
     @Test
+    void brushPreservesPressureEndingsThroughUndoAndTiff(@TempDir Path directory) throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> {
+            NotebookWindow.installEditor(root);
+            PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+            page.setSize(page.getPreferredSize());
+            InkColorControlsTest.button(root, "Ink brush").doClick();
+            InkColorControlsTest.button(root, "Blue").doClick();
+            EditorComponents.find(root, JSlider.class).setValue(8);
+            int blue = page.penColor().getRGB();
+            page.beginStroke(new Point(10, 20), 0);
+            page.continueStroke(new Point(30, 20), 1);
+            page.endStroke(new Point(60, 20));
+            assertEquals(blue, page.page().getRGB(120, 45));
+            page.beginStroke(new Point(10, 40), 1);
+            page.continueStroke(new Point(50, 40), 0);
+            page.endStroke(new Point(60, 40));
+            assertNotEquals(0, page.page().getRGB(120, 80));
+            assertEquals(0, page.page().getRGB(120, 85));
+            page.undo.actionPerformed(null);
+            assertEquals(0, page.page().getRGB(120, 80));
+            assertEquals(blue, page.page().getRGB(120, 45));
+            page.redo.actionPerformed(null);
+            page.dispatchEvent(new MouseEvent(page, MouseEvent.MOUSE_PRESSED, 0, 0, 10, 60, 1, false, MouseEvent.BUTTON1));
+            page.dispatchEvent(new MouseEvent(page, MouseEvent.MOUSE_RELEASED, 0, 0, 60, 60, 1, false, MouseEvent.BUTTON1));
+            for (int x : new int[]{30, 60, 90}) {
+                assertEquals(blue, page.page().getRGB(x, 120));
+                assertEquals(0, page.page().getRGB(x, 123));
+            }
+        });
+        PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+        int[] expected = page.page().getRGB(0, 0, 140, 140, null, 0, 140);
+        Path file = directory.resolve("brush.tif");
+        try (Notebook notebook = page.notebook()) {
+            NotebookDocuments.save(notebook, file, true);
+        }
+        try (Notebook reopened = TiffReader.open(file)) {
+            assertArrayEquals(expected, reopened.page().getRGB(0, 0, 140, 140, null, 0, 140));
+        }
+    }
+
+    @Test
     void highlightsWritingAndUndoesEachToolIndependently(@TempDir Path directory) throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {

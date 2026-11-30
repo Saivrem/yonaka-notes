@@ -79,10 +79,12 @@ class PaperToolsTest {
                     canvas.continueStroke(new Point(176, 32), 1);
                     canvas.endStroke(new Point(224, 32));
 
-                    assertEquals(1, markedHeight(canvas, 40, erasing), 0.01);
-                    double middle = markedHeight(canvas, 120, erasing);
-                    assertTrue(Math.abs(middle - (1 + maxima[i]) / 2.0) <= 0.01);
-                    assertEquals(maxima[i], markedHeight(canvas, 200, erasing), 0.01);
+                    double factor = erasing ? 1.2 : 1;
+                    // The raster samples each edge on an eighth-pixel grid at 2x density.
+                    double tolerance = erasing ? 0.065 : 0.01;
+                    assertEquals(factor, markedHeight(canvas, 40, erasing), tolerance);
+                    assertEquals(factor * (1 + maxima[i]) / 2, markedHeight(canvas, 120, erasing), tolerance);
+                    assertEquals(factor * maxima[i], markedHeight(canvas, 200, erasing), tolerance);
                 }
             }
         });

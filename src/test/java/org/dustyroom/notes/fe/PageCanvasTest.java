@@ -148,6 +148,28 @@ class PageCanvasTest {
     }
 
     @Test
+    void mouseEraserMatchesPreviewAndPreservesPenSize() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            BufferedImage ink = RasterImages.filled(48, 32, Color.BLACK);
+            try (Notebook notebook = new Notebook(ink)) {
+                PageCanvas canvas = new PageCanvas(notebook);
+                canvas.setSize(canvas.getPreferredSize());
+                canvas.selectTool(DrawingTool.ERASER);
+                assertEquals(2.4, canvas.previewWidth(), 1e-9);
+                pointer(canvas, MOUSE_PRESSED, BUTTON1, 8, 16);
+                pointer(canvas, MOUSE_RELEASED, BUTTON1, 40, 16);
+                double erasedWidth = 0;
+                for (int y = 0; y < ink.getHeight(); y++) {
+                    erasedWidth += 1 - (canvas.page().getRGB(24, y) >>> 24) / 255.0;
+                }
+                assertEquals(2.4, erasedWidth, 0.13);
+                canvas.selectTool(DrawingTool.PEN);
+                assertEquals(2, canvas.previewWidth());
+            }
+        });
+    }
+
+    @Test
     void hoveringPreviewsTheZoomedDiameterWithoutEditingInk() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try (Notebook notebook = Notebook.blank(64, 64)) {

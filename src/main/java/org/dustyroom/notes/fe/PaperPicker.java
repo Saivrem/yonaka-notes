@@ -1,7 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Dimension;
-import java.nio.file.Path;
+import org.dustyroom.notes.be.persistence.BackgroundLibrary.Entry;
 import java.util.concurrent.ExecutionException;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
@@ -39,8 +39,9 @@ final class PaperPicker extends JButton {
         JMenu user = UiText.menu("paper.library");
         menu.add(user);
         JMenuItem add = UiText.item("paper.import");
-        add.addActionListener(event -> files.useBackground(library, NotebookFiles.chooseImage(this), true));
+        add.addActionListener(event -> files.importBackground(library, NotebookFiles.chooseImage(this)));
         menu.add(add);
+        menu.add(UiText.item("paper.manage")).addActionListener(event -> BackgroundManager.open(this, library));
         user.add(UiText.item("paper.loading")).setEnabled(false);
         user.getPopupMenu().addPopupMenuListener(new PopupMenuListener() {
             @Override
@@ -104,22 +105,22 @@ final class PaperPicker extends JButton {
     private static void loadBackgrounds(JMenu menu, BackgroundLibrary library, NotebookFiles files) {
         menu.removeAll();
         menu.add(UiText.item("paper.loading")).setEnabled(false);
-        new SwingWorker<List<Path>, Void>() {
+        new SwingWorker<List<Entry>, Void>() {
             @Override
-            protected List<Path> doInBackground() throws Exception {
-                return library.list();
+            protected List<Entry> doInBackground() throws Exception {
+                return library.entries();
             }
 
             @Override
             protected void done() {
                 try {
-                    List<Path> entries = get();
+                    List<Entry> entries = get();
                     menu.removeAll();
-                    for (Path path : entries) {
+                    for (Entry entry : entries) {
                         JMenuItem item = new JMenuItem();
                         item.putClientProperty("html.disable", true);
-                        item.setText(BackgroundLibrary.name(path));
-                        item.addActionListener(event -> files.useBackground(library, path, false));
+                        item.setText(entry.title());
+                        item.addActionListener(event -> files.useBackground(entry));
                         menu.add(item);
                     }
                     if (entries.isEmpty()) {

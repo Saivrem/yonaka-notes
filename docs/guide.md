@@ -62,6 +62,10 @@ Choose **Page → Adjust Image…** to align an image with existing handwriting.
 
 Choose **Import background…** from the background picker to copy an image to the configuration folder’s **backgrounds/** directory and apply it to the current sheet. Its filename without the extension becomes the displayed name. Choose it again under **My backgrounds** in any notebook. Saved TIFF sheets contain both the image and its name, including when opened on another computer.
 
+Open **Manage backgrounds…** in the background picker to browse the library without applying a sheet. Select a background in the list, edit its title and description, then choose **Save**. Import adds an image to the library and Remove asks for confirmation. Changes to the library leave saved notebooks intact.
+
+The library stores each image alongside a UTF-8 Java properties file, for example `kana.png` and `kana.png.properties`, with `title` and `description` fields. Keep the pair together when copying or importing a background. Older images use their filename as the title until you edit them.
+
 ## Appearance and language
 
 Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.

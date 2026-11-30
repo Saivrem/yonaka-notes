@@ -32,7 +32,11 @@ public final class RecentNotebooks {
     }
 
     public static RecentNotebooks local() {
-        return new RecentNotebooks(PaperStore.localDatabase().resolveSibling("home.sqlite3"));
+        return new RecentNotebooks(databaseBeside(PaperStore.localDatabase()));
+    }
+
+    static Path databaseBeside(Path paper) {
+        return paper.resolveSibling("home.sqlite3");
     }
 
     public record FileStamp(Object key, FileTime modified, long size) {

@@ -19,6 +19,8 @@ import java.nio.file.Files;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.Locale;
@@ -266,7 +268,7 @@ final class NotebookFiles extends JMenu {
         }
 
         Path path = chooser.getSelectedFile().toPath();
-        return save ? confirmDestination(parent, path, "tif", "tiff") : path;
+        return save ? withExtension(path, "tif", "tiff") : path;
     }
 
     static Path chooseTemplate(Component parent) {
@@ -278,21 +280,28 @@ final class NotebookFiles extends JMenu {
         if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
-        return confirmDestination(parent, chooser.getSelectedFile().toPath(), "png");
+        return withExtension(chooser.getSelectedFile().toPath(), "png");
     }
 
-    private static Path confirmDestination(Component parent, Path path, String... extensions) {
+    static Path withExtension(Path path, String... extensions) {
         String name = path.getFileName().toString();
         String lower = name.toLowerCase(Locale.ROOT);
         if (Arrays.stream(extensions).noneMatch(extension -> lower.endsWith("." + extension))) {
             path = path.resolveSibling(name + "." + extensions[0]);
         }
-        if (Files.exists(path) && JOptionPane.showConfirmDialog(parent,
-                I18n.text("file.replace", path.getFileName()), I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION)
-                != JOptionPane.YES_OPTION) {
-            return null;
-        }
         return path;
+    }
+
+    private void confirmDestination(Path path, Consumer<Path> approved) {
+        if (path == null) {
+            return;
+        }
+        run("op.save", path, () -> Files.notExists(path), absent -> handleCommand(() -> {
+            if (absent || JOptionPane.showConfirmDialog(page, I18n.text("file.replace", path.getFileName()),
+                    I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                approved.accept(path);
+            }
+        }));
     }
 
     static Path chooseImage(Component parent) {
@@ -342,10 +351,10 @@ final class NotebookFiles extends JMenu {
 
     void exportTemplate(Path path) {
         if (path != null && isEnabled()) {
-            run("op.save", path, () -> {
-                Worksheet.KANJI.export(path);
-                return path;
-            }, ignored -> {});
+            confirmDestination(path, target -> run("op.save", target, () -> {
+                Worksheet.KANJI.export(target);
+                return target;
+            }, ignored -> {}));
         }
     }
 
@@ -531,7 +540,7 @@ final class NotebookFiles extends JMenu {
                 if (folder == null) {
                     showError.accept(I18n.text("settings.unavailable"));
                 }
-                saveTo(chooseFile(page, true, folder), afterSave, copy);
+                confirmDestination(chooseFile(page, true, folder), target -> saveTo(target, afterSave, copy));
             }));
             return;
         }
@@ -547,24 +556,28 @@ final class NotebookFiles extends JMenu {
         run("op.save", target, () -> {
             checkDocumentPath(target);
             NotebookDocuments.save(notebook, target, copy);
-            String positionWarning = null;
+            List<String> warnings = new ArrayList<>();
             try {
                 recent.savePage(notebook.id(), notebook.currentIndex());
             } catch (IOException failure) {
-                positionWarning = I18n.text("file.positionFailure", target.getFileName(), failure.getMessage());
+                warnings.add(I18n.text("file.positionFailure", target.getFileName(), failure.getMessage()));
             }
             if (draft != null) {
-                draft.discard();
+                try {
+                    draft.discard();
+                } catch (IOException failure) {
+                    warnings.add(I18n.text("file.draftCleanupFailure", target.getFileName(), failure.getMessage()));
+                }
             }
-            return positionWarning;
-        }, positionWarning -> {
+            return warnings;
+        }, warnings -> {
             checkpoint.stop();
             hasDraft = false;
             boolean newPath = !target.equals(currentPath);
             currentPath = target;
             firePropertyChange(newPath ? "documentOpened" : "documentSaved", null, new Document(target, notebook.id()));
-            if (positionWarning != null) {
-                showError.accept(positionWarning);
+            if (!warnings.isEmpty()) {
+                showError.accept(String.join("\n", warnings));
             }
             if (afterSave != null) {
                 afterSave.run();

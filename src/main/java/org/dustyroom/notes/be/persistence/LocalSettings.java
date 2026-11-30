@@ -18,7 +18,7 @@ public final class LocalSettings {
     private LocalSettings() {}
 
     public static void reset(Path paper, Preferences settings) throws IOException, BackingStoreException {
-        Path recent = paper.resolveSibling("home.sqlite3");
+        Path recent = RecentNotebooks.databaseBeside(paper);
         Map<String, String> previous = new HashMap<>();
         for (String key : settings.keys()) {
             previous.put(key, settings.get(key, ""));

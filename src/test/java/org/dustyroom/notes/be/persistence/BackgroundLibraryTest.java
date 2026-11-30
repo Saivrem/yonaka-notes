@@ -20,6 +20,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BackgroundLibraryTest {
     @Test
+    void skipsOnlyUnreadableMetadataWhenListing(@TempDir Path directory) throws Exception {
+        BackgroundLibrary library = new BackgroundLibrary(directory);
+        Path good = Files.createFile(directory.resolve("good.png"));
+        Path broken = Files.createFile(directory.resolve("broken.png"));
+        Path metadata = directory.resolve("broken.png.properties");
+        Files.writeString(metadata, "title=\\uZZZZ");
+
+        assertEquals(List.of(new Entry(good, "good", "")), library.entries());
+        assertThrows(IOException.class, () -> BackgroundLibrary.details(broken));
+        assertEquals("title=\\uZZZZ", Files.readString(metadata));
+    }
+
+    @Test
     void importsOnceAndKeepsBothImageAndUnicodeNameInTiff(@TempDir Path directory) throws Exception {
         BackgroundLibrary library = new BackgroundLibrary(directory.resolve("backgrounds"));
         assertTrue(library.list().isEmpty());

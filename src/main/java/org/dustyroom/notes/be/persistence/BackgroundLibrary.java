@@ -69,7 +69,12 @@ public record BackgroundLibrary(Path directory) {
     public List<Entry> entries() throws IOException {
         List<Entry> items = new ArrayList<>();
         for (Path file : list()) {
-            items.add(details(file));
+            try {
+                items.add(details(file));
+            } catch (IOException failure) {
+                System.getLogger(BackgroundLibrary.class.getName()).log(System.Logger.Level.WARNING,
+                        "Could not read background metadata for " + file, failure);
+            }
         }
         items.sort(Comparator.comparing(Entry::title, String.CASE_INSENSITIVE_ORDER));
         return items;

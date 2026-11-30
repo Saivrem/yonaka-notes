@@ -30,6 +30,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EditorControlsTest {
     @Test
+    void exportsTemplateAfterCheckingTheDestination(@TempDir Path directory) throws Exception {
+        Path target = NotebookFiles.withExtension(directory.resolve("practice"), "png");
+        assertEquals(directory.resolve("practice.png"), target);
+        Path tiff = directory.resolve("notebook.TIFF");
+        assertEquals(tiff, NotebookFiles.withExtension(tiff, "tif", "tiff"));
+        CountDownLatch exported = new CountDownLatch(2);
+        SwingUtilities.invokeAndWait(() -> {
+            NotebookFiles files = NotebookWindow.installEditor(new JRootPane());
+            files.addPropertyChangeListener("enabled", event -> {
+                if (files.isEnabled()) {
+                    exported.countDown();
+                }
+            });
+            files.exportTemplate(target);
+            assertFalse(files.isEnabled());
+        });
+        assertTrue(exported.await(5, TimeUnit.SECONDS));
+        assertNotNull(ImageIO.read(target.toFile()));
+    }
+
+    @Test
     void historyAndZoomMatchTheToolButtonHeight() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();

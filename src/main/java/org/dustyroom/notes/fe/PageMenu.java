@@ -20,7 +20,7 @@ final class PageMenu extends JMenu {
         EnumMap<Paper, JRadioButtonMenuItem> styles = new EnumMap<>(Paper.class);
         ButtonGroup group = new ButtonGroup();
         for (Paper style : Paper.values()) {
-            JRadioButtonMenuItem item = UiText.radioItem("paper." + style.name().toLowerCase(java.util.Locale.ROOT));
+            JRadioButtonMenuItem item = UiText.radioItem(PaperPicker.key(style));
             styles.put(style, item);
             group.add(item);
             paper.add(item);

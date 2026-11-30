@@ -112,6 +112,7 @@
     "file.tiff": "TIFF images (*.tif, *.tiff)",
     "file.unsupported": "Unsupported image format",
     "file.interrupted": "File operation interrupted.",
+    "file.draftCleanupFailure": "Saved %s. Could not remove the recovery draft. %s",
     "file.positionFailure": "Saved %s, but could not remember the current page. %s",
     "file.failure": "Could not %1$s %2$s. %3$s",
     "file.notebook": "notebook",

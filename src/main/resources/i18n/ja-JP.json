@@ -112,6 +112,7 @@
     "file.tiff": "TIFF 画像 (*.tif, *.tiff)",
     "file.unsupported": "未対応の画像形式です",
     "file.interrupted": "ファイル操作が中断されました。",
+    "file.draftCleanupFailure": "%s を保存しました。復元用の下書きを削除できませんでした。%s",
     "file.positionFailure": "%s を保存しましたが、現在のページを記録できませんでした。%s",
     "file.failure": "%2$s の操作（%1$s）に失敗しました。%3$s",
     "file.notebook": "ノート",

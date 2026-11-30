@@ -157,7 +157,7 @@ final class PaperPicker extends JButton {
         return new Dimension(size.width, EditorButton.TOOL_HEIGHT);
     }
 
-    private static String key(Paper paper) {
+    static String key(Paper paper) {
         return "paper." + paper.name().toLowerCase(Locale.ROOT);
     }
 }

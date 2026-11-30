@@ -53,7 +53,8 @@ public final class InkPen {
         return switch (tool) {
             case PENCIL -> Math.max(1, size / 2.0);
             case HIGHLIGHTER -> Math.min(MAX_WIDTH / 2, size * 4);
-            default -> diameter(size, pressure);
+            case ERASER -> Math.min(MAX_WIDTH, 1.2 * diameter(size, pressure));
+            case PEN -> diameter(size, pressure);
         };
     }
 

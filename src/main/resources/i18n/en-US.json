@@ -2,7 +2,9 @@
   "id": "en-US",
   "name": "English",
   "messages": {
-    "template.menu": "Paper templates",
+    "worksheet.languages": "Languages",
+    "worksheet.music": "Music",
+    "worksheet.other": "Other",
     "template.manuscript": "Manuscript paper",
     "template.tablature": "Guitar tablature",
     "template.isometric": "Isometric dots",

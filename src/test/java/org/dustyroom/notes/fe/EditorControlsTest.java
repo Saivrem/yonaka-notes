@@ -129,7 +129,8 @@ class EditorControlsTest {
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
         JMenu worksheets = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
-        JMenu kana = (JMenu) worksheets.getItem(0);
+        JMenu languages = (JMenu) worksheets.getItem(0);
+        JMenu kana = (JMenu) languages.getItem(0);
         clickAndWait(page, kana.getItem(0));
         SwingUtilities.invokeAndWait(() -> {
             assertEquals("あいうえお ▾", picker.getText());
@@ -145,8 +146,16 @@ class EditorControlsTest {
         SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
-        JMenu toolbar = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Paper templates");
-        JMenu pageMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Paper templates");
+        JMenu toolbar = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
+        JMenu pageMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Worksheets");
+        SwingUtilities.invokeAndWait(() -> {
+            for (JMenu worksheets : List.of(toolbar, pageMenu)) {
+                assertEquals(3, worksheets.getItemCount());
+                assertSubmenu(worksheets, 0, "Languages", "Hiragana", "Katakana", "Kanji");
+                assertSubmenu(worksheets, 1, "Music", "Manuscript paper", "Guitar tablature");
+                assertSubmenu(worksheets, 2, "Other", "Isometric dots", "Cornell notes");
+            }
+        });
         List<String> labels = List.of("Cornell notes", "Isometric dots", "Guitar tablature", "Manuscript paper");
         for (String label : labels) {
             assertNotNull(InkColorControlsTest.button(toolbar, label));
@@ -175,6 +184,15 @@ class EditorControlsTest {
             assertEquals("Manuscript paper", reopened.paperName(0));
             assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(220, 88));
             assertEquals(0, reopened.readOriginal(0).getRGB(220, 88));
+        }
+    }
+
+    private static void assertSubmenu(JMenu parent, int index, String title, String... items) {
+        JMenu submenu = assertInstanceOf(JMenu.class, parent.getItem(index));
+        assertEquals(title, submenu.getText());
+        assertEquals(items.length, submenu.getItemCount());
+        for (int i = 0; i < items.length; i++) {
+            assertEquals(items[i], submenu.getItem(i).getText());
         }
     }
 

@@ -35,7 +35,6 @@ final class PaperPicker extends JButton {
             choices.put(paper, item);
         }
         menu.addSeparator();
-        menu.add(templates(files));
         menu.add(worksheets(files));
         JMenu user = UiText.menu("paper.library");
         menu.add(user);
@@ -83,9 +82,9 @@ final class PaperPicker extends JButton {
         refresh.run();
     }
 
-    static JMenu templates(NotebookFiles files) {
-        JMenu menu = UiText.menu("template.menu");
-        for (String name : List.of("manuscript", "tablature", "isometric", "cornell")) {
+    private static JMenu templates(String key, NotebookFiles files, String... names) {
+        JMenu menu = UiText.menu(key);
+        for (String name : names) {
             JMenuItem item = UiText.item("template." + name);
             item.addActionListener(event -> files.useWorksheet(new Worksheet(name + ".png", item.getText())));
             menu.add(item);
@@ -95,12 +94,16 @@ final class PaperPicker extends JButton {
 
     static JMenu worksheets(NotebookFiles files) {
         JMenu menu = UiText.menu("worksheet.menu");
-        menu.add(kana("worksheet.hiragana", Worksheet.HIRAGANA, files));
-        menu.add(kana("worksheet.katakana", Worksheet.KATAKANA, files));
+        JMenu languages = UiText.menu("worksheet.languages");
+        languages.add(kana("worksheet.hiragana", Worksheet.HIRAGANA, files));
+        languages.add(kana("worksheet.katakana", Worksheet.KATAKANA, files));
         JMenu kanji = UiText.menu("worksheet.kanji");
         kanji.add(UiText.item("worksheet.grid")).addActionListener(event -> files.useWorksheet(Worksheet.KANJI));
         kanji.add(UiText.item("worksheet.export")).addActionListener(event -> files.exportTemplate(NotebookFiles.chooseTemplate(files)));
-        menu.add(kanji);
+        languages.add(kanji);
+        menu.add(languages);
+        menu.add(templates("worksheet.music", files, "manuscript", "tablature"));
+        menu.add(templates("worksheet.other", files, "isometric", "cornell"));
         return menu;
     }
 

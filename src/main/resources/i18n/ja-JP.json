@@ -2,6 +2,12 @@
   "id": "ja-JP",
   "name": "日本語",
   "messages": {
+    "worksheet.menu": "練習用紙",
+    "worksheet.hiragana": "ひらがな",
+    "worksheet.katakana": "カタカナ",
+    "worksheet.kanji": "漢字",
+    "worksheet.grid": "空の練習マス",
+    "worksheet.export": "ひな形を PNG で保存…",
     "settings.notebooks": "ノート",
     "settings.unavailable": "ノートのフォルダーを利用できません。別の保存先を選択してください。",
     "settings.folder": "ノートのフォルダー",

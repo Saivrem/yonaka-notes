@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.Locale;
 import java.util.UUID;
@@ -31,6 +32,7 @@ import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.io.Worksheet;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
@@ -264,17 +266,31 @@ final class NotebookFiles extends JMenu {
         }
 
         Path path = chooser.getSelectedFile().toPath();
-        if (save) {
-            String name = path.getFileName().toString();
-            String lower = name.toLowerCase(Locale.ROOT);
-            if (!lower.endsWith(".tif") && !lower.endsWith(".tiff")) {
-                path = path.resolveSibling(name + ".tif");
-            }
-            if (Files.exists(path) && JOptionPane.showConfirmDialog(parent,
-                    I18n.text("file.replace", path.getFileName()), I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION)
-                    != JOptionPane.YES_OPTION) {
-                return null;
-            }
+        return save ? confirmDestination(parent, path, "tif", "tiff") : path;
+    }
+
+    static Path chooseTemplate(Component parent) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(I18n.text("worksheet.export"));
+        chooser.setFileFilter(new FileNameExtensionFilter("PNG", "png"));
+        chooser.setAcceptAllFileFilterUsed(false);
+        chooser.setSelectedFile(Path.of(Worksheet.KANJI.filename()).toFile());
+        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        return confirmDestination(parent, chooser.getSelectedFile().toPath(), "png");
+    }
+
+    private static Path confirmDestination(Component parent, Path path, String... extensions) {
+        String name = path.getFileName().toString();
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (Arrays.stream(extensions).noneMatch(extension -> lower.endsWith("." + extension))) {
+            path = path.resolveSibling(name + "." + extensions[0]);
+        }
+        if (Files.exists(path) && JOptionPane.showConfirmDialog(parent,
+                I18n.text("file.replace", path.getFileName()), I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION)
+                != JOptionPane.YES_OPTION) {
+            return null;
         }
         return path;
     }
@@ -289,23 +305,37 @@ final class NotebookFiles extends JMenu {
         if (path == null || !isEnabled()) {
             return;
         }
+        applyBackground(path, BackgroundLibrary.name(path),
+                () -> importing ? library.importImage(path) : BackgroundLibrary.read(path));
+    }
+
+    void importPaper(Path path) {
+        if (path != null && isEnabled()) {
+            applyBackground(path, null, () -> BackgroundLibrary.read(path));
+        }
+    }
+
+    void useWorksheet(Worksheet sheet) {
+        if (isEnabled()) {
+            applyBackground(Path.of(sheet.filename()), sheet.label(), sheet::read);
+        }
+    }
+
+    private void applyBackground(Path path, String name, Callable<BufferedImage> load) {
         Notebook notebook = page.notebook();
         run("op.image", path, () -> {
-            BufferedImage image = importing ? library.importImage(path) : BackgroundLibrary.read(path);
-            notebook.fitImagePaper(image, BackgroundLibrary.name(path));
+            notebook.fitImagePaper(load.call(), name);
             return notebook;
         }, page::showNotebook);
     }
 
-    void importPaper(Path path) {
-        if (path == null || !isEnabled()) {
-            return;
+    void exportTemplate(Path path) {
+        if (path != null && isEnabled()) {
+            run("op.save", path, () -> {
+                Worksheet.KANJI.export(path);
+                return path;
+            }, ignored -> {});
         }
-        Notebook notebook = page.notebook();
-        run("op.image", path, () -> {
-            notebook.fitImagePaper(BackgroundLibrary.read(path));
-            return notebook;
-        }, page::showNotebook);
     }
 
     void adjustImage() {

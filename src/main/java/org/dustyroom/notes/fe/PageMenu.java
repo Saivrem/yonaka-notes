@@ -35,6 +35,7 @@ final class PageMenu extends JMenu {
                 }
             });
         }
+        paper.add(PaperPicker.worksheets(files));
         JMenuItem adjust = add(UiText.item("page.adjust"));
         adjust.addActionListener(event -> files.adjustImage());
         JMenuItem apply = add(UiText.item("page.apply"));

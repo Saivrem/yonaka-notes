@@ -31,11 +31,11 @@ class ReleaseTest(unittest.TestCase):
     def publish(self):
         release.publish("owner/repo", COMMIT, VERSION, self.source, self.output)
 
-    def test_manifest_covers_all_five_packages(self):
+    def test_manifest_covers_packages_and_worksheets(self):
         assets = release.prepare_assets(self.source, self.output, VERSION)
-        self.assertEqual(6, len(assets))
+        self.assertEqual(7, len(assets))
         lines = assets[-1].read_text().splitlines()
-        self.assertEqual(5, len(lines))
+        self.assertEqual(6, len(lines))
         for path, line in zip(assets, lines):
             self.assertEqual(f"{release.checksum(path)}  {path.name}", line)
 

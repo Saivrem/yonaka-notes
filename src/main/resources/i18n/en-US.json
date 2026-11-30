@@ -2,6 +2,12 @@
   "id": "en-US",
   "name": "English",
   "messages": {
+    "worksheet.menu": "Worksheets",
+    "worksheet.hiragana": "Hiragana",
+    "worksheet.katakana": "Katakana",
+    "worksheet.kanji": "Kanji",
+    "worksheet.grid": "Blank practice grid",
+    "worksheet.export": "Save template as PNG…",
     "settings.notebooks": "Notebooks",
     "settings.unavailable": "The notebook folder is unavailable. Choose another location to save.",
     "settings.folder": "Notebook folder",

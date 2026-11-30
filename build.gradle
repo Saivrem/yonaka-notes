@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.36.0'
+version = '0.37.0'
 
 tasks.register('printVersion') {
     doLast { println project.version }
@@ -84,6 +84,13 @@ tasks.named('processResources') {
         expand(releaseVersion: project.version.toString())
     }
 }
+
+def worksheetZip = tasks.register('worksheetZip', Zip) {
+    archiveBaseName = 'YonakaNotes-worksheets'
+    destinationDirectory = layout.buildDirectory.dir('worksheets')
+    from('src/main/resources/worksheets') { include '*.png' }
+}
+tasks.named('assemble') { dependsOn worksheetZip }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 apply from: 'gradle/local-packages.gradle'

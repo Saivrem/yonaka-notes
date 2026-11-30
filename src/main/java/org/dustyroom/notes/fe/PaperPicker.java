@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.swing.*;
 import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.Worksheet;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -34,6 +35,7 @@ final class PaperPicker extends JButton {
             choices.put(paper, item);
         }
         menu.addSeparator();
+        menu.add(worksheets(files));
         JMenu user = UiText.menu("paper.library");
         menu.add(user);
         JMenuItem add = UiText.item("paper.import");
@@ -78,6 +80,25 @@ final class PaperPicker extends JButton {
         page.addPropertyChangeListener("page", event -> refresh.run());
         files.addPropertyChangeListener("enabled", event -> setEnabled(files.isEnabled()));
         refresh.run();
+    }
+
+    static JMenu worksheets(NotebookFiles files) {
+        JMenu menu = UiText.menu("worksheet.menu");
+        menu.add(kana("worksheet.hiragana", Worksheet.HIRAGANA, files));
+        menu.add(kana("worksheet.katakana", Worksheet.KATAKANA, files));
+        JMenu kanji = UiText.menu("worksheet.kanji");
+        kanji.add(UiText.item("worksheet.grid")).addActionListener(event -> files.useWorksheet(Worksheet.KANJI));
+        kanji.add(UiText.item("worksheet.export")).addActionListener(event -> files.exportTemplate(NotebookFiles.chooseTemplate(files)));
+        menu.add(kanji);
+        return menu;
+    }
+
+    private static JMenu kana(String key, List<Worksheet> sheets, NotebookFiles files) {
+        JMenu menu = UiText.menu(key);
+        for (Worksheet sheet : sheets) {
+            menu.add(new JMenuItem(sheet.label())).addActionListener(event -> files.useWorksheet(sheet));
+        }
+        return menu;
     }
 
     private static void loadBackgrounds(JMenu menu, BackgroundLibrary library, NotebookFiles files) {

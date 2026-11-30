@@ -28,3 +28,9 @@ GitHub Actions runs the build and native packaging tasks for pull requests and p
 ## Contribute a translation
 
 To contribute a bundled language, copy `src/main/resources/i18n/en-US.json`, give it a regional language ID and matching filename, and translate its display name and messages. Gradle generates the catalog index during resource processing.
+
+## GitHub Releases
+
+After all three platform builds pass on a push to main, the release job publishes their tested files under the Gradle version tag (`vMAJOR.MINOR.PATCH`) at that commit. The release includes the macOS ARM64 DMG, Windows x64 MSI and ZIP, Linux x64 DEB and tar.gz, and one executable JAR per platform. Choose the JAR for your OS and architecture to use its bundled Stylus library. Run `sha256sum -c SHA256SUMS` alongside all eight downloaded files to check them.
+
+Publication starts once [the Windows redistribution decision](https://github.com/Saivrem/yonaka-notes/issues/76) is closed as completed. While it is pending, CI continues uploading workflow artifacts. After resolution, use a main build containing the approved Windows binary. The publisher stages uploads in a draft, verifies the uploaded hashes, and then publishes. A rerun for the same commit can resume an interrupted draft. Already published versions are skipped.

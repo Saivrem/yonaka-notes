@@ -19,6 +19,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.be.models.DrawingTool;
 import org.dustyroom.notes.be.models.Paper;
 import org.junit.jupiter.api.Test;
@@ -134,6 +137,45 @@ class EditorControlsTest {
             assertTrue(page.undo.isEnabled());
             page.notebook().close();
         });
+    }
+
+    @Test
+    void paperTemplatesCanBeAppliedFromEitherMenuAndSavedWithInk(@TempDir Path directory) throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+        PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
+        JMenu toolbar = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Paper templates");
+        JMenu pageMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Paper templates");
+        List<String> labels = List.of("Cornell notes", "Isometric dots", "Guitar tablature", "Manuscript paper");
+        for (String label : labels) {
+            assertNotNull(InkColorControlsTest.button(toolbar, label));
+            assertNotNull(InkColorControlsTest.button(pageMenu, label));
+            JMenu menu = label.equals("Manuscript paper") ? pageMenu : toolbar;
+            clickAndWait(page, InkColorControlsTest.button(menu, label));
+            assertEquals(label, page.notebook().paperName(0));
+            BufferedImage original = page.notebook().readOriginal(0);
+            assertEquals(960, original.getWidth());
+            assertEquals(1280, original.getHeight());
+            assertEquals(0, original.getRGB(0, 0));
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            page.setSize(page.getPreferredSize());
+            page.beginStroke(new Point(100, 44), 1);
+            page.endStroke(new Point(120, 44));
+        });
+        Path file = directory.resolve("music.tif");
+        try (Notebook notebook = page.notebook()) {
+            NotebookDocuments.save(notebook, file, true);
+        }
+        BufferedImage composite = ImageIO.read(file.toFile());
+        assertEquals(Color.BLACK.getRGB(), composite.getRGB(220, 88));
+        assertNotEquals(Color.WHITE.getRGB(), composite.getRGB(200, 82));
+        try (Notebook reopened = TiffReader.open(file)) {
+            assertEquals("Manuscript paper", reopened.paperName(0));
+            assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(220, 88));
+            assertEquals(0, reopened.readOriginal(0).getRGB(220, 88));
+        }
     }
 
     private void clickAndWait(PageCanvas page, AbstractButton button) throws Exception {

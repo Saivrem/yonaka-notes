@@ -2,6 +2,11 @@
   "id": "ja-JP",
   "name": "日本語",
   "messages": {
+    "template.menu": "用紙テンプレート",
+    "template.manuscript": "五線譜",
+    "template.tablature": "ギター用タブ譜",
+    "template.isometric": "等角ドット方眼",
+    "template.cornell": "コーネル式ノート",
     "worksheet.menu": "練習用紙",
     "worksheet.hiragana": "ひらがな",
     "worksheet.katakana": "カタカナ",

@@ -35,6 +35,7 @@ final class PaperPicker extends JButton {
             choices.put(paper, item);
         }
         menu.addSeparator();
+        menu.add(templates(files));
         menu.add(worksheets(files));
         JMenu user = UiText.menu("paper.library");
         menu.add(user);
@@ -80,6 +81,16 @@ final class PaperPicker extends JButton {
         page.addPropertyChangeListener("page", event -> refresh.run());
         files.addPropertyChangeListener("enabled", event -> setEnabled(files.isEnabled()));
         refresh.run();
+    }
+
+    static JMenu templates(NotebookFiles files) {
+        JMenu menu = UiText.menu("template.menu");
+        for (String name : List.of("manuscript", "tablature", "isometric", "cornell")) {
+            JMenuItem item = UiText.item("template." + name);
+            item.addActionListener(event -> files.useWorksheet(new Worksheet(name + ".png", item.getText())));
+            menu.add(item);
+        }
+        return menu;
     }
 
     static JMenu worksheets(NotebookFiles files) {

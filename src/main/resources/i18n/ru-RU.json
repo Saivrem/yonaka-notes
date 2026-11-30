@@ -2,6 +2,11 @@
   "id": "ru-RU",
   "name": "Русский",
   "messages": {
+    "template.menu": "Шаблоны бумаги",
+    "template.manuscript": "Нотный стан",
+    "template.tablature": "Гитарная табулатура",
+    "template.isometric": "Изометрическая сетка",
+    "template.cornell": "Лист Корнелла",
     "worksheet.menu": "Прописи",
     "worksheet.hiragana": "Хирагана",
     "worksheet.katakana": "Катакана",

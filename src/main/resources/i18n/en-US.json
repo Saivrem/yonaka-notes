@@ -2,6 +2,13 @@
   "id": "en-US",
   "name": "English",
   "messages": {
+    "worksheet.languages": "Languages",
+    "worksheet.music": "Music",
+    "worksheet.other": "Other",
+    "template.manuscript": "Manuscript paper",
+    "template.tablature": "Guitar tablature",
+    "template.isometric": "Isometric dots",
+    "template.cornell": "Cornell notes",
     "worksheet.menu": "Worksheets",
     "worksheet.hiragana": "Hiragana",
     "worksheet.katakana": "Katakana",

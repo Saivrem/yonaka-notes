@@ -19,6 +19,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.be.models.DrawingTool;
 import org.dustyroom.notes.be.models.Paper;
 import org.junit.jupiter.api.Test;
@@ -128,7 +131,8 @@ class EditorControlsTest {
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
         JMenu worksheets = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
-        JMenu kana = (JMenu) worksheets.getItem(0);
+        JMenu languages = (JMenu) worksheets.getItem(0);
+        JMenu kana = (JMenu) languages.getItem(0);
         clickAndWait(page, kana.getItem(0));
         SwingUtilities.invokeAndWait(() -> {
             assertEquals("あいうえお ▾", picker.getText());
@@ -136,6 +140,62 @@ class EditorControlsTest {
             assertTrue(page.undo.isEnabled());
             page.notebook().close();
         });
+    }
+
+    @Test
+    void paperTemplatesCanBeAppliedFromEitherMenuAndSavedWithInk(@TempDir Path directory) throws Exception {
+        JRootPane root = new JRootPane();
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        PageCanvas page = EditorComponents.find(root, PageCanvas.class);
+        PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
+        JMenu toolbar = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
+        JMenu pageMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Worksheets");
+        SwingUtilities.invokeAndWait(() -> {
+            for (JMenu worksheets : List.of(toolbar, pageMenu)) {
+                assertEquals(3, worksheets.getItemCount());
+                assertSubmenu(worksheets, 0, "Languages", "Hiragana", "Katakana", "Kanji");
+                assertSubmenu(worksheets, 1, "Music", "Manuscript paper", "Guitar tablature");
+                assertSubmenu(worksheets, 2, "Other", "Isometric dots", "Cornell notes");
+            }
+        });
+        List<String> labels = List.of("Cornell notes", "Isometric dots", "Guitar tablature", "Manuscript paper");
+        for (String label : labels) {
+            assertNotNull(InkColorControlsTest.button(toolbar, label));
+            assertNotNull(InkColorControlsTest.button(pageMenu, label));
+            JMenu menu = label.equals("Manuscript paper") ? pageMenu : toolbar;
+            clickAndWait(page, InkColorControlsTest.button(menu, label));
+            assertEquals(label, page.notebook().paperName(0));
+            BufferedImage original = page.notebook().readOriginal(0);
+            assertEquals(960, original.getWidth());
+            assertEquals(1280, original.getHeight());
+            assertEquals(0, original.getRGB(0, 0));
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            page.setSize(page.getPreferredSize());
+            page.beginStroke(new Point(100, 44), 1);
+            page.endStroke(new Point(120, 44));
+        });
+        Path file = directory.resolve("music.tif");
+        try (Notebook notebook = page.notebook()) {
+            NotebookDocuments.save(notebook, file, true);
+        }
+        BufferedImage composite = ImageIO.read(file.toFile());
+        assertEquals(Color.BLACK.getRGB(), composite.getRGB(220, 88));
+        assertNotEquals(Color.WHITE.getRGB(), composite.getRGB(200, 82));
+        try (Notebook reopened = TiffReader.open(file)) {
+            assertEquals("Manuscript paper", reopened.paperName(0));
+            assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(220, 88));
+            assertEquals(0, reopened.readOriginal(0).getRGB(220, 88));
+        }
+    }
+
+    private static void assertSubmenu(JMenu parent, int index, String title, String... items) {
+        JMenu submenu = assertInstanceOf(JMenu.class, parent.getItem(index));
+        assertEquals(title, submenu.getText());
+        assertEquals(items.length, submenu.getItemCount());
+        for (int i = 0; i < items.length; i++) {
+            assertEquals(items[i], submenu.getItem(i).getText());
+        }
     }
 
     private void clickAndWait(PageCanvas page, AbstractButton button) throws Exception {

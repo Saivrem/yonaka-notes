@@ -65,7 +65,7 @@ public final class InkPen {
             return Math.max(1, size / 4.0);
         }
         double load = Math.clamp(pressure, 0, 1);
-        return BRUSH_TIP + (size - BRUSH_TIP) * load * load;
+        return BRUSH_TIP + (size - BRUSH_TIP) * load;
     }
 
     public void setSegmentPressure(double from, double to) {

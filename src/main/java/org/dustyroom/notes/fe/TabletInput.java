@@ -10,6 +10,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import org.lecturestudio.stylus.StylusAxesData;
 import org.lecturestudio.stylus.StylusButton;
+import org.lecturestudio.stylus.StylusCursor;
 import org.lecturestudio.stylus.StylusEvent;
 import org.lecturestudio.stylus.StylusListener;
 import org.lecturestudio.stylus.StylusManager;
@@ -95,7 +96,7 @@ final class TabletInput extends WindowAdapter implements StylusListener {
         StylusAxesData axes = event.getAxesData();
         double x = axes.getX();
         double y = axes.getY();
-        double pressure = axes.getPressure();
+        double pressure = event.getCursor() == StylusCursor.MOUSE ? Double.NaN : axes.getPressure();
         SwingUtilities.invokeLater(() -> {
             if (!attached || !window.isFocused() || !canvas.isShowing() || !canvas.isEnabled()) {
                 return;

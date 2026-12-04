@@ -32,8 +32,6 @@
     "home.notebookDetails": "Notebook details",
     "home.close": "Close",
     "home.size": "File size: %.2f MiB (%,d bytes)",
-    "home.previousPages": "Previous pages",
-    "home.nextPages": "Next pages",
     "cover.label": "Cover",
     "cover.page": "First page",
     "cover.indigo": "Indigo",

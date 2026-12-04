@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Container;
+import java.awt.Graphics2D;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import javax.imageio.ImageIO;
@@ -31,6 +33,80 @@ class PageSidebarTest {
     private JButton append;
     private NotebookFiles files;
     private JLabel position;
+
+    @Test
+    void thinLineSurvivesReductionOnTheActiveAndAnUncachedTiffPage(@TempDir Path directory) throws Exception {
+        Path path = directory.resolve("thin-lines.tif");
+        JRootPane root = new JRootPane();
+        try (Notebook book = Notebook.blank(420, 420)) {
+            book.append();
+            book.append();
+            Graphics2D ink = book.page().createGraphics();
+            try {
+                ink.setColor(Color.BLACK);
+                ink.fillRect(40, 101, 740, 2);
+            } finally {
+                ink.dispose();
+            }
+            SwingUtilities.invokeAndWait(() -> {
+                files = NotebookWindow.installEditor(root);
+                canvas = EditorComponents.find(root, PageCanvas.class);
+                list = EditorComponents.find(root, JList.class);
+                canvas.showNotebook(book);
+                checkThinLine(previewIcon(list, 2));
+            });
+            NotebookDocuments.save(book, path, true);
+        }
+
+        try (Notebook reopened = TiffReader.open(path)) {
+            assertNull(reopened.cachedPage(2));
+            SwingUtilities.invokeAndWait(() -> {
+                canvas.showNotebook(reopened);
+                root.setSize(960, 720);
+                layout(root);
+                assertTrue(list.getLastVisibleIndex() >= 2);
+            });
+            AtomicReference<Icon> icon = new AtomicReference<>();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (icon.get() == null && System.nanoTime() < deadline) {
+                SwingUtilities.invokeAndWait(() -> icon.set(previewIcon(list, 2)));
+                if (icon.get() == null) {
+                    Thread.sleep(20);
+                }
+            }
+            assertNotNull(icon.get());
+            SwingUtilities.invokeAndWait(() -> checkThinLine(icon.get()));
+            assertNull(reopened.cachedPage(2));
+        }
+    }
+
+    private static void checkThinLine(Icon icon) {
+        Object previous = UIManager.get("Notes.darkPaper");
+        try {
+            for (Color paper : new Color[]{null, new Color(14, 17, 23)}) {
+                UIManager.put("Notes.darkPaper", paper);
+                for (int scale : new int[]{1, 2}) {
+                    BufferedImage image = render(icon, scale);
+                    int blank = image.getRGB(0, 0) & 255;
+                    for (int x = 5 * scale; x < 77 * scale; x++) {
+                        int stroke = image.getRGB(x, 10 * scale) & 255;
+                        assertTrue(Math.abs(blank - stroke) >= 30, "Missing line at x=" + x);
+                    }
+                }
+            }
+        } finally {
+            UIManager.put("Notes.darkPaper", previous);
+        }
+    }
+
+    private static void layout(Container container) {
+        container.doLayout();
+        for (Component child : container.getComponents()) {
+            if (child instanceof Container group) {
+                layout(group);
+            }
+        }
+    }
 
     @Test
     void appendedSheetKeepsItsNumberAndInkAfterSavingAndReopening(@TempDir Path directory) throws Exception {
@@ -332,13 +408,30 @@ class PageSidebarTest {
     }
 
     private static <T> void assertPreview(JList<T> pages, int index, boolean left, boolean right) {
+        BufferedImage image = render(previewIcon(pages, index), 1);
+        assertEquals(left ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(21, 42));
+        assertEquals(right ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(63, 42));
+    }
+
+    private static <T> Icon previewIcon(JList<T> pages, int index) {
         Component cell = pages.getCellRenderer().getListCellRendererComponent(pages, pages.getModel().getElementAt(index),
                 index, pages.isSelectedIndex(index), false);
         JLabel thumbnail = (JLabel) cell;
         assertEquals(Integer.toString(index + 1), thumbnail.getText());
-        BufferedImage image = (BufferedImage) ((ImageIcon) thumbnail.getIcon()).getImage();
-        assertEquals(left ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(21, 42));
-        assertEquals(right ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(63, 42));
+        return thumbnail.getIcon();
+    }
+
+    private static BufferedImage render(Icon icon, int scale) {
+        BufferedImage image = new BufferedImage(icon.getIconWidth() * scale, icon.getIconHeight() * scale,
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.scale(scale, scale);
+            icon.paintIcon(null, graphics, 0, 0);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
     }
 
     private void navigate(Runnable action) throws Exception {

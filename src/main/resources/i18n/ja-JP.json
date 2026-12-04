@@ -32,8 +32,6 @@
     "home.notebookDetails": "ノートの詳細",
     "home.close": "閉じる",
     "home.size": "ファイルサイズ: %.2f MiB (%,d バイト)",
-    "home.previousPages": "前のページ",
-    "home.nextPages": "次のページ",
     "cover.label": "表紙",
     "cover.page": "最初のページ",
     "cover.indigo": "藍色",

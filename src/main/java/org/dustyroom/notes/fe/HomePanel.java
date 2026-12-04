@@ -6,7 +6,6 @@ import com.formdev.flatlaf.util.UIScale;
 import java.awt.*;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import org.dustyroom.notes.be.io.TiffLayers;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
@@ -52,14 +51,8 @@ final class HomePanel extends JPanel implements AutoCloseable {
         }
     };
     private final JLabel size = new JLabel();
-    private final JPanel thumbnails = new JPanel(new FlowLayout(FlowLayout.LEADING));
-    private final JButton previous = new JButton("‹");
-    private final JButton next = new JButton("›");
     private final JButton close = UiText.button("home.close");
     private boolean showingDetails;
-    private int previewRequest;
-    private static final int PREVIEW_COUNT = 5;
-    private int previewStart;
     private final JScrollPane scroll = new JScrollPane(books);
     private final JPanel inspector = new JPanel(new BorderLayout(0, 12));
     private final JTextField title = new JTextField();
@@ -170,16 +163,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
         addField(fields, "home.description", description, new JScrollPane(description));
         addField(fields, "cover.label", covers, covers);
         fields.add(pages);
-        JPanel strip = new JPanel(new BorderLayout());
-        strip.setAlignmentX(LEFT_ALIGNMENT);
-        strip.add(previous, BorderLayout.WEST);
-        strip.add(thumbnails);
-        strip.add(next, BorderLayout.EAST);
-        fields.add(strip);
-        UiText.accessible(previous, "home.previousPages");
-        UiText.accessible(next, "home.nextPages");
-        previous.addActionListener(event -> loadPages(previewStart - PREVIEW_COUNT));
-        next.addActionListener(event -> loadPages(previewStart + PREVIEW_COUNT));
         fields.add(Box.createVerticalStrut(10));
         addField(fields, "home.location", location, location);
         fields.add(size);
@@ -253,7 +236,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
                 showingDetails = true;
                 overlay.setVisible(true);
                 controls();
-                loadPages(0);
+                loadSize(entry);
                 close.requestFocusInWindow();
             }
         }, entry -> remove(entry, false), this::confirmDelete);
@@ -308,7 +291,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
 
     private void showLibrary() {
         showingDetails = false;
-        previewRequest++;
         overlay.setVisible(false);
         controls();
         if (selected != null && active) {
@@ -316,45 +298,16 @@ final class HomePanel extends JPanel implements AutoCloseable {
         }
     }
 
-    private void loadPages(int start) {
-        Entry entry = selected;
-        int request = ++previewRequest;
-        previewStart = start;
-        thumbnails.removeAll();
-        thumbnails.revalidate();
-        thumbnails.repaint();
+    private void loadSize(Entry entry) {
         UiText.bind(size, "text", label -> label.setText(""));
-        boolean readable = entry.details() != null;
-        previous.setVisible(readable && start > 0);
-        next.setVisible(readable && start + PREVIEW_COUNT < entry.details().pages());
-        if (!readable) {
-            return;
+        if (entry.details() != null) {
+            submit(() -> Files.size(entry.path()), bytes -> {
+                if (showingDetails && selected == entry) {
+                    UiText.text(size, "home.size", bytes / (1024.0 * 1024), bytes);
+                }
+            });
         }
-        submit(() -> {
-            List<TiffLayers.Page> pages = TiffLayers.read(entry.path());
-            List<BufferedImage> images = new ArrayList<>();
-            for (int i = start; i < Math.min(start + PREVIEW_COUNT, pages.size()); i++) {
-                images.add(TiffReader.readDirectory(entry.path(), pages.get(i).image(), 90).image());
-            }
-            return new Previews(images, Files.size(entry.path()));
-        }, result -> {
-            if (request != previewRequest || !showingDetails) {
-                return;
-            }
-            UiText.text(size, "home.size", result.bytes() / (1024.0 * 1024), result.bytes());
-            int number = start;
-            for (BufferedImage image : result.images()) {
-                JLabel page = new JLabel(Integer.toString(++number), new Cover(image, 58, 72), SwingConstants.CENTER);
-                page.setVerticalTextPosition(SwingConstants.BOTTOM);
-                page.setHorizontalTextPosition(SwingConstants.CENTER);
-                thumbnails.add(page);
-            }
-            thumbnails.revalidate();
-            thumbnails.repaint();
-        });
     }
-
-    private record Previews(List<BufferedImage> images, long bytes) {}
 
     private void inspect(Entry entry) {
         selected = entry;
@@ -381,8 +334,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private void controls() {
         boolean enabled = files.isEnabled() && !editingFile;
         close.setEnabled(enabled);
-        previous.setEnabled(enabled);
-        next.setEnabled(enabled);
         boolean browsing = enabled && !showingDetails;
         books.setEnabled(browsing && !loading);
         create.setEnabled(browsing);

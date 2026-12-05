@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import com.formdev.flatlaf.util.SystemInfo;
 import java.io.IOException;
 import java.io.File;
@@ -8,12 +10,10 @@ import java.nio.file.Path;
 import java.util.prefs.Preferences;
 import javax.swing.filechooser.FileSystemView;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class NotebookFolder {
-    private NotebookFolder() {
-    }
-
-    static Path selected() {
-        String path = Preferences.userNodeForPackage(Appearance.class).get("notebookFolder", "");
+    static Path selected(Preferences settings) {
+        String path = settings.get("notebookFolder", "");
         return path.isEmpty() ? defaultFolder() : Path.of(path);
     }
 

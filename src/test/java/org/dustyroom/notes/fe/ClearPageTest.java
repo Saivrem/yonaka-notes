@@ -1,46 +1,26 @@
 package org.dustyroom.notes.fe;
 
-import java.awt.Color;
-
-import java.nio.file.Path;
-import javax.swing.*;
-import org.dustyroom.notes.be.io.TiffReader;
-import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.Paper;
-import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.support.editor.Edt;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import static org.junit.jupiter.api.Assertions.*;
 
-class ClearPageTest {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+class ClearPageTest extends CanvasTestBase {
     @Test
-    void clearsOnlyCurrentInkAndRoundTripsWithPaper(@TempDir Path directory) throws Exception {
-        JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> {
-            NotebookWindow.installEditor(root);
-            PageCanvas page = EditorComponents.find(root, PageCanvas.class);
-            Notebook book = page.notebook();
-            AbstractButton clear = InkColorControlsTest.button(root, "Clear page ink");
-            clear.doClick();
-            assertFalse(book.isModified());
-            book.page().setRGB(30, 30, Color.RED.getRGB());
-            assertDoesNotThrow(() -> book.append());
-            assertDoesNotThrow(() -> book.setPaper(1, Paper.GRID));
-            book.page().setRGB(500, 800, Color.BLUE.getRGB());
-            clear.doClick();
-            assertEquals(0, book.page().getRGB(500, 800));
-            page.undo.actionPerformed(null);
-            assertEquals(Color.BLUE.getRGB(), book.page().getRGB(500, 800));
-            page.redo.actionPerformed(null);
-            assertEquals(0, book.page().getRGB(500, 800));
+    void clearsOnlyCurrentInkAndRoundTripsWithPaper() throws Exception {
+        CanvasFixture canvas = canvas("clear-page");
+        Edt.run(() -> {
+            canvas.open();
+            canvas.click("Clear page ink");
+            assertFalse(canvas.getPage().getNotebook().isModified());
+            CanvasFiles.prepareMarkedGridPage(canvas);
+            canvas.click("Clear page ink");
+            canvas.assertInk("cleared");
+            canvas.undo();
+            canvas.assertInk("undone");
+            canvas.redo();
+            canvas.assertInk("cleared");
         });
-        Path path = directory.resolve("cleared.tif");
-        NotebookDocuments.save(EditorComponents.find(root, PageCanvas.class).notebook(), path, true);
-        try (Notebook reopened = TiffReader.open(path)) {
-            assertEquals(Color.RED.getRGB(), reopened.page().getRGB(30, 30));
-            assertEquals(Paper.GRID, reopened.paper(1));
-            reopened.select(1);
-            assertEquals(0, reopened.page().getRGB(500, 800));
-        }
+        CanvasFiles.assertClearedGridRoundTrip(canvas, workspace.resolve("cleared.tif"));
     }
 }

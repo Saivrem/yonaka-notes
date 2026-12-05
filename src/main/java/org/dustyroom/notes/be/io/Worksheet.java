@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.io;
 
+import lombok.Value;
 import java.awt.image.BufferedImage;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -14,7 +15,11 @@ import javax.imageio.ImageIO;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
-public record Worksheet(String filename, String label) {
+@Value
+public class Worksheet {
+    String filename;
+    String label;
+
     public static final List<Worksheet> HIRAGANA = rows("Hiragana", "あいうえお かきくけこ さしすせそ たちつてと なにぬねの はひふへほ まみむめも やゆよ らりるれろ わをん");
     public static final List<Worksheet> KATAKANA = rows("Katakana", "アイウエオ カキクケコ サシスセソ タチツテト ナニヌネノ ハヒフヘホ マミムメモ ヤユヨ ラリルレロ ワヲン");
     public static final Worksheet KANJI = new Worksheet("Kanji-template.png", "漢字");

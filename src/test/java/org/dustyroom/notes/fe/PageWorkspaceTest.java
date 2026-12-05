@@ -1,64 +1,27 @@
 package org.dustyroom.notes.fe;
 
-import java.awt.Dimension;
 import java.awt.Point;
-import javax.swing.JScrollPane;
-import javax.swing.SwingUtilities;
-import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.editor.ViewportState;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
-class PageWorkspaceTest {
+class PageWorkspaceTest extends CanvasTestBase {
     @Test
     void fitsWholeSheetAndKeepsManualZoomWhenResizing() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            Notebook notebook = new Notebook(RasterImages.blank(240, 320));
-            PageCanvas canvas = new PageCanvas(notebook);
-            PageWorkspace workspace = new PageWorkspace(canvas);
-            JScrollPane scroll = new JScrollPane(workspace);
-            workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, 100);
-            layout(scroll, workspace, 400, 230);
-            assertTrue(canvas.getX() > canvas.getY());
-            assertFalse(scroll.getHorizontalScrollBar().isVisible());
-            assertFalse(scroll.getVerticalScrollBar().isVisible());
-            assertEquals(0.75, (double) canvas.getWidth() / canvas.getHeight(), 0.01);
+        onCanvas("viewport", canvas -> {
+            ViewportFixture viewport = new ViewportFixture(canvas.getPage());
+            viewport.fitWindow(400, 230);
+            viewport.enterZoom("150%");
+            viewport.assertManualZoom("150%");
+            viewport.enterZoom("0");
+            viewport.assertManualZoom("150%");
 
-            ZoomControl zoom = new ZoomControl(workspace);
-            javax.swing.JTextField percent = EditorComponents.find(zoom, javax.swing.JTextField.class);
-            percent.setText("150%");
-            percent.postActionEvent();
-            assertEquals(PageWorkspace.Mode.MANUAL, workspace.mode());
-            percent.setText("0");
-            percent.postActionEvent();
-            assertEquals("150%", percent.getText());
-            layout(scroll, workspace, 200, 220);
-            assertTrue(scroll.getHorizontalScrollBar().isVisible());
-            assertTrue(scroll.getVerticalScrollBar().isVisible());
-            assertEquals(new Dimension(360, 480), canvas.getSize());
-            scroll.getViewport().setViewPosition(new Point(35, 42));
-            assertFalse(notebook.isModified());
-            Point mark = SwingUtilities.convertPoint(scroll.getViewport(), 64, 57, canvas);
-            canvas.setPenWidth(5);
-            canvas.beginStroke(mark, 1);
-            canvas.endStroke(mark);
-            assertEquals(java.awt.Color.BLACK.getRGB(), notebook.page().getRGB(60, 60));
-
-            layout(scroll, workspace, 640, 700);
-            assertFalse(scroll.getHorizontalScrollBar().isVisible());
-            assertFalse(scroll.getVerticalScrollBar().isVisible());
-            assertEquals(new Dimension(360, 480), canvas.getSize());
-            assertTrue(canvas.getX() > 0 && canvas.getY() > 0);
-            assertEquals(240, notebook.page().getWidth());
-            assertEquals(320, notebook.page().getHeight());
+            viewport.resize(200, 220);
+            assertByExpected("editor/viewport/small.json", ViewportState.class, viewport.state());
+            viewport.panAndDraw(new Point(35, 42), new Point(64, 57));
+            canvas.assertInk("scrollMark");
+            viewport.resize(640, 700);
+            assertByExpected("editor/viewport/large.json", ViewportState.class, viewport.state());
+            viewport.assertCenteredOverRaster(240, 320);
         });
-    }
-
-    private static void layout(JScrollPane scroll, PageWorkspace workspace, int width, int height) {
-        scroll.setSize(width, height);
-        scroll.doLayout();
-        scroll.getViewport().doLayout();
-        workspace.doLayout();
     }
 }

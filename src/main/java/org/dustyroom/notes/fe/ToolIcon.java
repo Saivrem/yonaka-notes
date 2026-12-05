@@ -1,11 +1,15 @@
 package org.dustyroom.notes.fe;
 
+import lombok.Value;
 import java.awt.*;
 import java.awt.geom.Path2D;
 import javax.swing.Icon;
 import org.dustyroom.notes.be.models.DrawingTool;
 
-record ToolIcon(DrawingTool tool) implements Icon {
+@Value
+class ToolIcon implements Icon {
+    DrawingTool tool;
+
     public int getIconWidth() { return 24; }
     public int getIconHeight() { return 24; }
 

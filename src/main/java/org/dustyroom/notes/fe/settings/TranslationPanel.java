@@ -1,10 +1,10 @@
 package org.dustyroom.notes.fe.settings;
 
+import org.dustyroom.notes.fe.SwingTask;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.i18n.TranslationFiles;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.fe.i18n.UiText;
-
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -61,7 +61,7 @@ public final class TranslationPanel extends JPanel {
     private void addCatalog() throws IOException {
         String name = JOptionPane.showInputDialog(this, I18n.text("translations.name"));
         if (name != null) {
-            Language created = create(new Language(name, name, I18n.english().messages()));
+            Language created = create(new Language(name, name, I18n.english().getMessages()));
             if (created != null) {
                 edit();
             }
@@ -76,20 +76,20 @@ public final class TranslationPanel extends JPanel {
                 install(saved);
                 return saved;
             } catch (FileAlreadyExistsException exception) {
-                String name = JOptionPane.showInputDialog(this, I18n.text("translations.rename", draft.id()));
+                String name = JOptionPane.showInputDialog(this, I18n.text("translations.rename", draft.getId()));
                 if (name == null) {
                     return null;
                 }
-                candidate = new Language(name, name, draft.messages());
+                candidate = new Language(name, name, draft.getMessages());
             }
         }
     }
 
     private void install(Language saved) {
-        boolean active = I18n.language().id().equals(saved.id());
+        boolean active = I18n.language().getId().equals(saved.getId());
         I18n.install(saved);
         for (int i = 0; i < languages.getSize(); i++) {
-            if (languages.getElementAt(i).id().equals(saved.id())) {
+            if (languages.getElementAt(i).getId().equals(saved.getId())) {
                 languages.removeElementAt(i);
                 break;
             }
@@ -105,7 +105,7 @@ public final class TranslationPanel extends JPanel {
         Language original = selected();
         TranslationEditor editor = new TranslationEditor(original);
         Object[] options = {I18n.text("translations.save"), I18n.text("ui.cancel")};
-        while (JOptionPane.showOptionDialog(this, editor, original.name(), JOptionPane.OK_CANCEL_OPTION,
+        while (JOptionPane.showOptionDialog(this, editor, original.getName(), JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE, null, options, options[0]) == 0) {
             Language draft = editor.translation();
             try {
@@ -134,7 +134,7 @@ public final class TranslationPanel extends JPanel {
     private void export() throws IOException {
         Language language = selected();
         JFileChooser chooser = chooser();
-        chooser.setSelectedFile(new File(language.id() + ".json"));
+        chooser.setSelectedFile(new File(language.getId() + ".json"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -164,10 +164,7 @@ public final class TranslationPanel extends JPanel {
         progress.add(bar);
         progress.pack();
         progress.setLocationRelativeTo(this);
-        SwingWorker<T, Void> task = new SwingWorker<>() {
-            @Override protected T doInBackground() throws Exception { return operation.call(); }
-            @Override protected void done() { progress.dispose(); }
-        };
+        SwingTask<T> task = new SwingTask<>(operation, finished -> progress.dispose());
         task.execute();
         progress.setVisible(true);
         try {
@@ -181,10 +178,5 @@ public final class TranslationPanel extends JPanel {
             }
             throw new IOException(exception.getCause());
         }
-    }
-
-    @FunctionalInterface
-    private interface FileAction {
-        void run() throws IOException;
     }
 }

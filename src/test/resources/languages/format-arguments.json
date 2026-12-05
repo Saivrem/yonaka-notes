@@ -1,0 +1,20 @@
+{
+  "home.size": [1.25, 1310720],
+  "home.pages": [3],
+  "home.error": ["disk full"],
+  "home.retainedTiff": ["notes.tif", "destination exists"],
+  "translations.rename": ["Custom English"],
+  "translations.replace": ["Custom English"],
+  "file.replace": ["chapter"],
+  "file.draftCleanupFailure": ["notes.tif", "disk full"],
+  "file.positionFailure": ["notes.tif", "disk full"],
+  "file.failure": ["open", "notes.tif", "disk full"],
+  "page.deleteNumber": [2],
+  "page.position": [3, 10],
+  "paper.confirmRemove": ["Grid"],
+  "paper.duplicate": ["Grid"],
+  "ink.currentColor": ["Blue"],
+  "ink.tool": ["Brush"],
+  "size.preview": [900, 1200],
+  "about.version": ["1.2.3"]
+}

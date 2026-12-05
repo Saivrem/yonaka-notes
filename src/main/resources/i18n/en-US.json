@@ -28,6 +28,7 @@
     "home.deleteConfirm": "Delete from disk",
     "home.deleteWarning": "Permanently delete this TIFF and its local notebook settings?",
     "home.changed": "This notebook has changed. Refresh Home and try again.",
+    "home.retainedTiff": "The TIFF remains at %1$s. %2$s",
     "home.details": "Details",
     "home.notebookDetails": "Notebook details",
     "home.close": "Close",

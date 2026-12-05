@@ -28,6 +28,7 @@
     "home.deleteConfirm": "Удалить с диска",
     "home.deleteWarning": "Навсегда удалить этот TIFF и локальные настройки тетради?",
     "home.changed": "Тетрадь изменилась. Обновите Home и попробуйте ещё раз.",
+    "home.retainedTiff": "TIFF-файл находится по пути %1$s. %2$s",
     "home.details": "Сведения",
     "home.notebookDetails": "Сведения о тетради",
     "home.close": "Закрыть",

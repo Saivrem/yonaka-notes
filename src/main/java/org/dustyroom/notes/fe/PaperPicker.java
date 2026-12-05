@@ -1,12 +1,12 @@
 package org.dustyroom.notes.fe;
 
+import java.util.concurrent.Future;
 import java.awt.Dimension;
-import org.dustyroom.notes.be.persistence.BackgroundLibrary.Entry;
+import org.dustyroom.notes.be.persistence.BackgroundEntry;
 import java.util.concurrent.ExecutionException;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
-import org.dustyroom.notes.be.persistence.PaperStore;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +19,7 @@ import org.dustyroom.notes.fe.i18n.UiText;
 
 final class PaperPicker extends JButton {
     PaperPicker(PageCanvas page, NotebookFiles files) {
-        this(page, files, new BackgroundLibrary(PaperStore.localDatabase().resolveSibling("backgrounds")));
+        this(page, files, new BackgroundLibrary(files.profile.getDirectory().resolve("backgrounds")));
     }
 
     PaperPicker(PageCanvas page, NotebookFiles files, BackgroundLibrary library) {
@@ -43,22 +43,11 @@ final class PaperPicker extends JButton {
         menu.add(add);
         menu.add(UiText.item("paper.manage")).addActionListener(event -> BackgroundManager.open(this, library));
         user.add(UiText.item("paper.loading")).setEnabled(false);
-        user.getPopupMenu().addPopupMenuListener(new PopupMenuListener() {
-            @Override
-            public void popupMenuWillBecomeVisible(PopupMenuEvent event) {
-                loadBackgrounds(user, library, files);
-            }
-
-            @Override
-            public void popupMenuWillBecomeInvisible(PopupMenuEvent event) {}
-
-            @Override
-            public void popupMenuCanceled(PopupMenuEvent event) {}
-        });
+        user.getPopupMenu().addPopupMenuListener(new OnPopupOpen(() -> loadBackgrounds(user, library, files)));
         setComponentPopupMenu(menu);
         addActionListener(event -> menu.show(this, getWidth() - menu.getPreferredSize().width, getHeight()));
         Runnable refresh = () -> {
-            Notebook notebook = page.notebook();
+            Notebook notebook = page.getNotebook();
             int index = notebook.currentIndex();
             Paper paper = notebook.paper(index);
             if (paper == Paper.IMAGE) {
@@ -111,7 +100,7 @@ final class PaperPicker extends JButton {
     private static JMenu kana(String key, List<Worksheet> sheets, NotebookFiles files) {
         JMenu menu = UiText.menu(key);
         for (Worksheet sheet : sheets) {
-            menu.add(new JMenuItem(sheet.label())).addActionListener(event -> files.useWorksheet(sheet));
+            menu.add(new JMenuItem(sheet.getLabel())).addActionListener(event -> files.useWorksheet(sheet));
         }
         return menu;
     }
@@ -119,36 +108,30 @@ final class PaperPicker extends JButton {
     private static void loadBackgrounds(JMenu menu, BackgroundLibrary library, NotebookFiles files) {
         menu.removeAll();
         menu.add(UiText.item("paper.loading")).setEnabled(false);
-        new SwingWorker<List<Entry>, Void>() {
-            @Override
-            protected List<Entry> doInBackground() throws Exception {
-                return library.entries();
-            }
+        new SwingTask<>(library::entries, task -> showBackgrounds(menu, files, task)).execute();
+    }
 
-            @Override
-            protected void done() {
-                try {
-                    List<Entry> entries = get();
-                    menu.removeAll();
-                    for (Entry entry : entries) {
-                        JMenuItem item = new JMenuItem();
-                        item.putClientProperty("html.disable", true);
-                        item.setText(entry.title());
-                        item.addActionListener(event -> files.useBackground(entry));
-                        menu.add(item);
-                    }
-                    if (entries.isEmpty()) {
-                        menu.add(UiText.item("paper.empty")).setEnabled(false);
-                    }
-                } catch (ExecutionException failure) {
-                    menu.removeAll();
-                    menu.add(UiText.item("paper.unavailable")).setEnabled(false);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                }
-                menu.getPopupMenu().pack();
+    private static void showBackgrounds(JMenu menu, NotebookFiles files, Future<List<BackgroundEntry>> task) {
+        try {
+            List<BackgroundEntry> entries = task.get();
+            menu.removeAll();
+            for (BackgroundEntry entry : entries) {
+                JMenuItem item = new JMenuItem();
+                item.putClientProperty("html.disable", true);
+                item.setText(entry.getTitle());
+                item.addActionListener(event -> files.useBackground(entry));
+                menu.add(item);
             }
-        }.execute();
+            if (entries.isEmpty()) {
+                menu.add(UiText.item("paper.empty")).setEnabled(false);
+            }
+        } catch (ExecutionException failure) {
+            menu.removeAll();
+            menu.add(UiText.item("paper.unavailable")).setEnabled(false);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        menu.getPopupMenu().pack();
     }
 
     @Override

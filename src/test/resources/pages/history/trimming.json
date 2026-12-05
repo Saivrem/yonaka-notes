@@ -1,0 +1,36 @@
+{
+  "width": 480,
+  "height": 640,
+  "strokes": {
+    "line": {
+      "x": 5,
+      "y": 5,
+      "endX": 850,
+      "endY": 1170,
+      "width": 4
+    },
+    "eraser": {
+      "x": 5,
+      "y": 5,
+      "endX": 850,
+      "endY": 1170,
+      "width": 6
+    }
+  },
+  "history": {
+    "trimmed": {
+      "pages": 1,
+      "current": 0,
+      "modified": true,
+      "undo": false,
+      "redo": true
+    },
+    "redone": {
+      "pages": 1,
+      "current": 0,
+      "modified": true,
+      "undo": true,
+      "redo": false
+    }
+  }
+}

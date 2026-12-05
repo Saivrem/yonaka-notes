@@ -1,0 +1,29 @@
+{
+  "surface": "editor",
+  "gestures": {
+    "start": [
+      {"event":"down","x":10,"y":10,"pressure":1}
+    ],
+    "finish": [
+      {"event":"up","x":30,"y":10}
+    ],
+    "dot": [
+      {"event":"down","x":20,"y":30,"pressure":1},
+      {"event":"up","x":20,"y":30}
+    ]
+  },
+  "pixels": {
+    "red": {
+      "colors": [
+        {"x":50,"y":20,"argb":"ff9f423a"}
+      ],
+      "samples": []
+    },
+    "clear": {
+      "colors": [
+        {"x":40,"y":60,"argb":"00000000"}
+      ],
+      "samples": []
+    }
+  }
+}

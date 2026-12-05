@@ -1,0 +1,8 @@
+{
+  "id": "test",
+  "name": "Test language",
+  "messages": {
+    "page.position": "%2$d pages, current %1$d",
+    "file.replace": "%5$d"
+  }
+}

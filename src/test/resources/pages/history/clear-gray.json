@@ -1,0 +1,30 @@
+{
+  "image": "history/edge-gray.png",
+  "samples": {
+    "clear": {
+      "x": 36,
+      "y": 38,
+      "argb": 0
+    },
+    "restored": {
+      "x": 36,
+      "y": 38,
+      "band": 0,
+      "value": 12345
+    }
+  },
+  "history": {
+    "restored": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    }
+  },
+  "checkpointSamples": {
+    "restored": [
+      "restored"
+    ]
+  }
+}

@@ -31,7 +31,7 @@ final class PageMenu extends JMenu {
                     files.changePaper(style);
                 }
                 if (files.isEnabled()) {
-                    styles.get(page.notebook().paper(page.notebook().currentIndex())).setSelected(true);
+                    styles.get(page.getNotebook().paper(page.getNotebook().currentIndex())).setSelected(true);
                 }
             });
         }
@@ -44,13 +44,13 @@ final class PageMenu extends JMenu {
         add(UiText.item("page.clear")).addActionListener(event -> page.clearInk());
         addSeparator();
         JMenuItem delete = add(UiText.item("page.delete"));
-        delete.addActionListener(event -> files.deletePage(page.notebook().currentIndex()));
+        delete.addActionListener(event -> files.deletePage(page.getNotebook().currentIndex()));
         Runnable sync = () -> {
-            Paper active = page.notebook().paper(page.notebook().currentIndex());
+            Paper active = page.getNotebook().paper(page.getNotebook().currentIndex());
             styles.get(active).setSelected(true);
             adjust.setEnabled(active == Paper.IMAGE);
             apply.setEnabled(active != Paper.IMAGE);
-            delete.setEnabled(files.isEnabled() && page.notebook().pageCount() > 1);
+            delete.setEnabled(files.isEnabled() && page.getNotebook().pageCount() > 1);
             setEnabled(files.isEnabled());
         };
         page.addPropertyChangeListener("page", event -> sync.run());

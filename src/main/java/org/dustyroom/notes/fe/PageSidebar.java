@@ -2,15 +2,13 @@ package org.dustyroom.notes.fe;
 
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
-import java.awt.event.MouseEvent;
-import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.be.models.StoredPage;
 
 final class PageSidebar extends JPanel {
     private final PageCanvas canvas;
@@ -33,26 +31,7 @@ final class PageSidebar extends JPanel {
         pages.setFixedCellHeight(112);
         pages.setFixedCellWidth(110);
         UiText.accessible(pages, "page.pages");
-        TrashIcon trash = new TrashIcon();
-        pages.setCellRenderer((list, number, index, selected, focus) -> {
-            JLabel cell = new JLabel(number.toString(), previews.get(index), SwingConstants.CENTER) {
-                @Override
-                protected void paintComponent(Graphics graphics) {
-                    super.paintComponent(graphics);
-                    Rectangle button = trashBounds(new Rectangle(0, 0, getWidth(), getHeight()));
-                    Color ink = list.isEnabled() && list.getModel().getSize() > 1
-                            ? list.getForeground() : UIManager.getColor("Label.disabledForeground");
-                    trash.paint(graphics, button.x, button.y, ink);
-                }
-            };
-            cell.setHorizontalTextPosition(SwingConstants.CENTER);
-            cell.setVerticalTextPosition(SwingConstants.BOTTOM);
-            cell.setForeground(list.getForeground());
-            if (selected) {
-                cell.setBorder(BorderFactory.createLineBorder(list.getSelectionBackground(), 2));
-            }
-            return cell;
-        });
+        pages.setCellRenderer(new ThumbnailCell(previews));
         pages.addListSelectionListener(event -> {
             if (!updating && !event.getValueIsAdjusting()) {
                 files.selectPage(pages.getSelectedIndex());
@@ -80,7 +59,7 @@ final class PageSidebar extends JPanel {
         canvas.addPropertyChangeListener("ink", event -> {
             PageThumbnail thumbnail = previews.get(notebook.currentIndex());
             if (thumbnail != null && event.getNewValue() instanceof Rectangle dirty) {
-                thumbnail.updateInk(notebook.page(), dirty);
+                thumbnail.updateInk(notebook.getPage(), dirty);
                 pages.repaint();
             } else {
                 updateActivePreview();
@@ -96,70 +75,14 @@ final class PageSidebar extends JPanel {
         refresh();
     }
 
-    private static Rectangle trashBounds(Rectangle cell) {
-        return new Rectangle(cell.x + cell.width - 27, cell.y + cell.height - 26, 24, 24);
-    }
-
-    private static final class ThumbnailList extends JList<Integer> {
-        private final NotebookFiles files;
-        private int pressed = -1;
-
-        ThumbnailList(NotebookFiles files) {
-            this.files = files;
-        }
-
-        private int trashAt(Point point) {
-            int index = locationToIndex(point);
-            if (index >= 0 && trashBounds(getCellBounds(index, index)).contains(point)) {
-                return index;
-            }
-            return -1;
-        }
-
-        @Override
-        public String getToolTipText(MouseEvent event) {
-            int index = trashAt(event.getPoint());
-            return index < 0 ? null : I18n.text("page.deleteNumber", index + 1);
-        }
-
-        @Override
-        protected void processMouseEvent(MouseEvent event) {
-            if (SwingUtilities.isLeftMouseButton(event)) {
-                int index = trashAt(event.getPoint());
-                if (event.getID() == MouseEvent.MOUSE_PRESSED) {
-                    pressed = index;
-                }
-                if (event.getID() == MouseEvent.MOUSE_RELEASED && pressed >= 0) {
-                    int target = pressed;
-                    pressed = -1;
-                    if (isEnabled() && target == index) {
-                        files.deletePage(target);
-                    }
-                    return;
-                }
-                if (index >= 0) {
-                    return;
-                }
-            }
-            super.processMouseEvent(event);
-        }
-
-        @Override
-        protected void processMouseMotionEvent(MouseEvent event) {
-            if (pressed < 0) {
-                super.processMouseMotionEvent(event);
-            }
-        }
-    }
-
     private void refresh() {
         if (!canvas.isEnabled()) {
             return;
         }
         updating = true;
         try {
-            if (notebook != canvas.notebook()) {
-                notebook = canvas.notebook();
+            if (notebook != canvas.getNotebook()) {
+                notebook = canvas.getNotebook();
                 previews.clear();
                 generation++;
             }
@@ -167,10 +90,7 @@ final class PageSidebar extends JPanel {
             if (pages.getModel().getSize() != count) {
                 previews.clear();
                 generation++;
-                pages.setModel(new AbstractListModel<>() {
-                    public int getSize() { return count; }
-                    public Integer getElementAt(int index) { return index + 1; }
-                });
+                pages.setModel(new PageNumbers(count));
             }
             int index = notebook.currentIndex();
             pages.setSelectedIndex(index);
@@ -192,7 +112,7 @@ final class PageSidebar extends JPanel {
     }
 
     private void updateActivePreview() {
-        cachePreview(notebook.currentIndex(), notebook.page());
+        cachePreview(notebook.currentIndex(), notebook.getPage());
         pages.repaint();
     }
 
@@ -229,31 +149,25 @@ final class PageSidebar extends JPanel {
     }
 
     private void loadPreview(int index) {
-        int requested = generation;
-        Notebook.StoredPage source = notebook.storedPage(index);
-        Notebook.StoredPage background = notebook.storedBackground(index);
-        Paper paper = notebook.paper(index);
-        int density = notebook.density(index);
+        ThumbnailLoader loader = new ThumbnailLoader(this, notebook, index, generation);
         loading = true;
-        new SwingWorker<PageThumbnail, Void>() {
-            protected PageThumbnail doInBackground() throws Exception {
-                return new PageThumbnail(source.read(0), background == null ? null : background.read(0), paper, density);
+        loader.execute();
+    }
+
+    void previewLoaded(ThumbnailLoader loader) {
+        int index = loader.getIndex();
+        try {
+            if (loader.getGeneration() == generation && !previews.containsKey(index)) {
+                setPreview(index, loader.get());
             }
-            protected void done() {
-                try {
-                    if (requested == generation && !previews.containsKey(index)) {
-                        setPreview(index, get());
-                    }
-                } catch (ExecutionException failure) {
-                    previews.put(index, null);
-                } catch (InterruptedException failure) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    loading = false;
-                    pages.repaint();
-                    loadVisible();
-                }
-            }
-        }.execute();
+        } catch (ExecutionException failure) {
+            previews.put(index, null);
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+        } finally {
+            loading = false;
+            pages.repaint();
+            loadVisible();
+        }
     }
 }

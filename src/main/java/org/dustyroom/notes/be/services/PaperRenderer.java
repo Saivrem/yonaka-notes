@@ -2,15 +2,15 @@ package org.dustyroom.notes.be.services;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PaperRenderer {
     private static final int SPACING = 24;
     private static final Color GUIDE = new Color(170, 190, 208);
-
-    private PaperRenderer() {
-    }
 
     public static void paint(Graphics2D graphics, BufferedImage ink, BufferedImage background, Paper paper, int width, int height) {
         paint(graphics, ink, background, paper, width, height, 1);
@@ -55,16 +55,16 @@ public final class PaperRenderer {
         graphics.setColor(Color.WHITE);
         graphics.fillRect(0, 0, width, height);
         double fit = Math.min((double) width / source.getWidth(), (double) height / source.getHeight());
-        double scale = fit * placement.scale() / 100;
+        double scale = fit * placement.getScale() / 100;
         double fittedWidth = Math.max(1, Math.round(source.getWidth() * scale));
         double fittedHeight = Math.max(1, Math.round(source.getHeight() * scale));
         java.awt.geom.AffineTransform transform = new java.awt.geom.AffineTransform();
-        transform.translate(Math.floor((width - fittedWidth) / 2) + placement.x(),
-                Math.floor((height - fittedHeight) / 2) + placement.y());
+        transform.translate(Math.floor((width - fittedWidth) / 2) + placement.getX(),
+                Math.floor((height - fittedHeight) / 2) + placement.getY());
         transform.scale(fittedWidth / source.getWidth(), fittedHeight / source.getHeight());
         Graphics2D image = (Graphics2D) graphics.create();
         try {
-            image.setComposite(AlphaComposite.SrcOver.derive(placement.opacity() / 100f));
+            image.setComposite(AlphaComposite.SrcOver.derive(placement.getOpacity() / 100f));
             image.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             image.drawImage(source, transform, null);
         } finally {

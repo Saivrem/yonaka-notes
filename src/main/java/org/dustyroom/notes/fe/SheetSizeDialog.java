@@ -4,7 +4,6 @@ import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.Component;
 import java.awt.GridLayout;
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -37,11 +36,7 @@ final class SheetSizeDialog extends JPanel {
         field("size.height", height);
         field("size.dpi", dpi);
         field("size.raster", preview);
-        DocumentListener listener = new DocumentListener() {
-            public void insertUpdate(DocumentEvent event) { updatePreview(); }
-            public void removeUpdate(DocumentEvent event) { updatePreview(); }
-            public void changedUpdate(DocumentEvent event) { updatePreview(); }
-        };
+        DocumentListener listener = new DocumentChangeListener(this::updatePreview);
         width.getDocument().addDocumentListener(listener);
         height.getDocument().addDocumentListener(listener);
         dpi.getDocument().addDocumentListener(listener);
@@ -81,7 +76,7 @@ final class SheetSizeDialog extends JPanel {
         try {
             size = SheetSize.millimetres(Double.parseDouble(width.getText().strip().replace(',', '.')),
                     Double.parseDouble(height.getText().strip().replace(',', '.')), Integer.parseInt(dpi.getText().strip()));
-            preview.setText(I18n.text("size.preview", size.width(), size.height()));
+            preview.setText(I18n.text("size.preview", size.getWidth(), size.getHeight()));
         } catch (NumberFormatException invalid) {
             size = null;
             preview.setText(I18n.text("size.invalid"));

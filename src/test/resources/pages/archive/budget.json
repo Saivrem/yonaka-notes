@@ -1,0 +1,25 @@
+{
+  "image": "archive/stripes.png",
+  "moves": {
+    "right": {
+      "x": 0,
+      "y": 0,
+      "width": 1279,
+      "height": 1280,
+      "dx": 1,
+      "dy": 0
+    }
+  },
+  "samples": {
+    "original": {
+      "x": 100,
+      "y": 100,
+      "argb": -16777116
+    },
+    "shifted": {
+      "x": 100,
+      "y": 100,
+      "argb": -16777121
+    }
+  }
+}

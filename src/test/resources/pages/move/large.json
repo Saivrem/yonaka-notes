@@ -1,0 +1,39 @@
+{
+  "image": "move/large.png",
+  "moves": {
+    "outside": {
+      "x": 0,
+      "y": 0,
+      "width": 2048,
+      "height": 2080,
+      "dx": 0,
+      "dy": -2080
+    }
+  },
+  "samples": {
+    "clear": {
+      "x": 2047,
+      "y": 2079,
+      "argb": 0
+    },
+    "restored": {
+      "x": 2047,
+      "y": 2079,
+      "argb": -16776961
+    },
+    "origin": {
+      "x": 0,
+      "y": 0,
+      "argb": 0
+    }
+  },
+  "history": {
+    "restored": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    }
+  }
+}

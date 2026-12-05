@@ -1,0 +1,12 @@
+{
+  "surface": "black",
+  "width": 48,
+  "height": 32,
+  "gestures": {
+    "line": [
+      {"event":"press","x":8,"y":16},
+      {"event":"release","x":40,"y":16}
+    ]
+  },
+  "pixels": {}
+}

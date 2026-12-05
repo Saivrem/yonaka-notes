@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.io.TiffDetails;
+
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatFileViewDirectoryIcon;
 import com.formdev.flatlaf.util.UIScale;
@@ -16,16 +18,13 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffInfoWriter;
-import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.NotebookCover;
-import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
-import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.fe.i18n.UiText;
 
 final class HomePanel extends JPanel implements AutoCloseable {
@@ -35,26 +34,15 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private final Consumer<String> error;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("home-files").factory());
-    private List<Entry> entries = new ArrayList<>();
+    private List<RecentNotebook> entries = new ArrayList<>();
     private final HomeCards books = new HomeCards();
     private final JPanel library = new JPanel(new BorderLayout(0, 16));
-    private final JPanel overlay = new JPanel(null) {
-        @Override protected void paintComponent(Graphics graphics) {
-            graphics.setColor(new Color(0, 0, 0, 105));
-            graphics.fillRect(0, 0, getWidth(), getHeight());
-        }
-
-        @Override public void doLayout() {
-            int width = Math.min(740, Math.max(1, getWidth() - 24));
-            int height = Math.min(550, Math.max(1, getHeight() - 24));
-            inspector.setBounds((getWidth() - width) / 2, (getHeight() - height) / 2, width, height);
-        }
-    };
     private final JLabel size = new JLabel();
     private final JButton close = UiText.button("home.close");
     private boolean showingDetails;
     private final JScrollPane scroll = new JScrollPane(books);
     private final JPanel inspector = new JPanel(new BorderLayout(0, 12));
+    private final JPanel overlay = new HomeInspectorOverlay(inspector);
     private final JTextField title = new JTextField();
     private final JTextArea description = new JTextArea(6, 20);
     private final CoverPicker covers = new CoverPicker(this::controls);
@@ -68,7 +56,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private final JToggleButton grid = new JToggleButton();
     private final JToggleButton list = new JToggleButton();
     private final JPanel views = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
-    private Entry selected;
+    private RecentNotebook selected;
     private boolean active;
     private boolean editingFile;
     private boolean loading;
@@ -132,9 +120,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
         library.add(scroll, BorderLayout.CENTER);
         JLayeredPane content = new JLayeredPane();
         content.setLayout(new OverlayLayout(content));
-        overlay.setOpaque(false);
-        overlay.addMouseListener(new java.awt.event.MouseAdapter() {});
-        overlay.add(inspector);
         overlay.setVisible(false);
         content.add(overlay, JLayeredPane.MODAL_LAYER);
         content.add(library, JLayeredPane.DEFAULT_LAYER);
@@ -187,11 +172,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
             }
         }));
         open.addActionListener(event -> openSelected());
-        DocumentListener changes = new DocumentListener() {
-            public void insertUpdate(DocumentEvent event) { controls(); }
-            public void removeUpdate(DocumentEvent event) { controls(); }
-            public void changedUpdate(DocumentEvent event) { controls(); }
-        };
+        DocumentListener changes = new DocumentChangeListener(this::controls);
         title.getDocument().addDocumentListener(changes);
         description.getDocument().addDocumentListener(changes);
     }
@@ -204,24 +185,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
         fields.add(label);
         fields.add(displayed);
         fields.add(Box.createVerticalStrut(12));
-    }
-
-    record Cover(BufferedImage image, int width, int height) implements Icon {
-        public int getIconWidth() { return width; }
-        public int getIconHeight() { return height; }
-        public void paintIcon(Component component, Graphics graphics, int x, int y) {
-            if (image == null) return;
-            double scale = Math.min((double) width / image.getWidth(), (double) height / image.getHeight());
-            int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
-            int h = Math.max(1, (int) Math.round(image.getHeight() * scale));
-            Graphics2D g = (Graphics2D) graphics.create();
-            try {
-                g.setColor(UIManager.getColor("Panel.background"));
-                g.fillRect(x, y, width, height);
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                g.drawImage(image, x + (width-w)/2, y + (height-h)/2, w, h, null);
-            } finally { g.dispose(); }
-        }
     }
 
     private void layoutBooks() {
@@ -246,7 +209,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         repaint();
     }
 
-    private void confirmDelete(Entry entry) {
+    private void confirmDelete(RecentNotebook entry) {
         if (!books.isEnabled()) {
             return;
         }
@@ -254,7 +217,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         JButton delete = UiText.button("home.deleteConfirm");
         delete.setForeground(UIManager.getColor("Actions.Red"));
         JLabel message = UiText.label("home.deleteWarning");
-        JTextArea path = new JTextArea(entry.path().toString(), 0, 36);
+        JTextArea path = new JTextArea(entry.getPath().toString(), 0, 36);
         path.setEditable(false);
         path.setLineWrap(true);
         path.setOpaque(false);
@@ -275,13 +238,13 @@ final class HomePanel extends JPanel implements AutoCloseable {
         }
     }
 
-    private void remove(Entry entry, boolean fromDisk) {
+    private void remove(RecentNotebook entry, boolean fromDisk) {
         if (!books.isEnabled()) {
             return;
         }
         busy(() -> {
             if (fromDisk) {
-                store.delete(entry, PaperStore.local());
+                store.delete(entry, files.papers);
             } else {
                 store.hide(entry);
             }
@@ -294,14 +257,14 @@ final class HomePanel extends JPanel implements AutoCloseable {
         overlay.setVisible(false);
         controls();
         if (selected != null && active) {
-            books.restoreFocus(selected.path());
+            books.restoreFocus(selected.getPath());
         }
     }
 
-    private void loadSize(Entry entry) {
+    private void loadSize(RecentNotebook entry) {
         UiText.bind(size, "text", label -> label.setText(""));
-        if (entry.details() != null) {
-            submit(() -> Files.size(entry.path()), bytes -> {
+        if (entry.getDetails() != null) {
+            submit(() -> Files.size(entry.getPath()), bytes -> {
                 if (showingDetails && selected == entry) {
                     UiText.text(size, "home.size", bytes / (1024.0 * 1024), bytes);
                 }
@@ -309,26 +272,26 @@ final class HomePanel extends JPanel implements AutoCloseable {
         }
     }
 
-    private void inspect(Entry entry) {
+    private void inspect(RecentNotebook entry) {
         selected = entry;
-        NotebookInfo info = entry == null || entry.details() == null ? null : entry.details().info();
-        covers.select(info == null ? NotebookCover.PAGE : info.cover());
-        title.setText(info == null ? "" : info.title());
-        description.setText(info == null ? "" : info.description());
-        location.setText(entry == null ? "" : entry.path().toString());
+        NotebookInfo info = entry == null || entry.getDetails() == null ? null : entry.getDetails().getInfo();
+        covers.select(info == null ? NotebookCover.PAGE : info.getCover());
+        title.setText(info == null ? "" : info.getTitle());
+        description.setText(info == null ? "" : info.getDescription());
+        location.setText(entry == null ? "" : entry.getPath().toString());
         location.setCaretPosition(0);
         if (info == null) {
             UiText.text(pages, "home.unknownPages");
         } else {
-            UiText.text(pages, "home.pages", entry.details().pages());
+            UiText.text(pages, "home.pages", entry.getDetails().getPages());
         }
         controls();
     }
 
     private boolean dirty() {
-        if (!showingDetails || selected == null || selected.details() == null) return false;
-        NotebookInfo info = selected.details().info();
-        return covers.selected() != info.cover() || !title.getText().equals(info.title()) || !description.getText().equals(info.description());
+        if (!showingDetails || selected == null || selected.getDetails() == null) return false;
+        NotebookInfo info = selected.getDetails().getInfo();
+        return covers.selected() != info.getCover() || !title.getText().equals(info.getTitle()) || !description.getText().equals(info.getDescription());
     }
 
     private void controls() {
@@ -341,7 +304,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         grid.setEnabled(browsing && !loading);
         list.setEnabled(browsing && !loading);
         open.setEnabled(enabled && !loading && selected != null);
-        boolean editable = enabled && !loading && selected != null && selected.details() != null;
+        boolean editable = enabled && !loading && selected != null && selected.getDetails() != null;
         covers.setEnabled(editable);
         title.setEditable(editable);
         description.setEditable(editable);
@@ -385,12 +348,12 @@ final class HomePanel extends JPanel implements AutoCloseable {
         controls();
         int request = ++generation;
         Point position = scroll.getViewport().getViewPosition();
-        Path selection = selected == null ? null : selected.path();
+        Path selection = selected == null ? null : selected.getPath();
         submit(() -> store.entries(notebookFolder.get()), entries -> {
             if (!active || request != generation) return;
             this.entries = new ArrayList<>(entries);
             selected = entries.stream()
-                    .filter(entry -> entry.path().equals(selection))
+                    .filter(entry -> entry.getPath().equals(selection))
                     .findFirst()
                     .orElse(null);
             layoutBooks();
@@ -409,15 +372,15 @@ final class HomePanel extends JPanel implements AutoCloseable {
         generation++;
     }
 
-    void remember(NotebookFiles.Document document, boolean opened) {
-        if (document.path() != null) {
-            submit(() -> { store.remember(document.path(), document.id(), opened); return null; }, ignored -> {});
+    void remember(NotebookDocument document, boolean opened) {
+        if (document.getPath() != null) {
+            submit(() -> { store.remember(document.getPath(), document.getId(), opened); return null; }, ignored -> {});
         }
     }
 
     private void openSelected() {
         if (selected != null && files.isEnabled() && !loading) {
-            files.open(selected.path());
+            files.open(selected.getPath());
         }
     }
 
@@ -437,15 +400,15 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     private void saveDetails(Runnable after) {
-        Entry entry = selected;
-        NotebookInfo expected = entry.details().info();
-        NotebookInfo replacement = new NotebookInfo(Objects.requireNonNullElse(expected.id(), entry.id()),
+        RecentNotebook entry = selected;
+        NotebookInfo expected = entry.getDetails().getInfo();
+        NotebookInfo replacement = new NotebookInfo(Objects.requireNonNullElse(expected.getId(), entry.getId()),
                 title.getText(), description.getText(), covers.selected());
         busy(() -> {
-            TiffInfoWriter.save(entry.path(), expected, replacement);
-            BufferedImage cover = store.remember(entry.path(), replacement.id(), false);
-            return Entry.read(entry.path(), replacement.id(), cover,
-                    new TiffReader.Details(replacement, entry.details().pages()));
+            TiffInfoWriter.save(entry.getPath(), expected, replacement);
+            BufferedImage cover = store.remember(entry.getPath(), replacement.getId(), false);
+            return RecentNotebook.read(entry.getPath(), replacement.getId(), cover,
+                    new TiffDetails(replacement, entry.getDetails().getPages()));
         }, changed -> {
             entries.set(entries.indexOf(entry), changed);
             inspect(changed);

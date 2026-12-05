@@ -1,0 +1,58 @@
+{
+  "width": 10,
+  "height": 10,
+  "moves": {
+    "empty": {
+      "x": 2,
+      "y": 2,
+      "width": 4,
+      "height": 4,
+      "dx": 4,
+      "dy": 0
+    },
+    "stationary": {
+      "x": 2,
+      "y": 2,
+      "width": 4,
+      "height": 4,
+      "dx": 0,
+      "dy": 0
+    },
+    "outside": {
+      "x": 2,
+      "y": 2,
+      "width": 4,
+      "height": 4,
+      "dx": -20,
+      "dy": -20
+    }
+  },
+  "samples": {
+    "blue": {
+      "x": 2,
+      "y": 2,
+      "argb": -16776961
+    },
+    "clear": {
+      "x": 2,
+      "y": 2,
+      "argb": 0
+    }
+  },
+  "history": {
+    "initial": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": false
+    },
+    "restored": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    }
+  }
+}

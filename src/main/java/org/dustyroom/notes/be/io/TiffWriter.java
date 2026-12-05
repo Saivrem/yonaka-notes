@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.io;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.awt.color.ICC_ColorSpace;
@@ -28,10 +30,8 @@ import org.dustyroom.notes.be.models.Notebook;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffWriter {
-    private TiffWriter() {
-    }
-
     public static void save(BufferedImage page, Path destination) throws IOException {
         if (Files.exists(destination) && TiffReader.pageCount(destination) > 1) {
             throw new IOException(I18n.text("error.singleRaster"));
@@ -40,20 +40,20 @@ public final class TiffWriter {
     }
 
     public static void save(Notebook notebook, Path destination) throws IOException {
-        save(notebook, destination, notebook.id());
+        save(notebook, destination, notebook.getId());
     }
 
-    public static List<TiffLayers.Page> save(Notebook notebook, Path destination, UUID id) throws IOException {
+    public static List<TiffPage> save(Notebook notebook, Path destination, UUID id) throws IOException {
         return save(notebook, destination, id, null);
     }
 
-    public static List<TiffLayers.Page> save(Notebook notebook, Path destination, UUID id, BufferedImage activeInk) throws IOException {
+    public static List<TiffPage> save(Notebook notebook, Path destination, UUID id, BufferedImage activeInk) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
             encode(notebook, staging, id, activeInk);
             TiffLayers.link(staging, notebook.pageCount());
-            List<TiffLayers.Page> layout = TiffLayers.read(staging);
+            List<TiffPage> layout = TiffLayers.read(staging);
             Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
             return layout;
         } finally {
@@ -84,15 +84,15 @@ public final class TiffWriter {
                 } finally {
                     graphics.dispose();
                 }
-                String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.defaultPaper().name();
+                String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.getDefaultPaper().name();
                 boolean hasOriginal = notebook.paper(index) == Paper.IMAGE;
-                writeImage(writer, parameters, composite, description, density, index == 0 ? notebook.info().withId(id) : null, hasOriginal, notebook.resolution(index), notebook.paperName(index));
+                writeImage(writer, parameters, composite, description, density, index == 0 ? notebook.getInfo().withId(id) : null, hasOriginal, notebook.resolution(index), notebook.paperName(index));
                 writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false, null, null);
                 writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false, null, null);
                 if (hasOriginal) {
                     ImagePlacement placement = notebook.placement(index);
-                    String settings = "%s%d %d %d %d".formatted(TiffLayers.ORIGINAL, placement.x(), placement.y(),
-                            placement.scale(), placement.opacity());
+                    String settings = "%s%d %d %d %d".formatted(TiffLayers.ORIGINAL, placement.getX(), placement.getY(),
+                            placement.getScale(), placement.getOpacity());
                     writeImage(writer, parameters, notebook.readOriginal(index), settings, 0, null, false, null, null);
                 }
             }
@@ -111,10 +111,10 @@ public final class TiffWriter {
         if (resolution != null) {
             BaselineTIFFTagSet tags = BaselineTIFFTagSet.getInstance();
             directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_X_RESOLUTION), TIFFTag.TIFF_RATIONAL,
-                    1, new long[][]{{resolution.xNumerator(), resolution.xDenominator()}}));
+                    1, new long[][]{{resolution.getXNumerator(), resolution.getXDenominator()}}));
             directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_Y_RESOLUTION), TIFFTag.TIFF_RATIONAL,
-                    1, new long[][]{{resolution.yNumerator(), resolution.yDenominator()}}));
-            directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_RESOLUTION_UNIT), resolution.unit()));
+                    1, new long[][]{{resolution.getYNumerator(), resolution.getYDenominator()}}));
+            directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_RESOLUTION_UNIT), resolution.getUnit()));
         }
         if (image.getColorModel().getColorSpace() instanceof ICC_ColorSpace space && !space.isCS_sRGB()) {
             byte[] profile = space.getProfile().getData();
@@ -157,7 +157,7 @@ public final class TiffWriter {
             } finally {
                 writer.dispose();
             }
-            long offset = TiffLayers.read(temporary).getFirst().image();
+            long offset = TiffLayers.read(temporary).getFirst().getImage();
             Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING);
             return offset;
         } finally {

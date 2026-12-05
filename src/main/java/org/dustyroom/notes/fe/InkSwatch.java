@@ -1,9 +1,13 @@
 package org.dustyroom.notes.fe;
 
+import lombok.Value;
 import java.awt.*;
 import javax.swing.Icon;
 
-record InkSwatch(Color color) implements Icon {
+@Value
+class InkSwatch implements Icon {
+    Color color;
+
     public int getIconWidth() { return 24; }
     public int getIconHeight() { return 24; }
 

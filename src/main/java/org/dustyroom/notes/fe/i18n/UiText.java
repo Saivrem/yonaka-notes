@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe.i18n;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 
 import javax.swing.*;
@@ -10,9 +12,8 @@ import java.util.Locale;
 import java.awt.Window;
 import java.util.function.Consumer;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class UiText {
-    private UiText() {}
-
     private static final List<TranslationBinding<?>> bindings = new ArrayList<>();
 
     public static <T> void bind(T owner, String property, Consumer<T> update) {
@@ -23,9 +24,9 @@ public final class UiText {
     }
 
     public static void installDefaults() {
-        Locale locale = Locale.forLanguageTag(I18n.language().id());
+        Locale locale = Locale.forLanguageTag(I18n.language().getId());
         JComponent.setDefaultLocale(locale);
-        for (String key : I18n.english().messages().keySet()) {
+        for (String key : I18n.english().getMessages().keySet()) {
             if (key.startsWith("swing.")) {
                 UIManager.put(key.substring("swing.".length()), I18n.text(key));
             }
@@ -40,7 +41,7 @@ public final class UiText {
             }
         }
         for (Window window : Window.getWindows()) {
-            window.setLocale(Locale.forLanguageTag(I18n.language().id()));
+            window.setLocale(Locale.forLanguageTag(I18n.language().getId()));
             window.invalidate();
             window.validate();
             window.repaint();

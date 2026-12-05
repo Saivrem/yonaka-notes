@@ -1,0 +1,172 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JMenu;
+import javax.swing.JRootPane;
+import javax.swing.JSlider;
+import javax.swing.KeyStroke;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.services.PaperRenderer;
+import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.editor.CanvasCase;
+import org.dustyroom.notes.support.editor.EditorComponents;
+import org.dustyroom.notes.support.editor.PointerSample;
+import org.dustyroom.notes.support.notebook.RasterChecks;
+
+import static java.awt.event.MouseEvent.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@RequiredArgsConstructor
+final class CanvasFixture {
+    private final Function<JRootPane, NotebookFiles> installer;
+    private final Consumer<Notebook> owner;
+    private final CanvasCase data;
+    @Getter private JRootPane root;
+    @Getter private PageCanvas page;
+    @Getter private NotebookFiles files;
+
+    void open() {
+        if ("editor".equals(data.getSurface())) {
+            root = new JRootPane();
+            files = installer.apply(root);
+            page = EditorComponents.find(root, PageCanvas.class);
+            owner.accept(page.getNotebook());
+        } else {
+            Notebook book = switch (data.getSurface()) {
+                case "blank" -> Notebook.blank(data.getWidth(), data.getHeight());
+                case "transparent" -> new Notebook(RasterImages.blank(data.getWidth(), data.getHeight()));
+                case "white" -> new Notebook(RasterImages.filled(data.getWidth(), data.getHeight(), Color.WHITE));
+                case "black" -> new Notebook(RasterImages.filled(data.getWidth(), data.getHeight(), Color.BLACK));
+                default -> throw new IllegalArgumentException(data.getSurface());
+            };
+            owner.accept(book);
+            page = new PageCanvas(book);
+        }
+        if (data.getViewWidth() == 0) {
+            page.setSize(page.getPreferredSize());
+        } else {
+            page.setSize(data.getViewWidth(), data.getViewHeight());
+        }
+    }
+
+    void showFreshSheet() {
+        Notebook next = new Notebook(RasterImages.filled(data.getWidth(), data.getHeight(), Color.WHITE));
+        owner.accept(next);
+        page.showNotebook(next);
+    }
+
+    void gesture(String name) {
+        assertNotNull(data.getGestures().get(name), name);
+        for (PointerSample sample : data.getGestures().get(name)) {
+            Point point = sample.point();
+            switch (sample.getEvent()) {
+                case "down" -> page.beginStroke(point, sample.getPressure());
+                case "stroke" -> page.continueStroke(point, sample.getPressure());
+                case "up" -> page.endStroke(point);
+                case "press" -> mouse(MOUSE_PRESSED, BUTTON1, point);
+                case "secondary" -> mouse(MOUSE_PRESSED, BUTTON3, point);
+                case "drag" -> mouse(MOUSE_DRAGGED, NOBUTTON, point);
+                case "release" -> mouse(MOUSE_RELEASED, BUTTON1, point);
+                case "move" -> mouse(MOUSE_MOVED, NOBUTTON, point);
+                default -> throw new IllegalArgumentException("Unknown pointer event " + sample.getEvent());
+            }
+        }
+    }
+
+    private void mouse(int type, int button, Point point) {
+        int modifiers = type == MOUSE_DRAGGED ? BUTTON1_DOWN_MASK : 0;
+        page.dispatchEvent(new MouseEvent(page, type, 0, modifiers, point.x, point.y, 1, false, button));
+    }
+
+    void click(String button) {
+        EditorComponents.button(root, button).doClick(0);
+    }
+
+    JSlider width() {
+        return EditorComponents.find(root, JSlider.class);
+    }
+
+    JMenu edit() {
+        return root.getJMenuBar().getMenu(1);
+    }
+
+    void undo() {
+        page.undo.actionPerformed(null);
+    }
+
+    void redo() {
+        page.redo.actionPerformed(null);
+    }
+
+    void editUndo() {
+        edit().getItem(0).doClick(0);
+    }
+
+    void editRedo() {
+        edit().getItem(1).doClick(0);
+    }
+
+    void escape() {
+        Object binding = page.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(KeyStroke.getKeyStroke("ESCAPE"));
+        page.getActionMap().get(binding).actionPerformed(null);
+    }
+
+    AbstractButton historyButton(int position) {
+        PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
+        ZoomControl zoom = EditorComponents.find(toolbar, ZoomControl.class);
+        return (JButton) zoom.getParent().getComponent(position);
+    }
+
+    void assertInk(String state) {
+        assertPixels(state, page.page());
+    }
+
+    void assertPixels(String state, BufferedImage image) {
+        assertNotNull(data.getPixels().get(state), state);
+        data.getPixels().get(state).assertMatches(image, state);
+    }
+
+    void assertPreview(String state) {
+        assertPixels(state, painted(page));
+    }
+
+    static BufferedImage painted(PageCanvas canvas) {
+        BufferedImage image = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            canvas.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    void assertRenderedPage() {
+        mouse(MOUSE_EXITED, NOBUTTON, new Point(-1, -1));
+        Notebook notebook = page.getNotebook();
+        int width = page.getWidth();
+        int height = page.getHeight();
+        BufferedImage expected = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D sheet = expected.createGraphics();
+        try {
+            sheet.scale((double) width / page.page().getWidth(), (double) height / page.page().getHeight());
+            PaperRenderer.paint(sheet, page.page(), notebook.cachedBackground(notebook.currentIndex()),
+                    notebook.paper(notebook.currentIndex()), page.page().getWidth(), page.page().getHeight(), page.density());
+        } finally {
+            sheet.dispose();
+        }
+        BufferedImage screen = painted(page);
+        RasterChecks.assertPixels(expected, screen, "Canvas rendering");
+    }
+}

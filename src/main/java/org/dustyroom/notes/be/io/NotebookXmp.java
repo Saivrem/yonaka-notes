@@ -13,11 +13,14 @@ import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.*;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.w3c.dom.*;
 import org.xml.sax.SAXException;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class NotebookXmp {
     private static final String NOTES = "https://github.com/Saivrem/yonaka-notes/ns/1.0/";
     static final int TAG = 700;
@@ -25,8 +28,6 @@ final class NotebookXmp {
     private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
     private static final String DC = "http://purl.org/dc/elements/1.1/";
     private static final TIFFTag PACKET = new TIFFTag("XMP", TAG, 1 << TIFFTag.TIFF_BYTE);
-
-    private NotebookXmp() {}
 
     static IIOMetadata write(IIOMetadata metadata, NotebookInfo info) throws IOException {
         byte[] bytes = update(null, info);
@@ -116,18 +117,18 @@ final class NotebookXmp {
         }
         Element oldId = (Element) doc.getElementsByTagNameNS(MM, "DocumentID").item(0);
         if (oldId != null) {
-            oldId.setTextContent("uuid:" + info.id());
+            oldId.setTextContent("uuid:" + info.getId());
         } else {
-            subject.setAttributeNS(MM, "xmpMM:DocumentID", "uuid:" + info.id());
+            subject.setAttributeNS(MM, "xmpMM:DocumentID", "uuid:" + info.getId());
         }
         Element oldCover = (Element) doc.getElementsByTagNameNS(NOTES, "Cover").item(0);
         if (oldCover != null) {
-            oldCover.setTextContent(info.cover().id());
+            oldCover.setTextContent(info.getCover().id());
         } else {
-            subject.setAttributeNS(NOTES, "yn:Cover", info.cover().id());
+            subject.setAttributeNS(NOTES, "yn:Cover", info.getCover().id());
         }
-        setText(doc, subject, "title", info.title());
-        setText(doc, subject, "description", info.description());
+        setText(doc, subject, "title", info.getTitle());
+        setText(doc, subject, "description", info.getDescription());
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Transformer transformer = TransformerFactory.newDefaultInstance().newTransformer();

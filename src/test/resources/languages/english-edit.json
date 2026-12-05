@@ -1,0 +1,7 @@
+{
+  "id": "en-US",
+  "name": "English",
+  "messages": {
+    "file.new": "Start writing"
+  }
+}

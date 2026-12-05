@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.i18n;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.be.io.TranslationJson;
 
@@ -16,9 +18,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class I18n {
-    private I18n() {}
-
     private static final System.Logger LOG = System.getLogger(I18n.class.getName());
     private static final Map<String, Language> BUNDLED = load();
     private static final Map<String, Language> LANGUAGES = new LinkedHashMap<>(BUNDLED);
@@ -28,7 +29,7 @@ public final class I18n {
     public static void loadProfile(List<Language> local, String selectedId) {
         LANGUAGES.clear();
         LANGUAGES.putAll(BUNDLED);
-        local.forEach(language -> LANGUAGES.put(language.id(), language));
+        local.forEach(language -> LANGUAGES.put(language.getId(), language));
         select(selectedId);
     }
 
@@ -37,8 +38,8 @@ public final class I18n {
     }
 
     public static void install(Language language) {
-        LANGUAGES.put(language.id(), language);
-        if (current.id().equals(language.id())) {
+        LANGUAGES.put(language.getId(), language);
+        if (current.getId().equals(language.getId())) {
             current = language;
         }
     }
@@ -82,13 +83,13 @@ public final class I18n {
     }
 
     static String format(Language selected, String key, Object... arguments) {
-        String english = english().messages().get(key);
+        String english = english().getMessages().get(key);
         if (english == null) {
             throw new MissingResourceException("Unknown translation key", I18n.class.getName(), key);
         }
-        String pattern = selected.messages().getOrDefault(key, english);
+        String pattern = selected.getMessages().getOrDefault(key, english);
         try {
-            return String.format(Locale.forLanguageTag(selected.id()), pattern, arguments);
+            return String.format(Locale.forLanguageTag(selected.getId()), pattern, arguments);
         } catch (IllegalFormatException exception) {
             LOG.log(System.Logger.Level.WARNING, "Invalid translation format for " + key, exception);
             return String.format(Locale.ENGLISH, english, arguments);
@@ -101,8 +102,8 @@ public final class I18n {
             for (String filename : index.lines().toList()) {
                 try (BufferedReader input = reader(filename)) {
                     Language language = parse(input);
-                    if (languages.putIfAbsent(language.id(), language) != null) {
-                        throw new IllegalArgumentException("Duplicate language " + language.id());
+                    if (languages.putIfAbsent(language.getId(), language) != null) {
+                        throw new IllegalArgumentException("Duplicate language " + language.getId());
                     }
                 } catch (RuntimeException | IOException exception) {
                     LOG.log(System.Logger.Level.WARNING, "Cannot load translation " + filename, exception);

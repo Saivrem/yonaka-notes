@@ -1,0 +1,12 @@
+{
+  "tiff": "delete/three.tif",
+  "history": {
+    "initial": {
+      "pages": 3,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": false
+    }
+  }
+}

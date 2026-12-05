@@ -9,6 +9,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.i18n.TranslationFiles;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.fe.i18n.UiText;
 import org.dustyroom.notes.fe.settings.TranslationPanel;
 import java.io.IOException;
@@ -28,11 +29,11 @@ import org.dustyroom.notes.be.persistence.LocalSettings;
 import javax.swing.*;
 
 public final class Appearance {
-    enum Mode { System, Light, Dark }
+    final NotebookProfile profile;
     private final Preferences settings;
     private final BooleanSupplier detectSystemDark;
-    private final EnumMap<Mode, JRadioButtonMenuItem> choices = new EnumMap<>(Mode.class);
-    private volatile Mode mode;
+    private final EnumMap<ThemeMode, JRadioButtonMenuItem> choices = new EnumMap<>(ThemeMode.class);
+    private volatile ThemeMode mode;
     private Boolean dark;
     private boolean choosing;
     Runnable folderChanged = () -> {};
@@ -40,26 +41,31 @@ public final class Appearance {
             Thread.ofPlatform().daemon().name("system-appearance").factory());
 
     public Appearance() {
-        this(Preferences.userNodeForPackage(Appearance.class), Appearance::systemDark);
+        this(localProfile(), Appearance::systemDark);
     }
 
-    Appearance(Preferences settings, BooleanSupplier detectSystemDark) {
-        this.settings = settings;
+    private static NotebookProfile localProfile() {
+        return new NotebookProfile(PaperStore.localDatabase(), Preferences.userNodeForPackage(Appearance.class));
+    }
+
+    Appearance(NotebookProfile profile, BooleanSupplier detectSystemDark) {
+        this.profile = profile;
+        this.settings = profile.getPreferences();
         this.detectSystemDark = detectSystemDark;
-        mode = Mode.valueOf(settings.get("theme", Mode.System.name()));
+        mode = ThemeMode.valueOf(settings.get("theme", ThemeMode.System.name()));
     }
 
     void start() {
-        apply(mode == Mode.Dark);
+        apply(mode == ThemeMode.Dark);
         UiText.installDefaults();
         worker.scheduleWithFixedDelay(this::checkSystemTheme, 0, 5, TimeUnit.SECONDS);
     }
 
     private void checkSystemTheme() {
-        if (mode == Mode.System) {
+        if (mode == ThemeMode.System) {
             boolean detected = detectSystemDark.getAsBoolean();
             SwingUtilities.invokeLater(() -> {
-                if (mode == Mode.System && !worker.isShutdown()) {
+                if (mode == ThemeMode.System && !worker.isShutdown()) {
                     apply(detected);
                 }
             });
@@ -69,7 +75,7 @@ public final class Appearance {
     JMenu themeMenu() {
         JMenu menu = UiText.menu("settings.theme");
         ButtonGroup group = new ButtonGroup();
-        for (Mode option : Mode.values()) {
+        for (ThemeMode option : ThemeMode.values()) {
             JRadioButtonMenuItem item = UiText.radioItem("theme." + option.name().toLowerCase(Locale.ROOT));
             choices.put(option, item);
             group.add(item);
@@ -80,7 +86,7 @@ public final class Appearance {
         return menu;
     }
 
-    private void selectMode(Mode selected) {
+    private void selectMode(ThemeMode selected) {
         if (mode == selected) {
             return;
         }
@@ -90,10 +96,10 @@ public final class Appearance {
         if (item != null) {
             item.setSelected(true);
         }
-        if (selected == Mode.System) {
+        if (selected == ThemeMode.System) {
             worker.execute(this::checkSystemTheme);
         } else {
-            apply(selected == Mode.Dark);
+            apply(selected == ThemeMode.Dark);
         }
     }
 
@@ -128,21 +134,18 @@ public final class Appearance {
         return false;
     }
 
-    private static Path profile() {
-        return PaperStore.localDatabase().getParent();
-    }
-
     public static void loadLanguage() {
-        String selected = Preferences.userNodeForPackage(Appearance.class).get("language", "en-US");
-        I18n.loadProfile(new TranslationFiles(profile()).load(), selected);
+        NotebookProfile profile = localProfile();
+        String selected = profile.getPreferences().get("language", "en-US");
+        I18n.loadProfile(new TranslationFiles(profile.getDirectory()).load(), selected);
     }
 
     void clearLocalSettings() throws IOException, BackingStoreException {
-        LocalSettings.reset(PaperStore.localDatabase(), settings);
+        LocalSettings.reset(profile.getDatabase(), settings);
     }
 
     void applyDefaults() {
-        mode = Mode.System;
+        mode = ThemeMode.System;
         JRadioButtonMenuItem system = choices.get(mode);
         if (system != null) {
             system.setSelected(true);
@@ -217,7 +220,7 @@ public final class Appearance {
         CardLayout layout = new CardLayout();
         JPanel pages = new JPanel(layout);
         pages.add(appearancePage, sections[0]);
-        pages.add(new TranslationPanel(profile(), languages), sections[1]);
+        pages.add(new TranslationPanel(profile.getDirectory(), languages), sections[1]);
         pages.add(notebooks, sections[2]);
         JList<String> sidebar = new JList<>(sections);
         sidebar.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -248,11 +251,11 @@ public final class Appearance {
                 }
                 folderChanged.run();
             }
-            selectMode(Mode.values()[themes.getSelectedIndex()]);
+            selectMode(ThemeMode.values()[themes.getSelectedIndex()]);
             Language selected = (Language) languages.getSelectedItem();
-            if (!selected.id().equals(I18n.language().id())) {
-                I18n.select(selected.id());
-                settings.put("language", selected.id());
+            if (!selected.getId().equals(I18n.language().getId())) {
+                I18n.select(selected.getId());
+                settings.put("language", selected.getId());
                 UiText.refresh();
             }
         };

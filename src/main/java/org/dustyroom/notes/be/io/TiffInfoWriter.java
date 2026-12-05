@@ -6,26 +6,27 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Objects;
 import javax.imageio.stream.FileImageOutputStream;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import static java.nio.file.StandardCopyOption.*;
 
 /** Updates tag 700 in a staged copy, retaining the original pixels, private tags and directory offsets. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffInfoWriter {
-    private TiffInfoWriter() {}
-
     public static void save(Path path, NotebookInfo expected, NotebookInfo replacement) throws IOException {
         Path file = path.toRealPath();
         BasicFileAttributes before = Files.readAttributes(file, BasicFileAttributes.class);
         Path copy = Files.createTempFile(file.getParent(), ".yonaka-info-", ".tif");
         try {
             Files.copy(file, copy, REPLACE_EXISTING, COPY_ATTRIBUTES);
-            if (!TiffReader.details(copy).info().equals(expected)) {
+            if (!TiffReader.details(copy).getInfo().equals(expected)) {
                 throw new IOException("Notebook details changed on disk");
             }
             try (FileImageOutputStream out = new FileImageOutputStream(copy.toFile())) {
                 update(out, replacement);
             }
-            if (!TiffReader.details(copy).info().equals(replacement)) {
+            if (!TiffReader.details(copy).getInfo().equals(replacement)) {
                 throw new IOException("Could not verify saved notebook details");
             }
             BasicFileAttributes now = Files.readAttributes(file, BasicFileAttributes.class);

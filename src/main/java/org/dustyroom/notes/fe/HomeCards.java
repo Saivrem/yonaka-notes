@@ -1,13 +1,6 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.HierarchyBoundsAdapter;
-import java.awt.event.HierarchyEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -15,7 +8,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.*;
 import org.dustyroom.notes.be.i18n.I18n;
-import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.fe.i18n.UiText;
 
 /** Full-width rows and fixed-size tiles share the same keyboard-accessible actions. */
@@ -28,30 +21,26 @@ final class HomeCards extends JPanel implements Scrollable {
     private boolean detailsFocused;
     private boolean tiles;
 
-    void display(List<Entry> entries, boolean grid, Consumer<Entry> open, Consumer<Entry> details,
-                 Consumer<Entry> hide, Consumer<Entry> delete) {
+    void display(List<RecentNotebook> entries, boolean grid, Consumer<RecentNotebook> open, Consumer<RecentNotebook> details,
+                 Consumer<RecentNotebook> hide, Consumer<RecentNotebook> delete) {
         tiles = grid;
         removeAll();
         detailButtons.clear();
         openButtons.clear();
         removeButtons.clear();
-        for (Entry entry : entries) {
+        for (RecentNotebook entry : entries) {
             JPanel card = new JPanel(new BorderLayout(8, 4));
             card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
-            String name = entry.title();
-            String summary = entry.details() == null ? "" : entry.details().info().description();
+            String name = entry.getTitle();
+            String summary = entry.getDetails() == null ? "" : entry.getDetails().getInfo().getDescription();
             JButton body = new JButton();
             body.setLayout(new BorderLayout(12, 4));
             body.setContentAreaFilled(false);
             body.setBorderPainted(false);
-            body.addFocusListener(new FocusAdapter() {
-                @Override public void focusGained(FocusEvent event) { body.setBorderPainted(true); }
-                @Override public void focusLost(FocusEvent event) { body.setBorderPainted(false); }
-            });
             body.setMargin(new Insets(0, 0, 0, 0));
             body.getAccessibleContext().setAccessibleName(name);
-            JLabel cover = new JLabel(new HomePanel.Cover(entry.cover(), grid ? 126 : 64, grid ? 164 : 80));
+            JLabel cover = new JLabel(new CoverIcon(entry.getCover(), grid ? 126 : 64, grid ? 164 : 80));
             body.add(cover, grid ? BorderLayout.NORTH : BorderLayout.WEST);
             JLabel caption = new JLabel();
             caption.setFont(caption.getFont().deriveFont(Font.BOLD));
@@ -60,7 +49,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 caption.setHorizontalAlignment(SwingConstants.CENTER);
                 caption.setText("<html><div style='text-align:center;width:116px'>" + escaped + "</div></html>");
                 if (!summary.isBlank()) {
-                    attachDescription(body, cover, summary);
+                    HomeCardHover.install(body, cover, summary);
                 }
             } else {
                 caption.setText("<html>" + escaped + "</html>");
@@ -81,7 +70,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 copy.add(summaryArea);
             }
             body.add(copy);
-            bind(body, () -> {
+            bind(body, true, () -> {
                 detailsFocused = false;
                 open.accept(entry);
             });
@@ -90,14 +79,14 @@ final class HomeCards extends JPanel implements Scrollable {
             UiText.bind(info, "accessible", target -> target.getAccessibleContext().setAccessibleName(
                     I18n.text("home.details") + " · " + name));
             UiText.tooltip(info, "home.details");
-            bind(info, () -> {
+            bind(info, false, () -> {
                 detailsFocused = true;
                 details.accept(entry);
             });
             body.setEnabled(isEnabled());
             info.setEnabled(isEnabled());
-            openButtons.put(entry.path(), body);
-            detailButtons.put(entry.path(), info);
+            openButtons.put(entry.getPath(), body);
+            detailButtons.put(entry.getPath(), info);
             JButton remove = new JButton(new TrashIcon());
             remove.setMargin(new Insets(0, 3, 0, 3));
             UiText.tooltip(remove, "home.remove");
@@ -107,12 +96,12 @@ final class HomeCards extends JPanel implements Scrollable {
             menu.add(UiText.item("home.hide")).addActionListener(event -> hide.accept(entry));
             menu.add(UiText.item("home.delete")).addActionListener(event -> delete.accept(entry));
             remove.setComponentPopupMenu(menu);
-            bind(remove, () -> {
+            bind(remove, false, () -> {
                 menu.show(remove, 0, remove.getHeight());
                 MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{menu, menu.getSubElements()[0]});
             });
             remove.setEnabled(isEnabled());
-            removeButtons.put(entry.path(), remove);
+            removeButtons.put(entry.getPath(), remove);
             JPanel actions = new JPanel(new BorderLayout(4, 0));
             actions.add(info);
             actions.add(remove, BorderLayout.LINE_END);
@@ -128,70 +117,6 @@ final class HomeCards extends JPanel implements Scrollable {
         }
         revalidate();
         repaint();
-    }
-
-    private static void attachDescription(JButton button, JLabel cover, String summary) {
-        button.getAccessibleContext().setAccessibleDescription(summary);
-        JTextArea note = new JTextArea(summary) {
-            @Override public boolean contains(int x, int y) {
-                return false;
-            }
-        };
-        note.setEditable(false);
-        note.setFocusable(false);
-        note.setLineWrap(true);
-        note.setWrapStyleWord(true);
-        note.setBackground(UIManager.getColor("ToolTip.background"));
-        note.setForeground(UIManager.getColor("ToolTip.foreground"));
-        note.setFont(UIManager.getFont("ToolTip.font"));
-        note.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
-                BorderFactory.createEmptyBorder(5, 7, 5, 7)));
-        cover.setLayout(null);
-        cover.add(note);
-        note.setVisible(false);
-
-        Timer delay = new Timer(1000, event -> {
-            int width = cover.getWidth() - 8;
-            if (width <= 0 || !button.isEnabled() || button.getModel().isPressed()) {
-                return;
-            }
-            note.setSize(width, Short.MAX_VALUE);
-            int height = Math.min(note.getPreferredSize().height, cover.getHeight() - 8);
-            if (height > 0) {
-                note.setBounds(4, cover.getHeight() - height - 4, width, height);
-                note.setVisible(true);
-            }
-        });
-        delay.setRepeats(false);
-        Runnable dismiss = () -> {
-            delay.stop();
-            note.setVisible(false);
-        };
-        MouseAdapter hover = new MouseAdapter() {
-            @Override public void mouseMoved(MouseEvent event) {
-                dismiss.run();
-                if (button.isEnabled()) {
-                    delay.restart();
-                }
-            }
-
-            @Override public void mouseEntered(MouseEvent event) { mouseMoved(event); }
-            @Override public void mouseExited(MouseEvent event) { dismiss.run(); }
-            @Override public void mousePressed(MouseEvent event) { dismiss.run(); }
-            @Override public void mouseDragged(MouseEvent event) { dismiss.run(); }
-        };
-        button.addMouseListener(hover);
-        button.addMouseMotionListener(hover);
-        button.addPropertyChangeListener("enabled", event -> dismiss.run());
-        button.addHierarchyListener(event -> {
-            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !button.isShowing()) {
-                dismiss.run();
-            }
-        });
-        button.addHierarchyBoundsListener(new HierarchyBoundsAdapter() {
-            @Override public void ancestorMoved(HierarchyEvent event) { dismiss.run(); }
-            @Override public void ancestorResized(HierarchyEvent event) { dismiss.run(); }
-        });
     }
 
     void restoreFocus(Path path) {
@@ -215,17 +140,11 @@ final class HomeCards extends JPanel implements Scrollable {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
     }
 
-    private void bind(JButton button, Runnable action) {
+    private void bind(JButton button, boolean paintFocusBorder, Runnable action) {
         button.addActionListener(event -> action.run());
         button.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "activate");
-        button.getActionMap().put("activate", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent event) { button.doClick(0); }
-        });
-        button.addFocusListener(new FocusAdapter() {
-            @Override public void focusGained(FocusEvent event) {
-                scrollRectToVisible(SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), HomeCards.this));
-            }
-        });
+        button.getActionMap().put("activate", new EditorAction(null, () -> button.doClick(0)));
+        button.addFocusListener(new HomeCardFocus(this, button, paintFocusBorder));
     }
 
     private int columns() {

@@ -1,0 +1,36 @@
+{
+  "tiff": "multipage/source.tif",
+  "strokes": {
+    "middle": {
+      "x": 2,
+      "y": 3,
+      "endX": 2,
+      "endY": 3,
+      "width": 2
+    },
+    "first": {
+      "x": 1,
+      "y": 1,
+      "endX": 1,
+      "endY": 1,
+      "width": 2
+    }
+  },
+  "samples": {
+    "clear": {
+      "x": 2,
+      "y": 3,
+      "argb": 0
+    },
+    "marked": {
+      "x": 2,
+      "y": 3,
+      "argb": -16777216
+    },
+    "first-marked": {
+      "x": 1,
+      "y": 1,
+      "argb": -16777216
+    }
+  }
+}

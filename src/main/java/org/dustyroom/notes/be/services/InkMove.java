@@ -4,12 +4,12 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.awt.image.WritableRaster;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 /** Reads every source sample from the original page, even where the two rectangles overlap. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class InkMove {
-    private InkMove() {
-    }
-
     public static BufferedImage render(BufferedImage page, Rectangle area, Rectangle source,
                                        Rectangle destination, int dx, int dy) {
         WritableRaster raster = page.getColorModel().createCompatibleWritableRaster(area.width, area.height);

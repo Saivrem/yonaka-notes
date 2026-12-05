@@ -1,0 +1,65 @@
+package org.dustyroom.notes.be.io;
+
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.awt.image.IndexColorModel;
+import java.io.IOException;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.plugins.tiff.TIFFImageReadParam;
+import javax.imageio.stream.FileImageInputStream;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.models.NotebookInfo;
+
+final class TiffSource implements AutoCloseable {
+    private final FileImageInputStream input;
+    private final ImageReader reader;
+
+    TiffSource(Path path, long offset) throws IOException {
+        input = new DirectoryInput(path, offset);
+        reader = ImageIO.getImageReadersByFormatName("TIFF").next();
+        try {
+            if (!reader.getOriginatingProvider().canDecodeInput(input)) {
+                throw new IOException(I18n.text("error.unrecognized"));
+            }
+            reader.setInput(input, false, false);
+        } catch (IOException | RuntimeException failure) {
+            close();
+            throw failure;
+        }
+    }
+
+    NotebookInfo readInfo() throws IOException {
+        TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
+        params.setReadUnknownTags(true);
+        params.setSourceRegion(new Rectangle(0, 0, 1, 1));
+        reader.read(0, params);
+        return NotebookXmp.read(reader.getImageMetadata(0));
+    }
+
+    TiffPreview preview(int size) throws IOException {
+        return new TiffPreview(read(size), reader.getWidth(0), reader.getHeight(0));
+    }
+
+    private BufferedImage read(int previewSize) throws IOException {
+        TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
+        if (previewSize > 0) {
+            int longest = Math.max(reader.getWidth(0), reader.getHeight(0));
+            int step = Math.max(1, Math.ceilDiv(longest, previewSize));
+            params.setSourceSubsampling(step, step, 0, 0);
+        }
+
+        BufferedImage image = reader.read(0, params);
+        if (image.getColorModel() instanceof IndexColorModel palette) {
+            return palette.convertToIntDiscrete(image.getRaster(), false);
+        }
+        return image;
+    }
+
+    @Override
+    public void close() throws IOException {
+        reader.dispose();
+        input.close();
+    }
+}

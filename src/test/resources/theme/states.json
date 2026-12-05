@@ -1,0 +1,6 @@
+{
+  "initial": { "selected": [true, false, false], "stored": "" },
+  "dark":    { "selected": [false, false, true], "stored": "Dark" },
+  "light":   { "selected": [false, true, false], "stored": "Light" },
+  "system":  { "selected": [true, false, false], "stored": "System" }
+}

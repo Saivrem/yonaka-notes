@@ -1,0 +1,3 @@
+name,fixture
+16-bit grayscale sample at the page edge,clear-gray
+large opaque page restored from disk,clear-opaque

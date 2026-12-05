@@ -27,12 +27,16 @@ import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.FileImageInputStream;
 import java.util.Iterator;
+import lombok.Value;
 import org.dustyroom.notes.be.i18n.I18n;
 
-public record BackgroundLibrary(Path directory) {
+@Value
+public class BackgroundLibrary {
     private static final Set<String> EXTENSIONS = Arrays.stream(ImageIO.getReaderFileSuffixes())
             .map(suffix -> suffix.toLowerCase(Locale.ROOT))
             .collect(Collectors.toUnmodifiableSet());
+
+    Path directory;
 
     public static String name(Path path) {
         String file = path.getFileName().toString();
@@ -59,15 +63,8 @@ public record BackgroundLibrary(Path directory) {
         }
     }
 
-    public record Entry(Path file, String title, String description) {
-        @Override
-        public String toString() {
-            return title;
-        }
-    }
-
-    public List<Entry> entries() throws IOException {
-        List<Entry> items = new ArrayList<>();
+    public List<BackgroundEntry> entries() throws IOException {
+        List<BackgroundEntry> items = new ArrayList<>();
         for (Path file : list()) {
             try {
                 items.add(details(file));
@@ -76,7 +73,7 @@ public record BackgroundLibrary(Path directory) {
                         "Could not read background metadata for " + file, failure);
             }
         }
-        items.sort(Comparator.comparing(Entry::title, String.CASE_INSENSITIVE_ORDER));
+        items.sort(Comparator.comparing(BackgroundEntry::getTitle, String.CASE_INSENSITIVE_ORDER));
         return items;
     }
 
@@ -84,7 +81,7 @@ public record BackgroundLibrary(Path directory) {
         return file.resolveSibling(file.getFileName() + ".properties");
     }
 
-    public static Entry details(Path file) throws IOException {
+    public static BackgroundEntry details(Path file) throws IOException {
         Path sidecar = metadata(file);
         Properties props = new Properties();
         if (!Files.notExists(sidecar, LinkOption.NOFOLLOW_LINKS)) {
@@ -98,39 +95,39 @@ public record BackgroundLibrary(Path directory) {
             }
         }
         String title = props.getProperty("title", "").strip();
-        return new Entry(file, title.isEmpty() ? name(file) : title, props.getProperty("description", ""));
+        return new BackgroundEntry(file, title.isEmpty() ? name(file) : title, props.getProperty("description", ""));
     }
 
-    private static void write(Entry entry) throws IOException {
+    private static void write(BackgroundEntry entry) throws IOException {
         Properties props = new Properties();
-        props.setProperty("title", entry.title());
-        props.setProperty("description", entry.description());
-        StagedFile.write(metadata(entry.file()), writer -> props.store(writer, null),
+        props.setProperty("title", entry.getTitle());
+        props.setProperty("description", entry.getDescription());
+        StagedFile.write(metadata(entry.getFile()), writer -> props.store(writer, null),
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private void checkCurrent(Entry expected) throws IOException {
-        Path file = expected.file();
+    private void checkCurrent(BackgroundEntry expected) throws IOException {
+        Path file = expected.getFile();
         if (!directory.equals(file.getParent()) || !supported(file)
                 || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || !expected.equals(details(file))) {
             throw new IOException(I18n.text("paper.changed"));
         }
     }
 
-    public void save(Entry expected, String title, String description) throws IOException {
+    public void save(BackgroundEntry expected, String title, String description) throws IOException {
         if (title.isBlank()) {
             throw new IOException(I18n.text("paper.blankTitle"));
         }
         locked(() -> {
             checkCurrent(expected);
-            write(new Entry(expected.file(), title.strip(), description));
+            write(new BackgroundEntry(expected.getFile(), title.strip(), description));
         });
     }
 
-    public void remove(Entry expected) throws IOException {
+    public void remove(BackgroundEntry expected) throws IOException {
         locked(() -> {
             checkCurrent(expected);
-            Path file = expected.file();
+            Path file = expected.getFile();
             Path staged = Files.createTempFile(directory, ".remove-", ".tmp");
             try {
                 Files.move(file, staged, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -189,7 +186,7 @@ public record BackgroundLibrary(Path directory) {
         try {
             Files.copy(source, staged, StandardCopyOption.REPLACE_EXISTING);
             BufferedImage image = read(staged);
-            Entry sourceDetails = details(source);
+            BackgroundEntry sourceDetails = details(source);
             Path target = directory.resolve(filename);
             locked(() -> {
                 checkDuplicate(stem);
@@ -197,7 +194,7 @@ public record BackgroundLibrary(Path directory) {
                         || Files.exists(metadata(target), LinkOption.NOFOLLOW_LINKS)) {
                     throw new IOException(I18n.text("paper.duplicate", stem));
                 }
-                write(new Entry(target, sourceDetails.title(), sourceDetails.description()));
+                write(new BackgroundEntry(target, sourceDetails.getTitle(), sourceDetails.getDescription()));
                 try {
                     Files.move(staged, target);
                 } catch (IOException failure) {
@@ -220,12 +217,7 @@ public record BackgroundLibrary(Path directory) {
         }
     }
 
-    @FunctionalInterface
-    private interface Change {
-        void run() throws IOException;
-    }
-
-    private void locked(Change change) throws IOException {
+    private void locked(BackgroundChange change) throws IOException {
         try (FileChannel channel = FileChannel.open(directory.resolve(".import.lock"), StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE); FileLock lock = channel.tryLock()) {
             if (lock == null) {

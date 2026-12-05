@@ -1,0 +1,206 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.BorderLayout;
+import java.awt.Container;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import javax.swing.AbstractButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.NotebookCover;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.support.editor.EditorComponents;
+import org.dustyroom.notes.support.editor.Edt;
+
+import static org.dustyroom.notes.support.FixtureFiles.ROOT;
+import static org.dustyroom.notes.support.editor.EditorComponents.button;
+import static org.dustyroom.notes.support.editor.EditorComponents.findLabel;
+import static org.dustyroom.notes.support.editor.EditorComponents.layout;
+import static org.junit.jupiter.api.Assertions.*;
+
+final class HomePanelSteps {
+    private final FileSession editor;
+    private final Path path;
+    private final Map<String, String> text;
+    private HomePanel home;
+    HomePanelSteps(FileSession editor) {
+        this.editor = editor;
+        path = editor.path("notebook.tiff");
+        try {
+            text = ROOT.jsonMap("editor/home/cards.json", String.class);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    void launch() throws Exception {
+        Edt.run(() -> {
+            editor.install(new RecentNotebooks(editor.path("home.db")));
+            home = NotebookWindow.installHome(editor.root, editor.files, () -> editor.directory,
+                    message -> editor.error = message);
+            home.setSize(960, 720);
+            layout(home);
+        });
+    }
+
+    void assertMotto() throws Exception {
+        Edt.run(() -> {
+            JLabel title = findLabel(home, text.get("title"));
+            JLabel motto = findLabel(home, text.get("motto"));
+            assertNotNull(title);
+            assertNotNull(motto);
+            Point top = SwingUtilities.convertPoint(title, 0, 0, home);
+            Point subtitle = SwingUtilities.convertPoint(motto, 0, 0, home);
+            assertEquals(top.x, subtitle.x);
+            assertTrue(subtitle.y >= top.y + title.getHeight());
+            assertTrue(motto.getWidth() >= motto.getPreferredSize().width);
+        });
+    }
+
+    void assertWelcomeActions() throws Exception {
+        Edt.run(() -> {
+            assertTrue(home.isVisible());
+            assertEquals(3, editor.root.getJMenuBar().getMenuCount());
+            assertEquals("Help", editor.root.getJMenuBar().getMenu(2).getText());
+            assertFalse(editor.root.getJMenuBar().getMenu(0).getItem(2).isEnabled());
+            AbstractButton create = button(home, "New Notebook");
+            AbstractButton browse = button(create.getParent(), "Open notebook");
+            home.setSize(960, 720);
+            layout(home);
+            assertNotNull(create.getIcon());
+            assertNotNull(browse.getIcon());
+            assertTrue(browse.getText().isEmpty());
+            assertEquals("Open notebook", browse.getToolTipText());
+            assertEquals(create.getHeight(), browse.getHeight());
+            assertEquals(browse.getHeight(), browse.getWidth());
+            assertTrue(browse.getX() > create.getX() + create.getWidth());
+            assertTrue(create.isFocusable());
+            assertTrue(browse.isFocusable());
+            browse.doClick(0);
+            assertEquals(1, editor.openDialogs);
+            assertTrue(home.isVisible());
+        });
+    }
+
+    void assertNewNotebookMenu() throws Exception {
+        Edt.run(() -> {
+            button(home, "New Notebook").doClick(0);
+            assertFalse(home.isVisible());
+            assertEquals("Page", editor.root.getJMenuBar().getMenu(3).getText());
+            assertEquals("Help", editor.root.getJMenuBar().getMenu(4).getText());
+        });
+    }
+
+    void returnFromBlankNotebook() throws Exception {
+        Edt.run(() -> {
+            button(editor.root.getContentPane(), "← Home").doClick(0);
+            assertTrue(home.isVisible());
+            assertFalse(Files.exists(path));
+            assertFalse(Files.exists(editor.path("home.db")));
+        });
+    }
+
+    void drawInNewNotebook() throws Exception {
+        Edt.run(() -> {
+            button(home, "New Notebook").doClick(0);
+            PageCanvas canvas = EditorComponents.find(editor.root, PageCanvas.class);
+            canvas.setSize(canvas.getPreferredSize());
+            Point dot = new Point(10, 10);
+            canvas.beginStroke(dot, 1);
+            canvas.endStroke(dot);
+        });
+    }
+
+    void tryReturnHome() throws Exception {
+        Edt.run(() -> button(editor.root.getContentPane(), "← Home").doClick(0));
+    }
+
+    void assertEditingUnsavedInk() throws Exception {
+        Edt.run(() -> {
+            assertFalse(home.isVisible());
+            assertTrue(editor.page.getNotebook().isModified());
+        });
+    }
+
+    void awaitSaveError() throws Exception {
+        FileSession.until("Save error", () -> editor.error != null);
+        assertFalse(Edt.call(home::isVisible));
+    }
+
+    void assertSavedCard() throws Exception {
+        FileSession.until("Saved notebook card", () -> home.isVisible() && button(home, "List").isEnabled()
+                && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
+        assertEquals(NotebookCover.PAGE, TiffReader.details(path).getInfo().getCover());
+    }
+
+    void inspectGridAndSwitchToList() throws Exception {
+        Edt.run(() -> {
+            assertEquals(path.getFileName().toString(), button(home, "notebook.tiff").getAccessibleContext().getAccessibleName());
+            AbstractButton details = button(home, "Details · notebook.tiff");
+            details.doClick(0);
+            layout(home);
+            JComponent layers = (JComponent) ((BorderLayout) home.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            Container inspector = findLabel(home, "Notebook details").getParent();
+            Rectangle panel = SwingUtilities.convertRectangle(inspector.getParent(), inspector.getBounds(), layers);
+            Rectangle trigger = SwingUtilities.convertRectangle(details.getParent(), details.getBounds(), layers);
+            assertTrue(trigger.intersects(panel));
+            assertFalse(layers.isOptimizedDrawingEnabled(), "Repainting a card must account for the overlapping inspector");
+            assertTrue(EditorComponents.find(home, JTextField.class).isEditable());
+            button(home, "Close").doClick(0);
+            button(home, "List").doClick(0);
+            button(home, "Details · notebook.tiff").doClick(0);
+        });
+    }
+
+    void saveEditedDetails() throws Exception {
+        long bytes = Files.size(path);
+        String fileSize = I18n.text("home.size", bytes / (1024.0 * 1024), bytes);
+        FileSession.until("Size in details", () -> findLabel(home, fileSize) != null);
+        Edt.run(() -> {
+            Container inspector = findLabel(home, "Notebook details").getParent();
+            assertNotNull(findLabel(inspector, I18n.text("home.pages", 1)));
+            assertNull(findLabel(inspector, "1"));
+            EditorComponents.find(home, JTextField.class).setText(text.get("edited"));
+            button(home, "Plum").doClick(0);
+            button(home, "Save").doClick(0);
+        });
+        FileSession.until("Edited title", () -> button(home, text.get("edited")) != null);
+    }
+
+    void assertSavedDetails() throws Exception {
+        assertEquals(text.get("edited"), TiffReader.details(path).getInfo().getTitle());
+        assertEquals(NotebookCover.PLUM, TiffReader.details(path).getInfo().getCover());
+    }
+
+    void reopenCard() throws Exception {
+        Edt.run(() -> button(home, text.get("edited")).doClick(0));
+        FileSession.until("Editor opens from Home", () -> !home.isVisible());
+    }
+
+    void discardReopenedEdits() throws Exception {
+        Edt.run(() -> {
+            PageCanvas canvas = EditorComponents.find(editor.root, PageCanvas.class);
+            assertEquals(text.get("edited"), canvas.getNotebook().getInfo().getTitle());
+            canvas.beginStroke(new Point(20, 20), 1);
+            canvas.endStroke(new Point(20, 20));
+            editor.decision = SaveDecision.DISCARD;
+            button(editor.root.getContentPane(), "← Home").doClick(0);
+            assertTrue(home.isVisible());
+            assertTrue(button(home, "List").isSelected());
+        });
+    }
+
+    byte[] savedBytes() throws Exception {
+        return Files.readAllBytes(path);
+    }
+}

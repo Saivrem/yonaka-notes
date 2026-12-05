@@ -1,0 +1,15 @@
+jOOQ Open Source Edition 3.21.10 is published by Data Geekery GmbH.
+Its source distribution credits the following included works.
+
+Apache Commons Lang utilities: see the accompanying upstream NOTICE.txt.
+CSVParser and CSVReader: Copyright 2005 Bytecode Pty Ltd.
+Ints and Longs: Copyright (C) 2008 The Guava Authors.
+JSON.simple: Copyright (c) 2013 by Yidong Fang.
+FlywayVersion: Copyright 2010-2019 Boxfuse GmbH.
+Unsigned numeric types: Copyright (c) Data Geekery GmbH.
+
+The above components are supplied under the Apache License, Version 2.0.
+
+PGobject: Copyright (c) 2003, PostgreSQL Global Development Group.
+PGInterval: Copyright (c) 2004, PostgreSQL Global Development Group.
+Their upstream license is included in pgjdbc-BSD-2-Clause.txt.

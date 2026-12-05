@@ -1,0 +1,44 @@
+{
+  "width": 25,
+  "height": 30,
+  "placements": {
+    "hidden": {
+      "x": -250,
+      "y": 80,
+      "scale": 200,
+      "opacity": 0
+    },
+    "visible": {
+      "x": -25,
+      "y": 0,
+      "scale": 200,
+      "opacity": 100
+    }
+  },
+  "strokes": {
+    "dot": {
+      "x": 11,
+      "y": 17,
+      "endX": 11,
+      "endY": 17,
+      "width": 3
+    }
+  },
+  "samples": {
+    "ink": {
+      "x": 11,
+      "y": 17,
+      "argb": -16777216
+    },
+    "paper": {
+      "x": 20,
+      "y": 20,
+      "argb": -1
+    },
+    "red": {
+      "x": 49,
+      "y": 49,
+      "argb": -65536
+    }
+  }
+}

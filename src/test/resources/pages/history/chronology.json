@@ -1,0 +1,77 @@
+{
+  "width": 48,
+  "height": 64,
+  "strokes": {
+    "dot": {
+      "x": 5,
+      "y": 5,
+      "endX": 5,
+      "endY": 5,
+      "width": 4
+    },
+    "branch": {
+      "x": 20,
+      "y": 20,
+      "endX": 25,
+      "endY": 25,
+      "width": 4
+    }
+  },
+  "history": {
+    "saved": {
+      "pages": 3,
+      "current": 2,
+      "modified": false,
+      "undo": true,
+      "redo": false
+    },
+    "undone": {
+      "pages": 3,
+      "current": 1,
+      "modified": true,
+      "undo": true,
+      "redo": true
+    },
+    "redone": {
+      "pages": 3,
+      "current": 1,
+      "modified": false,
+      "undo": true,
+      "redo": false
+    },
+    "branched": {
+      "pages": 3,
+      "current": 0,
+      "modified": true,
+      "undo": true,
+      "redo": false
+    },
+    "first-page": {
+      "pages": 3,
+      "current": 0,
+      "modified": true,
+      "undo": true,
+      "redo": false
+    }
+  },
+  "samples": {
+    "empty": {
+      "x": 5,
+      "y": 5,
+      "argb": 0
+    },
+    "ink": {
+      "x": 5,
+      "y": 5,
+      "argb": -16777216
+    }
+  },
+  "checkpointSamples": {
+    "undone": [
+      "empty"
+    ],
+    "redone": [
+      "ink"
+    ]
+  }
+}

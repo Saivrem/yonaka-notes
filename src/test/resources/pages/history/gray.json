@@ -1,0 +1,42 @@
+{
+  "image": "history/gray.png",
+  "strokes": {
+    "dot": {
+      "x": 5,
+      "y": 5,
+      "endX": 5,
+      "endY": 5,
+      "width": 5
+    }
+  },
+  "samples": {
+    "opaque": {
+      "x": 5,
+      "y": 5,
+      "band": 1,
+      "value": 65535
+    },
+    "original": {
+      "x": 5,
+      "y": 5,
+      "band": 0,
+      "value": 12345
+    }
+  },
+  "history": {
+    "restored": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    },
+    "new-paper": {
+      "pages": 1,
+      "current": 0,
+      "modified": true,
+      "undo": true,
+      "redo": false
+    }
+  }
+}

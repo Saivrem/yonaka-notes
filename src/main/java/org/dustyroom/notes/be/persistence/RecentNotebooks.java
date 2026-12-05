@@ -1,34 +1,39 @@
 package org.dustyroom.notes.be.persistence;
 
 import java.awt.image.BufferedImage;
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.LinkOption;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
-import java.util.Objects;
-import org.dustyroom.notes.be.i18n.I18n;
-import java.sql.*;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
 import java.util.Locale;
-import java.util.stream.Stream;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.TiffDetails;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookCover;
-import org.dustyroom.notes.be.utils.SqliteUtils;
 
 public final class RecentNotebooks {
     // Positive timestamps mark opened notebooks, zero marks folder discoveries.
     private static final int HIDDEN = -1;
-    private final Path database;
+    private static final int COVER_BATCH = 32;
+    private final SqliteDatabase database;
+    private final RecentRepository repository;
 
     public RecentNotebooks(Path database) {
-        this.database = database.toAbsolutePath();
+        this.database = new SqliteDatabase(database, SqliteSchema.HOME);
+        this.repository = new RecentRepository(this.database);
     }
 
     public static RecentNotebooks local() {
@@ -39,67 +44,20 @@ public final class RecentNotebooks {
         return paper.resolveSibling("home.sqlite3");
     }
 
-    public record FileStamp(Object key, FileTime modified, long size) {
-        static FileStamp read(Path path) throws IOException {
-            BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            return new FileStamp(attributes.fileKey(), attributes.lastModifiedTime(), attributes.size());
-        }
-    }
-
-    public record Entry(Path path, UUID id, BufferedImage cover, TiffReader.Details details, FileStamp stamp) {
-        public static Entry read(Path path, UUID id, BufferedImage cover, TiffReader.Details details) throws IOException {
-            return new Entry(path, id, cover, details, FileStamp.read(path));
-        }
-
-        public String title() {
-            if (details != null && !details.info().title().isEmpty()) {
-                return details.info().title();
-            }
-            return path.getFileName().toString();
-        }
-    }
-
-    private Connection connect() throws SQLException, IOException {
-        Files.createDirectories(database.getParent());
-        Connection connection = SqliteUtils.connect(database);
-        try (Statement sql = connection.createStatement()) {
-            sql.execute("""
-                    CREATE TABLE IF NOT EXISTS recent (
-                        path TEXT PRIMARY KEY, uuid TEXT NOT NULL, cover BLOB NOT NULL, opened INTEGER NOT NULL
-                    )
-                    """);
-            sql.execute("""
-                    CREATE TABLE IF NOT EXISTS notebook_position (
-                        uuid TEXT PRIMARY KEY NOT NULL, page_index INTEGER NOT NULL CHECK (page_index >= 0)
-                    )
-                    """);
-            return connection;
-        } catch (SQLException failure) {
-            connection.close();
-            throw failure;
-        }
-    }
-
     public int savedPage(UUID id) throws IOException {
-        if (Files.notExists(database)) {
+        if (Files.notExists(database.getPath())) {
             return 0;
         }
-        try (Connection connection = connect();
-             PreparedStatement query = SqliteUtils.prepare(connection,
-                     "SELECT page_index FROM notebook_position WHERE uuid=?", id.toString());
-             ResultSet row = query.executeQuery()) {
-            return row.next() ? row.getInt(1) : 0;
+        try {
+            return repository.savedPage(id);
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
     }
 
     public void savePage(UUID id, int index) throws IOException {
-        try (Connection connection = connect()) {
-            SqliteUtils.update(connection, """
-                    INSERT INTO notebook_position(uuid, page_index) VALUES(?, ?)
-                    ON CONFLICT(uuid) DO UPDATE SET page_index=excluded.page_index
-                    """, id.toString(), index);
+        try {
+            repository.savePage(id, index);
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
@@ -108,74 +66,56 @@ public final class RecentNotebooks {
     public BufferedImage remember(Path path, UUID id, boolean opened) throws IOException {
         Path file = path.toAbsolutePath().normalize();
         BufferedImage cover = thumbnail(file, TiffReader.details(file));
-        try (Connection connection = connect()) {
-            SqliteUtils.update(connection, """
-                    INSERT INTO recent(path, uuid, cover, opened) VALUES(?, ?, ?, max(?, coalesce((SELECT max(opened)+1 FROM recent), 0)))
-                    ON CONFLICT(path) DO UPDATE SET uuid=excluded.uuid, cover=excluded.cover,
-                        opened=CASE WHEN ? THEN excluded.opened ELSE recent.opened END
-                    """, file.toString(), id.toString(), png(cover), System.currentTimeMillis(), opened);
+        try {
+            repository.remember(file, id, png(cover), opened);
             return cover;
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
     }
 
-    public void hide(Entry entry) throws IOException {
-        try (Connection connection = connect()) {
-            SqliteUtils.update(connection, "UPDATE recent SET opened=? WHERE path=? AND uuid=?",
-                    HIDDEN, entry.path().toString(), entry.id().toString());
+    public void hide(RecentNotebook entry) throws IOException {
+        try {
+            repository.hide(entry, HIDDEN);
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
     }
 
-    public void delete(Entry entry, PaperStore papers) throws IOException {
-        Path path = entry.path();
-        try (Connection connection = connect()) {
-            boolean hasPaper = papers.exists();
-            if (hasPaper) {
-                papers.attach(connection);
-            }
-            connection.setAutoCommit(false);
-            String id = entry.id().toString();
-            try (PreparedStatement remove = SqliteUtils.prepare(connection,
-                    "DELETE FROM recent WHERE path=? AND uuid=?", path.toString(), id)) {
-                if (remove.executeUpdate() != 1 || !Objects.equals(entry.stamp(), FileStamp.read(path))
-                        || !Files.isRegularFile(path)) {
+    public void delete(RecentNotebook entry, PaperStore papers) throws IOException {
+        SqliteDatabase settings = papers.exists() ? papers.getDatabase() : null;
+        StagedNotebook file = new StagedNotebook(entry);
+        try {
+            database.transaction(settings, sql -> {
+                if (!repository.remove(sql, entry)) {
                     throw new IOException(I18n.text("home.changed"));
                 }
-            }
-            try (PreparedStatement query = SqliteUtils.prepare(connection,
-                    "SELECT path FROM recent WHERE uuid=?", id);
-                 ResultSet copies = query.executeQuery()) {
-                boolean shared = false;
-                while (copies.next() && !shared) {
-                    shared = Files.isRegularFile(Path.of(copies.getString(1)));
-                }
+                UUID id = entry.getId();
+                boolean shared = repository.copies(sql, id)
+                        .stream()
+                        .anyMatch(Files::isRegularFile);
                 if (!shared) {
-                    SqliteUtils.update(connection, "DELETE FROM notebook_position WHERE uuid=?", id);
-                    if (hasPaper) {
-                        papers.forgetAttached(connection, id);
+                    repository.forgetPosition(sql, id);
+                    if (settings != null) {
+                        papers.forgetAttached(sql, id);
                     }
                 }
+                file.stage();
+            }, file::restore, file::discard);
+        } catch (IOException | SQLException failure) {
+            Path retained = file.getStaged();
+            if (retained != null && Files.exists(retained, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException(I18n.text("home.retainedTiff", retained, failure.getMessage()), failure);
             }
-            // Keep the file recoverable until both database changes have committed.
-            Path staged = path.resolveSibling(".yonaka-delete-" + UUID.randomUUID());
-            Files.move(path, staged);
-            try {
-                connection.commit();
-            } catch (SQLException failure) {
-                Files.move(staged, path);
-                throw failure;
+            if (failure instanceof IOException io) {
+                throw io;
             }
-            Files.delete(staged);
-        } catch (SQLException failure) {
             throw new IOException(failure);
         }
     }
 
-    private static BufferedImage thumbnail(Path path, TiffReader.Details details) throws IOException {
-        NotebookCover cover = details.info().cover();
+    private static BufferedImage thumbnail(Path path, TiffDetails details) throws IOException {
+        NotebookCover cover = details.getInfo().getCover();
         return cover == NotebookCover.PAGE ? TiffReader.cover(path, 160) : cover.thumbnail();
     }
 
@@ -185,15 +125,15 @@ public final class RecentNotebooks {
         return bytes.toByteArray();
     }
 
-    public List<Entry> entries(Path folder) throws IOException {
+    public List<RecentNotebook> entries(Path folder) throws IOException {
         Set<Path> known = new HashSet<>();
-        List<Entry> recent = readEntries(folder, known);
+        List<RecentNotebook> recent = readEntries(folder, known);
         if (Files.notExists(folder)) {
             return recent;
         }
-        recent.forEach(entry -> known.add(entry.path()));
-        NotebookDraft draft = new NotebookDraft(PaperStore.localDatabase().getParent());
-        List<Entry> result = new ArrayList<>(recent);
+        recent.forEach(entry -> known.add(entry.getPath()));
+        NotebookDraft draft = new NotebookDraft(database.getPath().getParent());
+        List<RecentNotebook> result = new ArrayList<>(recent);
         try (Stream<Path> children = Files.list(folder)) {
             List<Path> candidates = children
                     .filter(Files::isRegularFile)
@@ -204,83 +144,111 @@ public final class RecentNotebooks {
                 if (known.contains(path) || name.startsWith(".yonaka-") || !(name.endsWith(".tif") || name.endsWith(".tiff"))) {
                     continue;
                 }
-                TiffReader.Details details;
+                FileStamp stamp;
+                TiffDetails details;
                 BufferedImage cover;
                 try {
                     if (draft.reserved(path)) {
                         continue;
                     }
+                    stamp = FileStamp.read(path);
                     details = TiffReader.details(path);
                     cover = thumbnail(path, details);
+                    if (!stamp.equals(FileStamp.read(path))) {
+                        continue;
+                    }
                 } catch (IOException ignored) {
                     continue;
                 }
-                UUID id = details.info().id();
+                UUID id = details.getInfo().getId();
                 if (id == null) {
                     id = UUID.randomUUID();
                 }
-                try (Connection connection = connect()) {
-                    SqliteUtils.update(connection, """
-                            INSERT OR IGNORE INTO recent(path, uuid, cover, opened) VALUES(?, ?, ?, 0)
-                            """, path.toString(), id.toString(), png(cover));
-                } catch (SQLException failure) {
-                    throw new IOException(failure);
+                if (repository.discover(path, id, png(cover))) {
+                    result.add(new RecentNotebook(path, id, cover, details, stamp));
+                } else {
+                    // A concurrent scan, open or hide won the insert. Read the actual index row.
+                    addIndexed(result, repository.find(path), folder, known);
                 }
-                result.add(Entry.read(path, id, cover, details));
             }
+        } catch (SQLException failure) {
+            throw new IOException(failure);
         }
         return List.copyOf(result);
     }
 
-    public List<Entry> entries() throws IOException {
+    public List<RecentNotebook> entries() throws IOException {
         return readEntries(null, new HashSet<>());
     }
 
-    private List<Entry> readEntries(Path folder, Set<Path> hidden) throws IOException {
-        if (!Files.exists(database)) {
+    private List<RecentNotebook> readEntries(Path folder, Set<Path> hidden) throws IOException {
+        if (!Files.exists(database.getPath())) {
             return List.of();
         }
-        List<Entry> entries = new ArrayList<>();
-        try (Connection connection = connect(); Statement query = connection.createStatement();
-             ResultSet rows = query.executeQuery("SELECT path,uuid,cover,opened FROM recent ORDER BY opened DESC,path")) {
-            while (rows.next()) {
-                Path path = Path.of(rows.getString("path"));
-                long opened = rows.getLong("opened");
-                if (opened <= 0 && !path.getParent().equals(folder)) {
-                    continue;
+        List<RecentNotebook> entries = new ArrayList<>();
+        try {
+            // Snapshot the SQLite order, then release its read lock before processing TIFFs.
+            List<String> order = repository.orderedPaths(folder != null);
+            for (int start = 0; start < order.size(); start += COVER_BATCH) {
+                List<String> paths = order.subList(start, Math.min(start + COVER_BATCH, order.size()));
+                Map<String, IndexedNotebook> rows = repository.entries(paths);
+                for (String path : paths) {
+                    addIndexed(entries, rows.get(path), folder, hidden);
                 }
-                if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
-                    continue;
-                }
-                TiffReader.Details details;
-                try {
-                    details = TiffReader.details(path);
-                } catch (IOException failure) {
-                    if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
-                        continue;
-                    }
-                    // Keep a damaged TIFF visible so opening it can report the actual error.
-                    details = null;
-                }
-                UUID indexedId = UUID.fromString(rows.getString("uuid"));
-                UUID fileId = details == null ? null : details.info().id();
-                BufferedImage cover;
-                if (fileId != null && !fileId.equals(indexedId)) {
-                    cover = thumbnail(path, details);
-                    SqliteUtils.update(connection, "UPDATE recent SET uuid=?,cover=?,opened=max(opened,0) WHERE path=?",
-                            fileId.toString(), png(cover), path.toString());
-                    indexedId = fileId;
-                } else if (opened == HIDDEN) {
-                    hidden.add(path);
-                    continue;
-                } else {
-                    cover = ImageIO.read(new ByteArrayInputStream(rows.getBytes("cover")));
-                }
-                entries.add(Entry.read(path, indexedId, cover, details));
             }
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
         return List.copyOf(entries);
+    }
+
+    private void addIndexed(List<RecentNotebook> entries, IndexedNotebook row, Path folder, Set<Path> hidden)
+            throws SQLException, IOException {
+        while (row != null) {
+            Path path = row.getPath();
+            if (row.getOpened() <= 0 && !Objects.equals(path.getParent(), folder)) {
+                return;
+            }
+            if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
+                return;
+            }
+            try {
+                FileStamp stamp = FileStamp.read(path);
+                TiffDetails details = indexedDetails(path);
+                if (details == null && (!Files.isRegularFile(path) || !Files.isReadable(path))) {
+                    return;
+                }
+                UUID indexedId = UUID.fromString(row.getId());
+                UUID fileId = details == null ? null : details.getInfo().getId();
+                BufferedImage cover;
+                if (fileId != null && !fileId.equals(indexedId)) {
+                    cover = thumbnail(path, details);
+                    if (!stamp.equals(FileStamp.read(path))
+                            || !repository.replace(row, fileId, png(cover))) {
+                        row = repository.find(path);
+                        continue;
+                    }
+                    indexedId = fileId;
+                } else if (row.getOpened() == HIDDEN) {
+                    hidden.add(path);
+                    return;
+                } else {
+                    cover = ImageIO.read(new ByteArrayInputStream(row.getCover()));
+                }
+                entries.add(new RecentNotebook(path, indexedId, cover, details, stamp));
+                return;
+            } catch (NoSuchFileException removed) {
+                return;
+            }
+        }
+    }
+
+    private static TiffDetails indexedDetails(Path path) {
+        try {
+            return TiffReader.details(path);
+        } catch (IOException damaged) {
+            // Keep readable but damaged TIFFs visible so opening them reports the original error.
+            return null;
+        }
     }
 }

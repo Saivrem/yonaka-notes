@@ -12,7 +12,7 @@ import java.util.Map;
 
 final class TranslationEditor extends JSplitPane {
     private final Language original;
-    private final Map<String, String> english = I18n.english().messages();
+    private final Map<String, String> english = I18n.english().getMessages();
     private final Map<String, String> messages;
     private final JTextArea value;
     private String selection;
@@ -20,7 +20,7 @@ final class TranslationEditor extends JSplitPane {
     TranslationEditor(Language original) {
         super(HORIZONTAL_SPLIT);
         this.original = original;
-        messages = new LinkedHashMap<>(original.messages());
+        messages = new LinkedHashMap<>(original.getMessages());
         List<String> keys = List.copyOf(english.keySet());
         JList<String> labels = new JList<>(english.values().toArray(String[]::new));
         labels.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -47,7 +47,7 @@ final class TranslationEditor extends JSplitPane {
 
     Language translation() {
         storeValue();
-        return new Language(original.id(), original.name(), messages);
+        return new Language(original.getId(), original.getName(), messages);
     }
 
     private void storeValue() {

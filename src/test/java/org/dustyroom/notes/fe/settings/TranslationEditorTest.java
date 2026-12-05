@@ -1,38 +1,32 @@
 package org.dustyroom.notes.fe.settings;
 
-import org.dustyroom.notes.be.i18n.I18n;
+import java.nio.file.Path;
+import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.be.i18n.TranslationFiles;
 import org.dustyroom.notes.be.models.i18n.Language;
+import org.dustyroom.notes.support.languages.TranslationEditorFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import javax.swing.*;
-import java.awt.BorderLayout;
-import java.util.List;
-import java.util.Map;
-
+import static org.dustyroom.notes.support.languages.CatalogChecks.parseCatalog;
+import static org.dustyroom.notes.support.FixtureFiles.LANGUAGES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TranslationEditorTest {
     @Test
-    void switchingLabelsKeepsDraftEditsAndLeavesTheOriginalIntact() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            List<String> keys = List.copyOf(I18n.english().messages().keySet());
-            Language original = new Language("private", "Private", Map.of(keys.getFirst(), "Original"));
+    void switchingLabelsKeepsDraftEditsAndLeavesTheOriginalIntact(@TempDir Path directory) throws Exception {
+        Language original = TranslationFiles.read(LANGUAGES.copy("editor/original.json", directory.resolve("private.json")));
+        Language unchanged = parseCatalog("editor/original.json");
+        Language edited = parseCatalog("editor/edited.json");
+        Edt.run(() -> {
             TranslationEditor editor = new TranslationEditor(original);
-            JList<?> labels = (JList<?>) ((JScrollPane) editor.getLeftComponent()).getViewport().getView();
-            JPanel fields = (JPanel) editor.getRightComponent();
-            JPanel translated = (JPanel) fields.getComponent(1);
-            BorderLayout layout = (BorderLayout) translated.getLayout();
-            JScrollPane scroll = (JScrollPane) layout.getLayoutComponent(BorderLayout.CENTER);
-            JTextArea value = (JTextArea) scroll.getViewport().getView();
-
-            assertEquals("Original", value.getText());
-            value.setText("Edited\nline %1$s");
-            labels.setSelectedIndex(1);
-            assertEquals(I18n.english().messages().get(keys.get(1)), value.getText());
-            labels.setSelectedIndex(0);
-            assertEquals("Edited\nline %1$s", value.getText());
-            assertEquals(Map.of(keys.getFirst(), "Edited\nline %1$s"), editor.translation().messages());
-            assertEquals("Original", original.messages().get(keys.getFirst()));
+            TranslationEditorFixture fields = new TranslationEditorFixture(editor);
+            fields.select("file.new", unchanged.getMessages().get("file.new"));
+            fields.edit(edited.getMessages().get("file.new"));
+            fields.select("ui.cancel", "Cancel");
+            fields.select("file.new", edited.getMessages().get("file.new"));
+            assertEquals(edited, editor.translation());
+            assertEquals(unchanged, original);
         });
     }
 }

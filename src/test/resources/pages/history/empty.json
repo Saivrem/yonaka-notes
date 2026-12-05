@@ -1,0 +1,22 @@
+{
+  "width": 32,
+  "height": 32,
+  "strokes": {
+    "dot": {
+      "x": 5,
+      "y": 5,
+      "endX": 5,
+      "endY": 5,
+      "width": 4
+    }
+  },
+  "history": {
+    "undone": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    }
+  }
+}

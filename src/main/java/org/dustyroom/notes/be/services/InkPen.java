@@ -19,10 +19,7 @@ public final class InkPen {
     private double startTone = 1;
     private double endTone = 1;
     private final Color color;
-    private final Map<Long, Edge> edges = new HashMap<>();
-
-    private record Edge(long mask, double tone, Object original) {
-    }
+    private final Map<Long, StrokeEdge> edges = new HashMap<>();
 
     public InkPen(boolean erasing) {
         this(erasing ? DrawingTool.ERASER : DrawingTool.PEN, Color.BLACK);
@@ -34,7 +31,7 @@ public final class InkPen {
 
     public InkPen(DrawingTool tool, Color color) {
         this.tool = java.util.Objects.requireNonNull(tool);
-        int alpha = Math.min(color.getAlpha(), Math.round(tool.maximumOpacity * 255 / 100f));
+        int alpha = Math.min(color.getAlpha(), Math.round(tool.getMaximumOpacity() * 255 / 100f));
         this.color = tool == DrawingTool.ERASER ? Color.BLACK : new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
 
@@ -101,11 +98,6 @@ public final class InkPen {
 
     public void stroke(BufferedImage page, Point start, Point end, double startWidth, double width) {
         stroke(page, start, end, startWidth, width, (x, y) -> {});
-    }
-
-    @FunctionalInterface
-    public interface PixelCapture {
-        void beforePaint(int x, int y);
     }
 
     public void stroke(BufferedImage page, Point start, Point end, double startWidth, double width, PixelCapture capture) {
@@ -191,24 +183,24 @@ public final class InkPen {
 
     private void paintPixel(Graphics2D ink, BufferedImage page, int x, int y, long mask, double tone) {
         long key = (long) y * page.getWidth() + x;
-        Edge previous = edges.get(key);
+        StrokeEdge previous = edges.get(key);
         if (previous != null) {
-            mask |= previous.mask();
-            tone = Math.max(tone, previous.tone());
-            if (mask == previous.mask() && tone == previous.tone()) {
+            mask |= previous.getMask();
+            tone = Math.max(tone, previous.getTone());
+            if (mask == previous.getMask() && tone == previous.getTone()) {
                 return;
             }
-            page.getRaster().setDataElements(x, y, previous.original());
+            page.getRaster().setDataElements(x, y, previous.getOriginal());
         }
         // Composite the union of samples against the pixel as it was at pen-down.
         if (mask == -1L && tone == 1 && (color.getAlpha() < 255 || tool == DrawingTool.PENCIL)) {
             // Later samples cannot darken a fully covered pixel beyond its maximum tone.
-            edges.put(key, new Edge(mask, tone, null));
+            edges.put(key, new StrokeEdge(mask, tone, null));
         } else if (mask == -1L && tone == 1) {
             edges.remove(key);
         } else {
-            Object original = previous == null ? page.getRaster().getDataElements(x, y, null) : previous.original();
-            edges.put(key, new Edge(mask, tone, original));
+            Object original = previous == null ? page.getRaster().getDataElements(x, y, null) : previous.getOriginal();
+            edges.put(key, new StrokeEdge(mask, tone, original));
         }
         if (tool == DrawingTool.PENCIL) {
             tone *= graphiteCoverage(x, y, tone);

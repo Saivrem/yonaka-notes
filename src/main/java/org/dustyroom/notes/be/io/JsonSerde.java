@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.io;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
@@ -9,9 +11,8 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class JsonSerde {
-    private JsonSerde() {}
-
     private static final JsonDeserializer<String> STRING = (value, type, context) -> {
         if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
             throw new IllegalArgumentException("Expected a JSON string");

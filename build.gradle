@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.38.2'
+version = '0.38.3'
 
 tasks.register('printVersion') {
     doLast { println project.version }
@@ -43,8 +43,17 @@ if (os.startsWith('mac')) {
 ext.includesStylusNative = nativePlatform != null
 
 dependencies {
+    def lombok = 'org.projectlombok:lombok:1.18.48'
+    compileOnly lombok
+    annotationProcessor lombok
+    testCompileOnly lombok
+    testAnnotationProcessor lombok
+
     implementation('com.google.code.gson:gson:2.15.0') { transitive = false }
     implementation 'com.formdev:flatlaf:3.8'
+    implementation 'org.jooq:jooq:3.21.10'
+    // javac reads JAXB annotations on jOOQ's configuration types.
+    compileOnly('jakarta.xml.bind:jakarta.xml.bind-api:4.0.2') { transitive = false }
     runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
     implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
     if (nativePlatform != null) {
@@ -60,7 +69,6 @@ test {
     inputs.file('packaging/branding/yonaka-notes.icns')
     useJUnitPlatform()
     jvmArgs "--enable-native-access=ALL-UNNAMED"
-    systemProperty 'yonaka.notes.database', layout.buildDirectory.file("test-settings/paper.sqlite3").get().asFile.absolutePath
 }
 
 // Discover shipped translations during the build, including in the packaged JAR.
@@ -76,6 +84,7 @@ tasks.register('languageIndex') {
     }
 }
 sourceSets.main.resources.srcDir(languageIndex)
+sourceSets.test.java.srcDir('src/testSupport/java')
 tasks.named('processResources') {
     dependsOn tasks.named('languageIndex')
     from('LICENSE') { into 'META-INF' }

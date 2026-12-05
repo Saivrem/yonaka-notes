@@ -1,0 +1,21 @@
+{
+  "surface": "blank",
+  "width": 50,
+  "height": 30,
+  "gestures": {},
+  "pixels": {
+    "fractional": {
+      "colors": [
+        {"x":11,"y":15,"argb":"ff000000"},
+        {"x":9,"y":15,"argb":"00000000"}
+      ],
+      "samples": []
+    },
+    "edge": {
+      "colors": [
+        {"x":40,"y":20,"argb":"ff000000"}
+      ],
+      "samples": []
+    }
+  }
+}

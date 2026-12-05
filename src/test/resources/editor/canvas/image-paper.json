@@ -1,0 +1,36 @@
+{
+  "surface": "transparent",
+  "width": 120,
+  "height": 160,
+  "gestures": {},
+  "pixels": {
+    "guide": {
+      "colors": [
+        {"x":0,"y":49,"argb":"ffffffff"},
+        {"x":0,"y":50,"argb":"ff0000ff"},
+        {"x":119,"y":109,"argb":"ff0000ff"},
+        {"x":119,"y":110,"argb":"ffffffff"}
+      ],
+      "samples": []
+    },
+    "marked": {
+      "colors": [
+        {"x":60,"y":80,"argb":"ff000000"}
+      ],
+      "samples": []
+    },
+    "saved": {
+      "colors": [
+        {"x":60,"y":80,"argb":"ff000000"},
+        {"x":10,"y":80,"argb":"ff0000ff"}
+      ],
+      "samples": []
+    },
+    "erased": {
+      "colors": [
+        {"x":60,"y":80,"argb":"ff0000ff"}
+      ],
+      "samples": []
+    }
+  }
+}

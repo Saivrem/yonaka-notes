@@ -1,5 +1,8 @@
 package org.dustyroom.notes.fe;
 
+import lombok.RequiredArgsConstructor;
+import lombok.AccessLevel;
+
 import java.awt.Component;
 import java.awt.Point;
 import java.awt.event.WindowAdapter;
@@ -15,19 +18,14 @@ import org.lecturestudio.stylus.StylusEvent;
 import org.lecturestudio.stylus.StylusListener;
 import org.lecturestudio.stylus.StylusManager;
 
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class TabletInput extends WindowAdapter implements StylusListener {
-    private enum Phase { DOWN, MOVE, UP }
 
     // Required by Stylus 0.3.0: its JNI attach/detach methods store their listener handle here.
     private long nativeHandle;
     private final JFrame window;
     private final PageCanvas canvas;
     private boolean attached;
-
-    TabletInput(JFrame window, PageCanvas canvas) {
-        this.window = window;
-        this.canvas = canvas;
-    }
 
     @Override
     public void windowOpened(WindowEvent event) {
@@ -75,22 +73,22 @@ final class TabletInput extends WindowAdapter implements StylusListener {
 
     @Override
     public void onButtonDown(StylusEvent event) {
-        dispatch(event, Phase.DOWN);
+        dispatch(event, PenPhase.DOWN);
     }
 
     @Override
     public void onCursorMove(StylusEvent event) {
-        dispatch(event, Phase.MOVE);
+        dispatch(event, PenPhase.MOVE);
     }
 
     @Override
     public void onButtonUp(StylusEvent event) {
-        dispatch(event, Phase.UP);
+        dispatch(event, PenPhase.UP);
     }
 
-    private void dispatch(StylusEvent event, Phase phase) {
+    private void dispatch(StylusEvent event, PenPhase phase) {
         boolean contact = event.getButton() == StylusButton.LEFT;
-        if (!contact && phase != Phase.MOVE) {
+        if (!contact && phase != PenPhase.MOVE) {
             return;
         }
         StylusAxesData axes = event.getAxesData();

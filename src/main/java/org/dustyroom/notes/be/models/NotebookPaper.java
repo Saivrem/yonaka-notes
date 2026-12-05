@@ -1,9 +1,15 @@
 package org.dustyroom.notes.be.models;
 
 import java.util.Map;
+import lombok.Value;
 
-public record NotebookPaper(Paper defaultPaper, Map<Integer, Paper> overrides) {
-    public NotebookPaper {
-        overrides = Map.copyOf(overrides);
+@Value
+public class NotebookPaper {
+    Paper defaultPaper;
+    Map<Integer, Paper> overrides;
+
+    public NotebookPaper(Paper defaultPaper, Map<Integer, Paper> overrides) {
+        this.defaultPaper = defaultPaper;
+        this.overrides = Map.copyOf(overrides);
     }
 }

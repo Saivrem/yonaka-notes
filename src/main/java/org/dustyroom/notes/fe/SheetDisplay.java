@@ -9,12 +9,12 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.function.Consumer;
 import javax.swing.UIManager;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 /** Applies the current paper appearance to a screen copy of the composited document. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class SheetDisplay {
-    private SheetDisplay() {
-    }
-
     static void paint(Graphics2D target, int width, int height, Consumer<Graphics2D> paintDocument) {
         Color paper = UIManager.getColor("Notes.darkPaper");
         if (paper == null) {

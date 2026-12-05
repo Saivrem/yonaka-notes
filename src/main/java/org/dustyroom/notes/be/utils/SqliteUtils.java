@@ -1,37 +1,48 @@
 package org.dustyroom.notes.be.utils;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import org.jooq.DSLContext;
+import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SqliteUtils {
-    private SqliteUtils() {
-    }
-
     public static Connection connect(Path database) throws SQLException {
-        return DriverManager.getConnection("jdbc:sqlite:" + database);
+        return DriverManager.getConnection("jdbc:sqlite:" + database.toUri().toASCIIString());
     }
 
     public static Connection connectReadOnly(Path database) throws SQLException {
         return DriverManager.getConnection("jdbc:sqlite:" + database.toUri().toASCIIString() + "?mode=ro");
     }
 
-    @FunctionalInterface
-    public interface Transaction {
-        void run() throws SQLException;
+    public static Connection connectExisting(Path database) throws SQLException {
+        return DriverManager.getConnection("jdbc:sqlite:" + database.toUri().toASCIIString() + "?mode=rw");
     }
 
-    public static void inTransaction(Connection connection, Transaction operation) throws SQLException {
+    public static DSLContext context(Connection connection) {
+        return DSL.using(connection, SQLDialect.SQLITE);
+    }
+
+    public static void inTransaction(Connection connection, SqliteWork work) throws SQLException, IOException {
+        inTransaction(connection, work, IoAction.NONE, IoAction.NONE);
+    }
+
+    public static void inTransaction(Connection connection, SqliteWork work, IoAction onRollback, IoAction afterCommit)
+            throws SQLException, IOException {
         if (!connection.getAutoCommit()) {
             throw new SQLException("Connection already has an active transaction");
         }
         connection.setAutoCommit(false);
         try {
-            operation.run();
+            work.run(context(connection));
             connection.commit();
-        } catch (SQLException | RuntimeException | Error failure) {
+        } catch (SQLException | IOException | RuntimeException | Error failure) {
             try {
                 connection.rollback();
                 connection.setAutoCommit(true);
@@ -43,40 +54,24 @@ public final class SqliteUtils {
                     failure.addSuppressed(closeFailure);
                 }
             }
+            runSuppressed(onRollback, failure);
             throw failure;
         }
-        connection.setAutoCommit(true);
-    }
-
-    public static PreparedStatement prepare(Connection connection, String query, Object... values) throws SQLException {
-        PreparedStatement statement = connection.prepareStatement(query);
+        // The commit is durable. A cleanup error must never restore a deleted file or preferences.
         try {
-            bind(statement, values);
-            return statement;
-        } catch (SQLException | RuntimeException failure) {
-            try {
-                statement.close();
-            } catch (SQLException closeFailure) {
-                failure.addSuppressed(closeFailure);
-            }
-            throw failure;
+            connection.setAutoCommit(true);
+        } catch (SQLException cleanupFailure) {
+            runSuppressed(afterCommit, cleanupFailure);
+            throw cleanupFailure;
         }
+        afterCommit.run();
     }
 
-    public static void update(Connection connection, String query, Object... values) throws SQLException {
-        try (PreparedStatement statement = prepare(connection, query, values)) {
-            statement.executeUpdate();
-        }
-    }
-
-    private static void bind(PreparedStatement statement, Object[] values) throws SQLException {
-        int expected = statement.getParameterMetaData().getParameterCount();
-        if (values.length != expected) {
-            throw new SQLException("Expected " + expected + " SQL parameters, received " + values.length);
-        }
-
-        for (int index = 0; index < values.length; index++) {
-            statement.setObject(index + 1, values[index]);
+    private static void runSuppressed(IoAction action, Throwable original) {
+        try {
+            action.run();
+        } catch (IOException | RuntimeException failure) {
+            original.addSuppressed(failure);
         }
     }
 }

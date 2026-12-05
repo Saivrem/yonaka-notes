@@ -1,0 +1,9 @@
+{
+  "onePage":{"page":1,"count":1},
+  "appended":{"page":2,"count":2,"modified":true,"canvas":[false,false],"previews":[[true,false],[false,false]]},
+  "firstSheet":{"page":1,"count":2,"canvas":[true,false],"previews":[[true,false],[false,true]]},
+  "secondSheet":{"page":2,"count":2,"canvas":[false,true]},
+  "reopened":{"page":2,"count":2,"modified":false,"canvas":[false,true],"previews":[[true,false],[false,true]]},
+  "savedPosition":{"page":2,"count":2},
+  "copyPosition":{"page":1,"count":2}
+}

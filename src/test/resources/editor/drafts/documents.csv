@@ -1,0 +1,4 @@
+case,config,expected
+Default documents,,Documents
+Localized documents,localized.dirs,Мои документы
+Redirected documents,redirected.dirs,redirected

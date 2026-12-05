@@ -1,0 +1,48 @@
+{
+  "image": "move/gray.png",
+  "moves": {
+    "right": {
+      "x": 1,
+      "y": 1,
+      "width": 1,
+      "height": 1,
+      "dx": 2,
+      "dy": 0
+    }
+  },
+  "samples": {
+    "transparent": {
+      "x": 1,
+      "y": 1,
+      "band": 1,
+      "value": 0
+    },
+    "moved": {
+      "x": 3,
+      "y": 1,
+      "band": 0,
+      "value": 12345
+    },
+    "restored": {
+      "x": 1,
+      "y": 1,
+      "band": 0,
+      "value": 12345
+    },
+    "opaque": {
+      "x": 1,
+      "y": 1,
+      "band": 1,
+      "value": 65535
+    }
+  },
+  "history": {
+    "restored": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    }
+  }
+}

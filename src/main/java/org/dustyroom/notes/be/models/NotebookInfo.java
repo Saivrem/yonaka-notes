@@ -1,8 +1,17 @@
 package org.dustyroom.notes.be.models;
 
 import java.util.UUID;
+import lombok.AllArgsConstructor;
+import lombok.Value;
 
-public record NotebookInfo(UUID id, String title, String description, NotebookCover cover) {
+@Value
+@AllArgsConstructor
+public class NotebookInfo {
+    UUID id;
+    String title;
+    String description;
+    NotebookCover cover;
+
     public NotebookInfo(UUID id, String title, String description) {
         this(id, title, description, NotebookCover.PAGE);
     }

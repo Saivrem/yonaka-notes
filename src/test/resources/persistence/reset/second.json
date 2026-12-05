@@ -1,0 +1,16 @@
+{
+  "paper": {
+    "defaultPaper": "GRID",
+    "overrides": {}
+  },
+  "imported": "00000000-0000-0000-0000-000000000001",
+  "preferences": {
+    "theme": "Dark",
+    "language": "ja-JP",
+    "notebookFolder": "custom"
+  },
+  "page": 2,
+  "recent": [
+    "note.tif"
+  ]
+}

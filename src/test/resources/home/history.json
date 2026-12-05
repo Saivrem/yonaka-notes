@@ -1,0 +1,17 @@
+{
+  "hidden": [],
+  "reopened": [
+    "night.tif"
+  ],
+  "duplicates": [
+    "duplicate.tif",
+    "first.tif"
+  ],
+  "missing": [
+    "duplicate.tif"
+  ],
+  "moved": [
+    "moved.tif",
+    "duplicate.tif"
+  ]
+}

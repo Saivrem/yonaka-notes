@@ -18,7 +18,7 @@ final class CoverPicker extends JPanel {
         add(swatches, BorderLayout.CENTER);
         add(caption, BorderLayout.SOUTH);
         for (NotebookCover cover : NotebookCover.values()) {
-            JToggleButton button = new JToggleButton(new HomePanel.Cover(cover.thumbnail(), 29, 39));
+            JToggleButton button = new JToggleButton(new CoverIcon(cover.thumbnail(), 29, 39));
             String key = "cover." + cover.id();
             UiText.tooltip(button, key);
             UiText.accessible(button, key);

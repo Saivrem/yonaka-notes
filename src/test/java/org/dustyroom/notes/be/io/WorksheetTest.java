@@ -32,7 +32,7 @@ class WorksheetTest {
         Worksheet sheet = Worksheet.KATAKANA.getLast();
         BufferedImage original = sheet.read();
         try (Notebook notebook = Notebook.blank(480, 640)) {
-            notebook.fitImagePaper(original, sheet.label());
+            notebook.fitImagePaper(original, sheet.getLabel());
             NotebookDocuments.save(notebook, file, true);
         }
         try (Notebook notebook = TiffReader.open(file)) {

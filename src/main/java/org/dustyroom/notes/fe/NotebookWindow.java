@@ -27,8 +27,6 @@ import java.awt.image.BaseMultiResolutionImage;
 import java.util.Objects;
 import javax.swing.ImageIcon;
 import java.awt.event.InputEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import javax.swing.SwingUtilities;
 import java.nio.file.Path;
 import java.util.function.Consumer;
@@ -99,22 +97,11 @@ public final class NotebookWindow {
         }
         JMenu help = window.getJMenuBar().getMenu(4);
         HomePanel home = installHome(root, files,
-                () -> NotebookFolder.selected(appearance.profile.preferences()), message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
+                () -> NotebookFolder.selected(appearance.profile.getPreferences()), message -> JOptionPane.showMessageDialog(root, message, I18n.text("home.title"), JOptionPane.ERROR_MESSAGE));
         appearance.folderChanged = home::folderChanged;
         home.installReset(help, appearance);
-        files.startDraft(new NotebookDraft(appearance.profile.directory()));
-        window.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosed(WindowEvent event) {
-                appearance.close();
-                SwingUtilities.invokeLater(() -> System.exit(0));
-            }
-
-            @Override
-            public void windowClosing(WindowEvent event) {
-                files.requestQuit();
-            }
-        });
+        files.startDraft(new NotebookDraft(appearance.profile.getDirectory()));
+        window.addWindowListener(new NotebookCloseHandler(files, appearance));
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
             Desktop.getDesktop().setQuitHandler((event, response) -> {
                 response.cancelQuit();
@@ -195,11 +182,11 @@ public final class NotebookWindow {
         back.addActionListener(event -> files.goHome(() -> showHome.accept(true)));
         files.addPropertyChangeListener("enabled", event -> back.setEnabled(files.isEnabled()));
         files.addPropertyChangeListener("documentOpened", event -> {
-            home.remember((NotebookFiles.Document) event.getNewValue(), true);
+            home.remember((NotebookDocument) event.getNewValue(), true);
             showHome.accept(false);
         });
         files.addPropertyChangeListener("documentSaved", event ->
-                home.remember((NotebookFiles.Document) event.getNewValue(), false));
+                home.remember((NotebookDocument) event.getNewValue(), false));
         showHome.accept(true);
         return home;
     }
@@ -214,26 +201,26 @@ public final class NotebookWindow {
                 () -> confirmLeaving(root), () -> SwingUtilities.getWindowAncestor(root).dispose());
     }
 
-    private static NotebookFiles.Decision confirmLeaving(JRootPane root) {
+    private static SaveDecision confirmLeaving(JRootPane root) {
         String[] options = {I18n.text("file.save"), I18n.text("file.discard"), I18n.text("ui.cancel")};
         int answer = JOptionPane.showOptionDialog(root, I18n.text("file.confirm"), I18n.text("file.unsaved"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
         return switch (answer) {
-            case 0 -> NotebookFiles.Decision.SAVE;
-            case 1 -> NotebookFiles.Decision.DISCARD;
-            default -> NotebookFiles.Decision.CANCEL;
+            case 0 -> SaveDecision.SAVE;
+            case 1 -> SaveDecision.DISCARD;
+            default -> SaveDecision.CANCEL;
         };
     }
 
     static NotebookFiles installEditor(JRootPane root, Supplier<Path> chooseOpen, Supplier<Path> chooseSave,
-                                       Consumer<String> showError, Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
+                                       Consumer<String> showError, Supplier<SaveDecision> confirm, Runnable quit) {
         Appearance appearance = new Appearance();
         return installEditor(root, appearance, appearance.profile.recent(), chooseOpen, chooseSave, showError, confirm, quit);
     }
 
     static NotebookFiles installEditor(JRootPane root, Appearance appearance, RecentNotebooks recent, Supplier<Path> chooseOpen,
                                                Supplier<Path> chooseSave, Consumer<String> showError,
-                                               Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
+                                               Supplier<SaveDecision> confirm, Runnable quit) {
         PageCanvas page = new PageCanvas(NotebookFactory.createBlank());
         Runnable close = quit;
         if (SwingUtilities.getWindowAncestor(root) instanceof JFrame window) {
@@ -272,9 +259,9 @@ public final class NotebookWindow {
         edit.add(toolbar.ink);
         menu.add(edit);
         JMenu view = UiText.menu("menu.view");
-        view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
-        view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
-        view.add(UiText.item("zoom.actual")).addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.MANUAL, 100));
+        view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.percent()));
+        view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.percent()));
+        view.add(UiText.item("zoom.actual")).addActionListener(event -> workspace.setZoom(ZoomMode.MANUAL, 100));
         view.addSeparator();
         view.add(appearance.themeMenu());
         menu.add(view);

@@ -2,13 +2,19 @@ package org.dustyroom.notes.be.persistence;
 
 import java.nio.file.Path;
 import java.util.prefs.Preferences;
+import lombok.Value;
 
-public record NotebookProfile(Path database, Preferences preferences) {
-    public NotebookProfile {
-        database = database.toAbsolutePath();
+@Value
+public class NotebookProfile {
+    Path database;
+    Preferences preferences;
+
+    public NotebookProfile(Path database, Preferences preferences) {
+        this.database = database.toAbsolutePath();
+        this.preferences = preferences;
     }
 
-    public Path directory() {
+    public Path getDirectory() {
         return database.getParent();
     }
 

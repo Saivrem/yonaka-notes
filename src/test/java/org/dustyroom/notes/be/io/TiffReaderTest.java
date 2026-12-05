@@ -37,7 +37,7 @@ class TiffReaderTest {
             writer.dispose();
         }
 
-        BufferedImage page = TiffReader.open(file).page();
+        BufferedImage page = TiffReader.open(file).getPage();
         assertEquals(5, page.getWidth());
         assertEquals(2, page.getHeight());
         assertEquals(Color.RED.getRGB(), page.getRGB(4, 1));
@@ -49,7 +49,7 @@ class TiffReaderTest {
         try (Notebook notebook = TiffReader.open(file)) {
             assertEquals(2, notebook.pageCount());
             notebook.select(1);
-            assertEquals(Color.BLUE.getRGB(), notebook.page().getRGB(1, 6));
+            assertEquals(Color.BLUE.getRGB(), notebook.getPage().getRGB(1, 6));
         }
 
     }
@@ -63,7 +63,7 @@ class TiffReaderTest {
         Path file = directory.resolve("indexed.tif");
         assertTrue(ImageIO.write(indexed, "TIFF", file.toFile()));
 
-        BufferedImage page = TiffReader.open(file).page();
+        BufferedImage page = TiffReader.open(file).getPage();
         InkPen.draw(page, new Point(1, 1), new Point(4, 1), 1);
         assertEquals(Color.BLACK.getRGB(), page.getRGB(2, 1));
         assertEquals(Color.RED.getRGB(), page.getRGB(0, 0));

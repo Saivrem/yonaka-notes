@@ -1,13 +1,12 @@
 package org.dustyroom.notes.fe;
 
-import com.google.gson.reflect.TypeToken;
 import java.util.Map;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.languages.TranslatedNotebook;
-import org.dustyroom.notes.support.languages.TranslatedNotebook.Labels;
+import org.dustyroom.notes.support.languages.Labels;
 import org.dustyroom.notes.fe.i18n.UiText;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -18,9 +17,9 @@ import static org.dustyroom.notes.support.FixtureFiles.LANGUAGES;
 class LanguageSwitchTest extends EditorTestBase {
     @Test
     void switchesOpenNotebookLabelsWhileKeepingUnsavedInk() throws Exception {
-        Map<String, Labels> labels = LANGUAGES.json("editor/labels.json", new TypeToken<Map<String, Labels>>() {});
+        Map<String, Labels> labels = LANGUAGES.jsonMap("editor/labels.json", Labels.class);
         SwingUtilities.invokeAndWait(() -> {
-            String previous = I18n.language().id();
+            String previous = I18n.language().getId();
             try {
                 I18n.select("en-US");
                 JRootPane root = new JRootPane();

@@ -15,9 +15,6 @@ import static org.dustyroom.notes.support.editor.EditorComponents.button;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class TranslatedNotebook {
-    public record Labels(String file, String newNotebook, String page, String help, String about, String undo,
-                  String eraser, String clear, String brush) {}
-
     private final JRootPane root;
     private final Supplier<Notebook> currentNotebook;
     private final Action undo;
@@ -35,9 +32,9 @@ public final class TranslatedNotebook {
         notebook = currentNotebook.get();
         notebook.draw(point, point, 4);
         ink = pixel();
-        clear = button(root, english.clear());
-        brush = button(root, english.brush());
-        eraser = button(root, english.eraser());
+        clear = button(root, english.getClear());
+        brush = button(root, english.getBrush());
+        eraser = button(root, english.getEraser());
         assertLabels(english);
         brush.doClick(0);
     }
@@ -66,12 +63,12 @@ public final class TranslatedNotebook {
                 help.getText(), help.getItem(0).getText(), (String) undo.getValue(Action.NAME),
                 eraser.getAccessibleContext().getAccessibleName(), clear.getToolTipText(), brush.getToolTipText());
         assertEquals(expected, actual);
-        assertSame(brush, button(root, expected.brush()));
-        assertSame(clear, button(root, expected.clear()));
-        assertSame(eraser, button(root, expected.eraser()));
+        assertSame(brush, button(root, expected.getBrush()));
+        assertSame(clear, button(root, expected.getClear()));
+        assertSame(eraser, button(root, expected.getEraser()));
     }
 
     private int pixel() {
-        return notebook.page().getRGB(point.x, point.y);
+        return notebook.getPage().getRGB(point.x, point.y);
     }
 }

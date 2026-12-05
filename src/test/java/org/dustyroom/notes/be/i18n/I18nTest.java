@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import static org.dustyroom.notes.support.languages.CatalogChecks.parseCatalog;
 import static org.junit.jupiter.api.Assertions.*;
 
 class I18nTest extends CatalogTestBase {
@@ -21,7 +22,7 @@ class I18nTest extends CatalogTestBase {
     void includesRequiredTranslations() {
         List<String> installed = I18n.languages()
                                      .stream()
-                                     .map(Language::id)
+                                     .map(Language::getId)
                                      .toList();
         assertTrue(installed.containsAll(ShippedCatalogs.REQUIRED), installed::toString);
     }
@@ -30,7 +31,7 @@ class I18nTest extends CatalogTestBase {
     @MethodSource("shippedLanguages")
     void shippedLanguagesHaveCompleteCompatibleMessages(String filename) throws IOException {
         Language bundled = ShippedCatalogs.read(filename);
-        I18n.select(bundled.id());
+        I18n.select(bundled.getId());
         assertEquals(bundled, I18n.language(), filename);
         new ShippedCatalogs().assertCompatible(I18n.language());
     }
@@ -47,7 +48,7 @@ class I18nTest extends CatalogTestBase {
     @CsvFileSource(resources = "/languages/selection.csv", numLinesToSkip = 1)
     void resolvesStoredLanguage(String stored, String expected) {
         I18n.select(stored);
-        assertEquals(expected, I18n.language().id());
+        assertEquals(expected, I18n.language().getId());
     }
 
     @Test

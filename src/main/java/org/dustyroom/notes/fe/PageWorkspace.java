@@ -12,11 +12,10 @@ import javax.swing.UIManager;
 
 /** The canvas itself covers only the writable raster. The surrounding panel owns its margins. */
 final class PageWorkspace extends JPanel implements Scrollable {
-    enum Mode { FIT_WINDOW, FIT_WIDTH, MANUAL }
 
     private static final int MARGIN = 9;
     private final PageCanvas page;
-    private Mode mode = Mode.FIT_WIDTH;
+    private ZoomMode mode = ZoomMode.FIT_WIDTH;
     private int percent = 100;
 
     PageWorkspace(PageCanvas page) {
@@ -29,7 +28,7 @@ final class PageWorkspace extends JPanel implements Scrollable {
         });
     }
 
-    Mode mode() {
+    ZoomMode mode() {
         return mode;
     }
 
@@ -37,7 +36,7 @@ final class PageWorkspace extends JPanel implements Scrollable {
         return percent;
     }
 
-    void setZoom(Mode mode, int percent) {
+    void setZoom(ZoomMode mode, int percent) {
         if (percent < 1 || percent > 1600) {
             throw new IllegalArgumentException("Zoom must be between 1% and 1600%");
         }
@@ -53,9 +52,9 @@ final class PageWorkspace extends JPanel implements Scrollable {
         int rasterWidth = page.page().getWidth();
         int rasterHeight = page.page().getHeight();
         double scale = percent / (100.0 * page.density());
-        if (mode != Mode.MANUAL) {
+        if (mode != ZoomMode.MANUAL) {
             scale = (double) Math.max(1, available.width - 2 * MARGIN) / rasterWidth;
-            if (mode == Mode.FIT_WINDOW) {
+            if (mode == ZoomMode.FIT_WINDOW) {
                 scale = Math.min(scale, (double) Math.max(1, available.height - 2 * MARGIN) / rasterHeight);
             }
         }
@@ -107,13 +106,13 @@ final class PageWorkspace extends JPanel implements Scrollable {
 
     @Override
     public boolean getScrollableTracksViewportWidth() {
-        return mode != Mode.MANUAL || getParent() instanceof JViewport viewport
+        return mode != ZoomMode.MANUAL || getParent() instanceof JViewport viewport
                 && getPreferredSize().width <= viewport.getWidth();
     }
 
     @Override
     public boolean getScrollableTracksViewportHeight() {
-        return mode == Mode.FIT_WINDOW || getParent() instanceof JViewport viewport
+        return mode == ZoomMode.FIT_WINDOW || getParent() instanceof JViewport viewport
                 && getPreferredSize().height <= viewport.getHeight();
     }
 

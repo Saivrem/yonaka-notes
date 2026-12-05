@@ -20,21 +20,21 @@ abstract class EditorTestBase extends ProfileTestBase {
             Files.copy(input, file);
         }
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
-        PaperStore papers = profile().papers();
+        PaperStore papers = getProfile().papers();
         UUID id = papers.identify(HexFormat.of().formatHex(digest));
         papers.applyToNotebook(id, preset);
     }
 
-    final Appearance appearance() {
-        return new Appearance(profile(), () -> false);
+    final Appearance createAppearance() {
+        return new Appearance(getProfile(), () -> false);
     }
 
     final NotebookFiles installEditor(JRootPane root) {
-        return NotebookWindow.installEditor(root, appearance());
+        return NotebookWindow.installEditor(root, createAppearance());
     }
 
     final NotebookFiles installEditor(JRootPane root, Supplier<Path> open, Supplier<Path> save,
-                                      Consumer<String> error, Supplier<NotebookFiles.Decision> confirm, Runnable quit) {
-        return NotebookWindow.installEditor(root, appearance(), profile().recent(), open, save, error, confirm, quit);
+                                      Consumer<String> error, Supplier<SaveDecision> confirm, Runnable quit) {
+        return NotebookWindow.installEditor(root, createAppearance(), getProfile().recent(), open, save, error, confirm, quit);
     }
 }

@@ -1,24 +1,16 @@
 package org.dustyroom.notes.support.ink;
 
 import java.awt.image.BufferedImage;
-import java.util.HexFormat;
 import java.util.List;
+import lombok.Value;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-record InkPixels(List<Pixel> colors, List<Sample> samples) {
-    private record Pixel(int x, int y, String argb) {
-        Pixel read(BufferedImage page) {
-            return new Pixel(x, y, HexFormat.of().toHexDigits(page.getRGB(x, y)));
-        }
-    }
-
-    private record Sample(int x, int y, int band, int value) {
-        Sample read(BufferedImage page) {
-            return new Sample(x, y, band, page.getRaster().getSample(x, y, band));
-        }
-    }
+@Value
+class InkPixels {
+    List<Pixel> colors;
+    List<Sample> samples;
 
     void assertMatches(BufferedImage page, String state) {
         assertNotNull(page, state);

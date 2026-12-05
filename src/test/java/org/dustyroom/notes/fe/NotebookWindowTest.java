@@ -12,7 +12,6 @@ import org.dustyroom.notes.be.models.Paper;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JRootPane;
-import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
@@ -86,13 +85,13 @@ class NotebookWindowTest extends EditorTestBase {
         AtomicReference<String> error = new AtomicReference<>();
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> installEditor(root, selection::get, () -> null, error::set,
-                    () -> NotebookFiles.Decision.CANCEL, () -> fail("Unexpected quit")));
+                    () -> SaveDecision.CANCEL, () -> fail("Unexpected quit")));
 
         clickAndWait(root, 1, "Open…");
         AtomicReference<BufferedImage> loaded = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             loaded.set(currentPage(root));
-            assertEquals(Paper.RULED, EditorComponents.find(root, PageCanvas.class).notebook().defaultPaper());
+            assertEquals(Paper.RULED, EditorComponents.find(root, PageCanvas.class).notebook().getDefaultPaper());
             assertEquals(7, loaded.get().getWidth());
             assertEquals(3, loaded.get().getHeight());
             assertEquals(Color.GREEN.getRGB(), loaded.get().getRGB(6, 2));
@@ -122,9 +121,9 @@ class NotebookWindowTest extends EditorTestBase {
         try (NotebookDraft draft = new NotebookDraft(directory)) {
             SwingUtilities.invokeAndWait(() -> {
                 NotebookFiles files = installEditor(root, () -> fail("Unexpected chooser"),
-                        () -> null, message -> fail(message), () -> NotebookFiles.Decision.CANCEL, () -> {});
+                        () -> null, message -> fail(message), () -> SaveDecision.CANCEL, () -> {});
                 files.addPropertyChangeListener("documentOpened", event -> {
-                    assertEquals(path, ((NotebookFiles.Document) event.getNewValue()).path());
+                    assertEquals(path, ((NotebookDocument) event.getNewValue()).getPath());
                     opened.countDown();
                 });
                 files.startDraft(draft);
@@ -146,7 +145,7 @@ class NotebookWindowTest extends EditorTestBase {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
             installEditor(root, () -> second, selection::get, error::set,
-                    () -> NotebookFiles.Decision.CANCEL, () -> fail("Unexpected quit"));
+                    () -> SaveDecision.CANCEL, () -> fail("Unexpected quit"));
             currentPage(root).setRGB(5, 7, Color.BLACK.getRGB());
         });
         clickAndWait(root, 2, "Save");
@@ -158,7 +157,7 @@ class NotebookWindowTest extends EditorTestBase {
         selection.set(invalid);
         clickAndWait(root, 3, "Save As…");
         assertTrue(error.get().contains("failed.tif"));
-        assertEquals(0, TiffReader.open(second).page().getRGB(6, 7));
+        assertEquals(0, TiffReader.open(second).getPage().getRGB(6, 7));
         clickAndWait(root, 2, "Save");
         assertArrayEquals(original, Files.readAllBytes(first));
 
@@ -178,8 +177,8 @@ class NotebookWindowTest extends EditorTestBase {
         RecentNotebooks unavailable = new RecentNotebooks(directory);
         AtomicReference<String> warning = new AtomicReference<>();
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, appearance(), unavailable,
-                () -> file, () -> file, warning::set, () -> NotebookFiles.Decision.CANCEL, () -> {}));
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, createAppearance(), unavailable,
+                () -> file, () -> file, warning::set, () -> SaveDecision.CANCEL, () -> {}));
 
         clickAndWait(root, 2, "Save");
         assertTrue(Files.isRegularFile(file));

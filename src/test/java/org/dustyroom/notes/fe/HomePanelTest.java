@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.be.io.TiffDetails;
+
 import java.awt.BorderLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -14,7 +16,7 @@ import javax.swing.JTextArea;
 import java.awt.event.MouseEvent;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.NotebookCover;
-import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
@@ -81,10 +83,10 @@ class HomePanelTest extends EditorTestBase {
         AtomicInteger openRequests = new AtomicInteger();
         AtomicReference<Path> destination = new AtomicReference<>();
         AtomicReference<String> error = new AtomicReference<>();
-        AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
+        AtomicReference<SaveDecision> answer = new AtomicReference<>(SaveDecision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, appearance(),
+            NotebookFiles files = NotebookWindow.installEditor(root, createAppearance(),
                     new RecentNotebooks(directory.resolve("home.db")), () -> {
                 openRequests.incrementAndGet();
                 return null;
@@ -132,7 +134,7 @@ class HomePanelTest extends EditorTestBase {
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertFalse(home.isVisible());
                 assertTrue(canvas.notebook().isModified());
-                answer.set(NotebookFiles.Decision.SAVE);
+                answer.set(SaveDecision.SAVE);
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertFalse(home.isVisible());
                 assertTrue(canvas.notebook().isModified());
@@ -149,7 +151,7 @@ class HomePanelTest extends EditorTestBase {
             });
             until(() -> home.isVisible() && button(home, "List").isEnabled()
                     && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
-            assertEquals(NotebookCover.PAGE, TiffReader.details(path).info().cover());
+            assertEquals(NotebookCover.PAGE, TiffReader.details(path).getInfo().getCover());
             edt(() -> {
                 assertEquals(path.getFileName().toString(), button(home, "notebook.tiff").getAccessibleContext().getAccessibleName());
                 AbstractButton details = button(home, "Details · notebook.tiff");
@@ -180,8 +182,8 @@ class HomePanelTest extends EditorTestBase {
                 return null;
             });
             until(() -> button(home, "漢字") != null);
-            assertEquals("漢字", TiffReader.details(path).info().title());
-            assertEquals(NotebookCover.PLUM, TiffReader.details(path).info().cover());
+            assertEquals("漢字", TiffReader.details(path).getInfo().getTitle());
+            assertEquals(NotebookCover.PLUM, TiffReader.details(path).getInfo().getCover());
             byte[] original = Files.readAllBytes(path);
             edt(() -> {
                 button(home, "漢字").doClick(0);
@@ -190,10 +192,10 @@ class HomePanelTest extends EditorTestBase {
             until(() -> !home.isVisible());
             edt(() -> {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
-                assertEquals("漢字", canvas.notebook().info().title());
+                assertEquals("漢字", canvas.notebook().getInfo().getTitle());
                 canvas.beginStroke(new Point(20, 20), 1);
                 canvas.endStroke(new Point(20, 20));
-                answer.set(NotebookFiles.Decision.DISCARD);
+                answer.set(SaveDecision.DISCARD);
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertTrue(home.isVisible());
                 assertTrue(button(home, "List").isSelected());
@@ -210,16 +212,16 @@ class HomePanelTest extends EditorTestBase {
         edt(() -> {
             HomeCards cards = new HomeCards();
             UUID id = UUID.randomUUID();
-            Entry first = entry(id, "Short");
-            Entry second = entry(id, "A notebook title that wraps in grid view");
-            AtomicReference<Entry> opened = new AtomicReference<>();
-            AtomicReference<Entry> inspected = new AtomicReference<>();
+            RecentNotebook first = entry(id, "Short");
+            RecentNotebook second = entry(id, "A notebook title that wraps in grid view");
+            AtomicReference<RecentNotebook> opened = new AtomicReference<>();
+            AtomicReference<RecentNotebook> inspected = new AtomicReference<>();
             cards.display(List.of(first, second), true, opened::set, inspected::set, ignored -> {}, ignored -> {});
             cards.setSize(450, 300);
             layout(cards);
 
-            AbstractButton left = button(cards, "Details · " + first.title());
-            AbstractButton right = button(cards, "Details · " + second.title());
+            AbstractButton left = button(cards, "Details · " + first.getTitle());
+            AbstractButton right = button(cards, "Details · " + second.getTitle());
             Point leftEdge = SwingUtilities.convertPoint(left, 0, left.getHeight(), cards);
             Point rightEdge = SwingUtilities.convertPoint(right, 0, right.getHeight(), cards);
             assertTrue(leftEdge.x < rightEdge.x);
@@ -227,7 +229,7 @@ class HomePanelTest extends EditorTestBase {
             right.doClick(0);
             assertEquals(second, inspected.get());
             assertNull(opened.get());
-            button(cards, first.title()).doClick(0);
+            button(cards, first.getTitle()).doClick(0);
             assertEquals(first, opened.get());
             return null;
         });
@@ -237,11 +239,11 @@ class HomePanelTest extends EditorTestBase {
     void bothLayoutsOfferHideFirstAndDeleteForTheSelectedCard() throws Exception {
         edt(() -> {
             HomeCards cards = new HomeCards();
-            Entry first = entry(UUID.randomUUID(), "First");
-            Entry second = entry(UUID.randomUUID(), "Second");
+            RecentNotebook first = entry(UUID.randomUUID(), "First");
+            RecentNotebook second = entry(UUID.randomUUID(), "Second");
             for (boolean grid : List.of(true, false)) {
-                AtomicReference<Entry> hidden = new AtomicReference<>();
-                AtomicReference<Entry> deleted = new AtomicReference<>();
+                AtomicReference<RecentNotebook> hidden = new AtomicReference<>();
+                AtomicReference<RecentNotebook> deleted = new AtomicReference<>();
                 cards.display(List.of(first, second), grid, ignored -> {}, ignored -> {}, hidden::set, deleted::set);
                 AbstractButton button = button(cards, "Remove notebook · Second");
                 JPopupMenu menu = button.getComponentPopupMenu();
@@ -266,11 +268,11 @@ class HomePanelTest extends EditorTestBase {
     void stationaryHoverShowsDescriptionInsideCoverAndMovementDismissesIt() throws Exception {
         AbstractButton cover = edt(() -> {
             HomeCards cards = new HomeCards();
-            Entry entry = entry(UUID.randomUUID(), "Travel");
+            RecentNotebook entry = entry(UUID.randomUUID(), "Travel");
             cards.display(List.of(entry), true, ignored -> {}, ignored -> {}, ignored -> {}, ignored -> {});
             cards.setSize(150, 300);
             layout(cards);
-            return button(cards, entry.title());
+            return button(cards, entry.getTitle());
         });
         JTextArea note = edt(() -> EditorComponents.find(cover, JTextArea.class));
         edt(() -> {
@@ -299,9 +301,9 @@ class HomePanelTest extends EditorTestBase {
         button.dispatchEvent(new MouseEvent(button, id, System.currentTimeMillis(), 0, 20, 20, 0, false));
     }
 
-    private static Entry entry(UUID id, String name) {
+    private static RecentNotebook entry(UUID id, String name) {
         NotebookInfo info = new NotebookInfo(id, name, "Portable notes");
-        return new Entry(Path.of(name + ".tif"), id, null, new TiffReader.Details(info, 2), null);
+        return new RecentNotebook(Path.of(name + ".tif"), id, null, new TiffDetails(info, 2), null);
     }
 
     private static void layout(Container parent) {

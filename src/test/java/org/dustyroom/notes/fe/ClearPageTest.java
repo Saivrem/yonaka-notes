@@ -24,24 +24,24 @@ class ClearPageTest extends EditorTestBase {
             AbstractButton clear = EditorComponents.button(root, "Clear page ink");
             clear.doClick();
             assertFalse(book.isModified());
-            book.page().setRGB(30, 30, Color.RED.getRGB());
+            book.getPage().setRGB(30, 30, Color.RED.getRGB());
             assertDoesNotThrow(() -> book.append());
             assertDoesNotThrow(() -> book.setPaper(1, Paper.GRID));
-            book.page().setRGB(500, 800, Color.BLUE.getRGB());
+            book.getPage().setRGB(500, 800, Color.BLUE.getRGB());
             clear.doClick();
-            assertEquals(0, book.page().getRGB(500, 800));
+            assertEquals(0, book.getPage().getRGB(500, 800));
             page.undo.actionPerformed(null);
-            assertEquals(Color.BLUE.getRGB(), book.page().getRGB(500, 800));
+            assertEquals(Color.BLUE.getRGB(), book.getPage().getRGB(500, 800));
             page.redo.actionPerformed(null);
-            assertEquals(0, book.page().getRGB(500, 800));
+            assertEquals(0, book.getPage().getRGB(500, 800));
         });
         Path path = directory.resolve("cleared.tif");
         NotebookDocuments.save(EditorComponents.find(root, PageCanvas.class).notebook(), path, true);
         try (Notebook reopened = TiffReader.open(path)) {
-            assertEquals(Color.RED.getRGB(), reopened.page().getRGB(30, 30));
+            assertEquals(Color.RED.getRGB(), reopened.getPage().getRGB(30, 30));
             assertEquals(Paper.GRID, reopened.paper(1));
             reopened.select(1);
-            assertEquals(0, reopened.page().getRGB(500, 800));
+            assertEquals(0, reopened.getPage().getRGB(500, 800));
         }
     }
 }

@@ -4,9 +4,6 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.LinkOption;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.util.Objects;
 import org.dustyroom.notes.be.i18n.I18n;
 import java.sql.*;
@@ -18,6 +15,7 @@ import java.util.Locale;
 import java.util.stream.Stream;
 import java.util.UUID;
 import javax.imageio.ImageIO;
+import org.dustyroom.notes.be.io.TiffDetails;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.utils.SqliteUtils;
@@ -37,26 +35,6 @@ public final class RecentNotebooks {
 
     static Path databaseBeside(Path paper) {
         return paper.resolveSibling("home.sqlite3");
-    }
-
-    public record FileStamp(Object key, FileTime modified, long size) {
-        static FileStamp read(Path path) throws IOException {
-            BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            return new FileStamp(attributes.fileKey(), attributes.lastModifiedTime(), attributes.size());
-        }
-    }
-
-    public record Entry(Path path, UUID id, BufferedImage cover, TiffReader.Details details, FileStamp stamp) {
-        public static Entry read(Path path, UUID id, BufferedImage cover, TiffReader.Details details) throws IOException {
-            return new Entry(path, id, cover, details, FileStamp.read(path));
-        }
-
-        public String title() {
-            if (details != null && !details.info().title().isEmpty()) {
-                return details.info().title();
-            }
-            return path.getFileName().toString();
-        }
     }
 
     private Connection connect() throws SQLException, IOException {
@@ -120,27 +98,27 @@ public final class RecentNotebooks {
         }
     }
 
-    public void hide(Entry entry) throws IOException {
+    public void hide(RecentNotebook entry) throws IOException {
         try (Connection connection = connect()) {
             SqliteUtils.update(connection, "UPDATE recent SET opened=? WHERE path=? AND uuid=?",
-                    HIDDEN, entry.path().toString(), entry.id().toString());
+                    HIDDEN, entry.getPath().toString(), entry.getId().toString());
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
     }
 
-    public void delete(Entry entry, PaperStore papers) throws IOException {
-        Path path = entry.path();
+    public void delete(RecentNotebook entry, PaperStore papers) throws IOException {
+        Path path = entry.getPath();
         try (Connection connection = connect()) {
             boolean hasPaper = papers.exists();
             if (hasPaper) {
                 papers.attach(connection);
             }
             connection.setAutoCommit(false);
-            String id = entry.id().toString();
+            String id = entry.getId().toString();
             try (PreparedStatement remove = SqliteUtils.prepare(connection,
                     "DELETE FROM recent WHERE path=? AND uuid=?", path.toString(), id)) {
-                if (remove.executeUpdate() != 1 || !Objects.equals(entry.stamp(), FileStamp.read(path))
+                if (remove.executeUpdate() != 1 || !Objects.equals(entry.getStamp(), FileStamp.read(path))
                         || !Files.isRegularFile(path)) {
                     throw new IOException(I18n.text("home.changed"));
                 }
@@ -174,8 +152,8 @@ public final class RecentNotebooks {
         }
     }
 
-    private static BufferedImage thumbnail(Path path, TiffReader.Details details) throws IOException {
-        NotebookCover cover = details.info().cover();
+    private static BufferedImage thumbnail(Path path, TiffDetails details) throws IOException {
+        NotebookCover cover = details.getInfo().getCover();
         return cover == NotebookCover.PAGE ? TiffReader.cover(path, 160) : cover.thumbnail();
     }
 
@@ -185,15 +163,15 @@ public final class RecentNotebooks {
         return bytes.toByteArray();
     }
 
-    public List<Entry> entries(Path folder) throws IOException {
+    public List<RecentNotebook> entries(Path folder) throws IOException {
         Set<Path> known = new HashSet<>();
-        List<Entry> recent = readEntries(folder, known);
+        List<RecentNotebook> recent = readEntries(folder, known);
         if (Files.notExists(folder)) {
             return recent;
         }
-        recent.forEach(entry -> known.add(entry.path()));
+        recent.forEach(entry -> known.add(entry.getPath()));
         NotebookDraft draft = new NotebookDraft(database.getParent());
-        List<Entry> result = new ArrayList<>(recent);
+        List<RecentNotebook> result = new ArrayList<>(recent);
         try (Stream<Path> children = Files.list(folder)) {
             List<Path> candidates = children
                     .filter(Files::isRegularFile)
@@ -204,7 +182,7 @@ public final class RecentNotebooks {
                 if (known.contains(path) || name.startsWith(".yonaka-") || !(name.endsWith(".tif") || name.endsWith(".tiff"))) {
                     continue;
                 }
-                TiffReader.Details details;
+                TiffDetails details;
                 BufferedImage cover;
                 try {
                     if (draft.reserved(path)) {
@@ -215,7 +193,7 @@ public final class RecentNotebooks {
                 } catch (IOException ignored) {
                     continue;
                 }
-                UUID id = details.info().id();
+                UUID id = details.getInfo().getId();
                 if (id == null) {
                     id = UUID.randomUUID();
                 }
@@ -226,21 +204,21 @@ public final class RecentNotebooks {
                 } catch (SQLException failure) {
                     throw new IOException(failure);
                 }
-                result.add(Entry.read(path, id, cover, details));
+                result.add(RecentNotebook.read(path, id, cover, details));
             }
         }
         return List.copyOf(result);
     }
 
-    public List<Entry> entries() throws IOException {
+    public List<RecentNotebook> entries() throws IOException {
         return readEntries(null, new HashSet<>());
     }
 
-    private List<Entry> readEntries(Path folder, Set<Path> hidden) throws IOException {
+    private List<RecentNotebook> readEntries(Path folder, Set<Path> hidden) throws IOException {
         if (!Files.exists(database)) {
             return List.of();
         }
-        List<Entry> entries = new ArrayList<>();
+        List<RecentNotebook> entries = new ArrayList<>();
         try (Connection connection = connect(); Statement query = connection.createStatement();
              ResultSet rows = query.executeQuery("SELECT path,uuid,cover,opened FROM recent ORDER BY opened DESC,path")) {
             while (rows.next()) {
@@ -252,7 +230,7 @@ public final class RecentNotebooks {
                 if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
                     continue;
                 }
-                TiffReader.Details details;
+                TiffDetails details;
                 try {
                     details = TiffReader.details(path);
                 } catch (IOException failure) {
@@ -263,7 +241,7 @@ public final class RecentNotebooks {
                     details = null;
                 }
                 UUID indexedId = UUID.fromString(rows.getString("uuid"));
-                UUID fileId = details == null ? null : details.info().id();
+                UUID fileId = details == null ? null : details.getInfo().getId();
                 BufferedImage cover;
                 if (fileId != null && !fileId.equals(indexedId)) {
                     cover = thumbnail(path, details);
@@ -276,7 +254,7 @@ public final class RecentNotebooks {
                 } else {
                     cover = ImageIO.read(new ByteArrayInputStream(rows.getBytes("cover")));
                 }
-                entries.add(Entry.read(path, indexedId, cover, details));
+                entries.add(RecentNotebook.read(path, indexedId, cover, details));
             }
         } catch (SQLException failure) {
             throw new IOException(failure);

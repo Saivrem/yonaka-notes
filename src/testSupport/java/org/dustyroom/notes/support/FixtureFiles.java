@@ -1,14 +1,20 @@
 package org.dustyroom.notes.support;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.dustyroom.notes.be.models.NotebookPaper;
+import org.dustyroom.notes.support.persistence.NotebookPaperDeserializer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -16,7 +22,9 @@ public final class FixtureFiles {
     public static final FixtureFiles ROOT = new FixtureFiles("/");
     public static final FixtureFiles LANGUAGES = new FixtureFiles("/languages/");
     public static final FixtureFiles PERSISTENCE = new FixtureFiles("/persistence/");
-    private static final Gson JSON = new Gson();
+    private static final Gson JSON = new GsonBuilder()
+            .registerTypeAdapter(NotebookPaper.class, new NotebookPaperDeserializer())
+            .create();
     private final String directory;
 
     public FixtureFiles(String directory) {
@@ -37,10 +45,26 @@ public final class FixtureFiles {
     }
 
     public <T> T json(String name, Class<T> type) throws IOException {
-        return json(name, TypeToken.get(type));
+        return readJson(name, type);
     }
 
-    public <T> T json(String name, TypeToken<T> type) throws IOException {
+    public <T> List<T> jsonList(String name, Class<T> elementType) throws IOException {
+        Type list = TypeToken.getParameterized(List.class, elementType).getType();
+        return readJson(name, list);
+    }
+
+    public <T> Map<String, T> jsonMap(String name, Class<T> valueType) throws IOException {
+        Type map = TypeToken.getParameterized(Map.class, String.class, valueType).getType();
+        return readJson(name, map);
+    }
+
+    public <T> Map<String, List<T>> jsonListMap(String name, Class<T> elementType) throws IOException {
+        Type list = TypeToken.getParameterized(List.class, elementType).getType();
+        Type map = TypeToken.getParameterized(Map.class, String.class, list).getType();
+        return readJson(name, map);
+    }
+
+    private <T> T readJson(String name, Type type) throws IOException {
         try (BufferedReader input = reader(name)) {
             return JSON.fromJson(input, type);
         }

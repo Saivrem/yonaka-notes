@@ -1,8 +1,10 @@
 package org.dustyroom.notes.be.models;
 
 import java.awt.Color;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+@Getter
 @RequiredArgsConstructor
 public enum DrawingTool {
     PEN(Color.BLACK, 100, 100),
@@ -11,8 +13,7 @@ public enum DrawingTool {
     HIGHLIGHTER(Color.YELLOW, 25, 50),
     ERASER(Color.BLACK, 100, 100);
 
-    public final Color defaultColor;
-    public final int defaultOpacity;
-    public final int maximumOpacity;
-
+    private final Color defaultColor;
+    private final int defaultOpacity;
+    private final int maximumOpacity;
 }

@@ -24,7 +24,7 @@ class ImageAdjustmentTest {
             preview.dispatchEvent(new MouseEvent(preview, MouseEvent.MOUSE_PRESSED, 0, 0, 20, 20, 1, false, MouseEvent.BUTTON1));
             preview.dispatchEvent(new MouseEvent(preview, MouseEvent.MOUSE_DRAGGED, 0, MouseEvent.BUTTON1_DOWN_MASK,
                     36, 28, 0, false, MouseEvent.NOBUTTON));
-            assertEquals(new ImagePlacement(8, 4, 100, 100), adjust.placement());
+            assertEquals(new ImagePlacement(8, 4, 100, 100), adjust.getPlacement());
             assertEquals(Color.RED.getRGB(), ink.getRGB(20, 10));
         });
     }

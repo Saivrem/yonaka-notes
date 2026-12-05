@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import static org.dustyroom.notes.support.languages.CatalogChecks.parseCatalog;
 import static org.dustyroom.notes.support.FixtureFiles.LANGUAGES;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,24 +34,24 @@ class TranslationFilesTest extends CatalogTestBase {
 
         I18n.install(files.save(parseCatalog("english-edit.json"), true));
         assertEquals("Start writing", I18n.text("file.new"));
-        assertEquals("New Notebook", I18n.english().messages().get("file.new"));
+        assertEquals("New Notebook", I18n.english().getMessages().get("file.new"));
 
         I18n.loadProfile(new TranslationFiles(profile).load(), "en");
         CatalogChecks.assertReloadedEnglish();
         files.save(parseCatalog("english-revised.json"), true);
-        assertEquals(List.of(LANGUAGES.json("english-revised.json", Language.class)), files.load());
+        assertEquals(List.of(parseCatalog("english-revised.json")), files.load());
     }
 
     @Test
     void importsExportsAndReopensRenamedCatalogs() throws IOException {
         Path incoming = LANGUAGES.copy("incoming/en-us.json", profile.resolve("en-us.json"));
         Language imported = TranslationFiles.read(incoming);
-        assertEquals("en-US", imported.id());
+        assertEquals("en-US", imported.getId());
         files.save(imported, false);
         assertThrows(FileAlreadyExistsException.class, () -> files.save(imported, false));
 
         String name = "Вася-перевод";
-        Language renamed = files.save(new Language(name, name, imported.messages()), false);
+        Language renamed = files.save(new Language(name, name, imported.getMessages()), false);
         I18n.loadProfile(files.load(), name);
         assertEquals(renamed, I18n.language());
         assertEquals("2\n9", I18n.text("page.position", 2, 9));

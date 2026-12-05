@@ -42,7 +42,7 @@ class PageSidebarTest extends EditorTestBase {
         try (Notebook book = Notebook.blank(420, 420)) {
             book.append();
             book.append();
-            Graphics2D ink = book.page().createGraphics();
+            Graphics2D ink = book.getPage().createGraphics();
             try {
                 ink.setColor(Color.BLACK);
                 ink.fillRect(40, 101, 740, 2);
@@ -123,7 +123,7 @@ class PageSidebarTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
             files = installEditor(root, source::get, destination::get, error::set,
-                    () -> NotebookFiles.Decision.CANCEL, () -> {});
+                    () -> SaveDecision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
             list = EditorComponents.find(sidebar, JList.class);
@@ -185,8 +185,8 @@ class PageSidebarTest extends EditorTestBase {
 
         destination.set(copy);
         navigate(() -> files.getItem(3).doClick());
-        UUID originalId = TiffReader.details(target).info().id();
-        UUID copyId = TiffReader.details(copy).info().id();
+        UUID originalId = TiffReader.details(target).getInfo().getId();
+        UUID copyId = TiffReader.details(copy).getInfo().getId();
         assertNotEquals(originalId, copyId);
         source.set(copy);
         navigate(() -> files.getItem(1).doClick());
@@ -323,7 +323,7 @@ class PageSidebarTest extends EditorTestBase {
         java.util.List<String> errors = new java.util.ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
             files = installEditor(root, () -> null, () -> target, errors::add,
-                    () -> NotebookFiles.Decision.CANCEL, () -> {});
+                    () -> SaveDecision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
             files.appendImage(null);
             assertFalse(canvas.notebook().isModified());
@@ -340,12 +340,12 @@ class PageSidebarTest extends EditorTestBase {
             assertEquals(1, notebook.currentIndex());
             assertEquals(2, notebook.pageCount());
             assertEquals(Paper.IMAGE, notebook.paper(1));
-            assertEquals(Paper.PLAIN, notebook.defaultPaper());
+            assertEquals(Paper.PLAIN, notebook.getDefaultPaper());
             assertEquals(0, canvas.page().getRGB(6, 2));
             assertEquals(Color.BLUE.getRGB(), notebook.cachedBackground(1).getRGB(6, 2));
             assertEquals(Color.WHITE.getRGB(), notebook.cachedBackground(1).getRGB(0, 0));
             PageWorkspace workspace = EditorComponents.find(root, PageWorkspace.class);
-            workspace.setZoom(PageWorkspace.Mode.MANUAL, 200);
+            workspace.setZoom(ZoomMode.MANUAL, 200);
             workspace.setSize(100, 100);
             workspace.doLayout();
             assertEquals(7, canvas.getWidth());
@@ -358,13 +358,13 @@ class PageSidebarTest extends EditorTestBase {
             assertEquals(3, reopened.pageCount());
             reopened.select(1);
             assertEquals(2, reopened.density(1));
-            assertEquals(7, reopened.page().getWidth());
-            assertEquals(3, reopened.page().getHeight());
+            assertEquals(7, reopened.getPage().getWidth());
+            assertEquals(3, reopened.getPage().getHeight());
             assertEquals(Color.BLUE.getRGB(), reopened.cachedBackground(1).getRGB(6, 2));
             reopened.select(2);
             assertEquals(Paper.PLAIN, reopened.paper(2));
-            assertEquals(7, reopened.page().getWidth());
-            assertEquals(3, reopened.page().getHeight());
+            assertEquals(7, reopened.getPage().getWidth());
+            assertEquals(3, reopened.getPage().getHeight());
         }
     }
 

@@ -35,7 +35,7 @@ class AdjustablePaperTest {
         try (Notebook book = TiffReader.open(target)) {
             book.select(1);
             book.draw(mark, mark, 3);
-            int ink = book.page().getRGB(5, 5);
+            int ink = book.getPage().getRGB(5, 5);
             int[] rendered = book.readBackground(1).getRGB(0, 0, 48, 40, null, 0, 48);
             book.setPaper(1, Paper.PLAIN);
             NotebookDocuments.save(book, target, false);
@@ -45,14 +45,14 @@ class AdjustablePaperTest {
             book.undo();
             assertEquals(1, book.currentIndex());
             assertEquals(Paper.GRID, book.paper(0));
-            assertEquals(Paper.GRID, book.defaultPaper());
+            assertEquals(Paper.GRID, book.getDefaultPaper());
             assertEquals(Paper.IMAGE, book.paper(1));
             assertEquals(placement, book.placement(1));
-            assertEquals(ink, book.page().getRGB(5, 5));
+            assertEquals(ink, book.getPage().getRGB(5, 5));
             assertArrayEquals(rendered, book.cachedBackground(1).getRGB(0, 0, 48, 40, null, 0, 48));
             NotebookDocuments.save(book, copy, true);
             book.undo();
-            assertEquals(0, book.page().getRGB(5, 5));
+            assertEquals(0, book.getPage().getRGB(5, 5));
             book.redo();
             assertFalse(book.isModified());
             book.redo();
@@ -70,7 +70,7 @@ class AdjustablePaperTest {
             assertEquals(placement, reopened.placement(1));
             assertEquals(8, reopened.readOriginal(1).getWidth());
             assertEquals(Color.BLUE.getRGB(), reopened.readOriginal(1).getRGB(7, 6));
-            assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(5, 5));
+            assertEquals(Color.BLACK.getRGB(), reopened.getPage().getRGB(5, 5));
             assertFalse(reopened.canUndo());
         }
     }
@@ -106,7 +106,7 @@ class AdjustablePaperTest {
             book.appendWithSamePaper();
             assertEquals(1, book.currentIndex());
             assertEquals(placement, book.placement(1));
-            assertEquals(0, book.page().getRGB(3, 4));
+            assertEquals(0, book.getPage().getRGB(3, 4));
             assertArrayEquals(expectedPaper, book.readBackground(1).getRGB(0, 0, 40, 30, null, 0, 40));
             book.select(0);
             book.fitImagePaper(RasterImages.filled(4, 5, Color.RED));
@@ -123,7 +123,7 @@ class AdjustablePaperTest {
             assertArrayEquals(expectedPaper, book.readBackground(1).getRGB(0, 0, 40, 30, null, 0, 40));
             book.adjustImage(original, ImagePlacement.FIT);
             book.select(0);
-            assertEquals(Color.BLACK.getRGB(), book.page().getRGB(3, 4));
+            assertEquals(Color.BLACK.getRGB(), book.getPage().getRGB(3, 4));
             assertEquals(Color.RED.getRGB(), book.readOriginal(0).getRGB(0, 0));
         }
     }
@@ -134,8 +134,8 @@ class AdjustablePaperTest {
             book.fitImagePaper(RasterImages.filled(15, 9, Color.BLUE));
             book.adjustImage(book.readOriginal(0), new ImagePlacement(2, 1, 100, 50));
             book.appendWithSamePaper();
-            assertEquals(30, book.page().getWidth());
-            assertEquals(18, book.page().getHeight());
+            assertEquals(30, book.getPage().getWidth());
+            assertEquals(18, book.getPage().getHeight());
             assertEquals(new ImagePlacement(4, 2, 100, 50), book.placement(1));
         }
     }
@@ -173,13 +173,13 @@ class AdjustablePaperTest {
                     recovered.getRGB(0, 0, 100, 40, null, 0, 100));
             book.adjustImage(recovered, new ImagePlacement(-25, 0, 200, 100));
             assertEquals(Color.RED.getRGB(), book.cachedBackground(0).getRGB(49, 49));
-            assertEquals(Color.BLACK.getRGB(), book.page().getRGB(11, 17));
+            assertEquals(Color.BLACK.getRGB(), book.getPage().getRGB(11, 17));
             NotebookDocuments.save(book, copy, false);
             assertEquals(Color.RED.getRGB(), ImageIO.read(copy.toFile()).getRGB(49, 49));
 
             book.setPaper(0, Paper.GRID);
             NotebookDocuments.save(book, copy, false);
-            assertEquals(0, TiffLayers.read(copy).getFirst().original());
+            assertEquals(0, TiffLayers.read(copy).getFirst().getOriginal());
         }
     }
 

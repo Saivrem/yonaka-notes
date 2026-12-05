@@ -1,7 +1,6 @@
 package org.dustyroom.notes.support.languages;
 
 import com.google.gson.JsonPrimitive;
-import com.google.gson.reflect.TypeToken;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.HashSet;
@@ -25,7 +24,7 @@ public final class ShippedCatalogs {
     private final Map<String, List<JsonPrimitive>> samples;
 
     public ShippedCatalogs() throws IOException {
-        samples = LANGUAGES.json("format-arguments.json", new TypeToken<Map<String, List<JsonPrimitive>>>() {});
+        samples = LANGUAGES.jsonListMap("format-arguments.json", JsonPrimitive.class);
     }
 
     public static List<String> index() throws IOException {
@@ -41,18 +40,18 @@ public final class ShippedCatalogs {
     }
 
     public void assertCompatible(Language language) {
-        Map<String, String> english = I18n.english().messages();
-        Map<String, String> messages = language.messages();
-        if (REQUIRED.contains(language.id())) {
-            assertEquals(english.keySet(), messages.keySet(), language.id());
+        Map<String, String> english = I18n.english().getMessages();
+        Map<String, String> messages = language.getMessages();
+        if (REQUIRED.contains(language.getId())) {
+            assertEquals(english.keySet(), messages.keySet(), language.getId());
         }
         messages.forEach((key, text) -> {
-            String label = language.id() + " / " + key;
+            String label = language.getId() + " / " + key;
             String reference = english.get(key);
             assertNotNull(reference, label);
             assertEquals(signature(reference), signature(text), label);
             Object[] args = arguments(key);
-            assertDoesNotThrow(() -> String.format(Locale.forLanguageTag(language.id()), text, args), label);
+            assertDoesNotThrow(() -> String.format(Locale.forLanguageTag(language.getId()), text, args), label);
         });
     }
 
@@ -72,8 +71,6 @@ public final class ShippedCatalogs {
         }
         return sample.getAsBigInteger();
     }
-
-    private record Argument(int index, String conversion) {}
 
     private static Set<Argument> signature(String text) {
         Matcher matcher = PLACEHOLDER.matcher(text);

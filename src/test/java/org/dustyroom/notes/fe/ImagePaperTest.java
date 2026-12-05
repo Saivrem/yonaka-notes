@@ -8,11 +8,7 @@ import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
-import java.awt.BorderLayout;
-import javax.swing.JPanel;
-import javax.swing.JButton;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.swing.JComboBox;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
@@ -36,8 +32,8 @@ class ImagePaperTest extends EditorTestBase {
         try (Notebook notebook = new Notebook(RasterImages.blank(120, 160))) {
             PageCanvas canvas = new PageCanvas(notebook);
             SwingUtilities.invokeAndWait(() -> {
-                NotebookFiles files = new NotebookFiles(canvas, profile(), profile().recent(), () -> null, () -> target, message -> fail(message),
-                        () -> NotebookFiles.Decision.CANCEL, () -> {});
+                NotebookFiles files = new NotebookFiles(canvas, getProfile(), getProfile().recent(), () -> null, () -> target, message -> fail(message),
+                        () -> SaveDecision.CANCEL, () -> {});
                 PageMenu menu = new PageMenu(canvas, files, () -> source);
                 canvas.addPropertyChangeListener("page", event -> imported.countDown());
                 EditorComponents.button(menu, Paper.IMAGE.toString()).doClick();
@@ -70,7 +66,7 @@ class ImagePaperTest extends EditorTestBase {
                     canvas.beginStroke(mark, 1);
                     canvas.endStroke(mark);
                 }
-                assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(60, 80));
+                assertEquals(Color.BLACK.getRGB(), notebook.getPage().getRGB(60, 80));
             });
             notebook.append();
             notebook.append();
@@ -100,8 +96,8 @@ class ImagePaperTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> {
             Notebook notebook = new Notebook(RasterImages.blank(20, 20));
             PageCanvas canvas = new PageCanvas(notebook);
-            NotebookFiles files = new NotebookFiles(canvas, profile(), profile().recent(), () -> null, () -> null, message -> failed.countDown(),
-                    () -> NotebookFiles.Decision.CANCEL, () -> {});
+            NotebookFiles files = new NotebookFiles(canvas, getProfile(), getProfile().recent(), () -> null, () -> null, message -> failed.countDown(),
+                    () -> SaveDecision.CANCEL, () -> {});
             PageMenu menu = new PageMenu(canvas, files, selected::get);
             javax.swing.AbstractButton selector = EditorComponents.button(menu, Paper.IMAGE.toString());
             javax.swing.AbstractButton apply = EditorComponents.button(menu, "Apply to notebook");

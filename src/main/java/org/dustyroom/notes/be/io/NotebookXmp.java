@@ -116,18 +116,18 @@ final class NotebookXmp {
         }
         Element oldId = (Element) doc.getElementsByTagNameNS(MM, "DocumentID").item(0);
         if (oldId != null) {
-            oldId.setTextContent("uuid:" + info.id());
+            oldId.setTextContent("uuid:" + info.getId());
         } else {
-            subject.setAttributeNS(MM, "xmpMM:DocumentID", "uuid:" + info.id());
+            subject.setAttributeNS(MM, "xmpMM:DocumentID", "uuid:" + info.getId());
         }
         Element oldCover = (Element) doc.getElementsByTagNameNS(NOTES, "Cover").item(0);
         if (oldCover != null) {
-            oldCover.setTextContent(info.cover().id());
+            oldCover.setTextContent(info.getCover().id());
         } else {
-            subject.setAttributeNS(NOTES, "yn:Cover", info.cover().id());
+            subject.setAttributeNS(NOTES, "yn:Cover", info.getCover().id());
         }
-        setText(doc, subject, "title", info.title());
-        setText(doc, subject, "description", info.description());
+        setText(doc, subject, "title", info.getTitle());
+        setText(doc, subject, "description", info.getDescription());
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Transformer transformer = TransformerFactory.newDefaultInstance().newTransformer();

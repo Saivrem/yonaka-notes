@@ -5,11 +5,11 @@ import java.nio.file.Path;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
-import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.support.home.HomeSteps;
-import org.dustyroom.notes.support.home.HomeSteps.Copies;
-import org.dustyroom.notes.support.home.HomeSteps.HiddenFile;
+import org.dustyroom.notes.support.home.Copies;
+import org.dustyroom.notes.support.home.HiddenFile;
 import org.dustyroom.notes.support.home.HomeTestBase;
 import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class HomeNotebookTest extends HomeTestBase {
     @Test
     void hiddenNotebookStaysHiddenAcrossScansUntilExplicitlyReopened() throws Exception {
-        HomeSteps home = home();
+        HomeSteps home = getHome();
         Notebook book = createNotebook("home/small.json");
         Path file = home.save(book, "night.tif");
         HiddenFile hidden = home.hideDiscoveredNotebook(3);
@@ -31,12 +31,12 @@ class HomeNotebookTest extends HomeTestBase {
         home.hide(home.firstScanned());
         Notebook replacement = createNotebook("home/replacement.json");
         home.save(replacement, "night.tif");
-        assertEquals(replacement.id(), home.firstScanned().id());
+        assertEquals(replacement.getId(), home.firstScanned().getId());
     }
 
     @Test
     void deletionKeepsSharedSettingsUntilTheLastKnownCopyIsRemoved() throws Exception {
-        HomeSteps home = home();
+        HomeSteps home = getHome();
         Notebook book = createNotebook("home/small.json");
         Copies copies = home.saveSharedCopies(book, "night.tif", "copy.tif");
         home.hideOldest();
@@ -44,7 +44,7 @@ class HomeNotebookTest extends HomeTestBase {
         home.deleteNewest();
         home.assertCopies("one-copy", copies);
 
-        home.remember(copies.original(), book);
+        home.remember(copies.getOriginal(), book);
         home.deleteNewest();
         home.assertCopies("deleted", copies);
         home.assertScanned("hidden");
@@ -52,9 +52,9 @@ class HomeNotebookTest extends HomeTestBase {
 
     @Test
     void staleCardCannotDeleteAReplacementFileOrItsSettings() throws Exception {
-        HomeSteps home = home();
+        HomeSteps home = getHome();
         Path file = home.save(createNotebook("home/small.json"), "night.tif");
-        Entry stale = home.firstScanned();
+        RecentNotebook stale = home.firstScanned();
         home.savePage(stale, 1);
         home.damage(file);
 
@@ -64,7 +64,7 @@ class HomeNotebookTest extends HomeTestBase {
 
     @Test
     void copiedNotebookRetainsMetadataAndPagesInAnEmptyProfile() throws Exception {
-        HomeSteps home = home();
+        HomeSteps home = getHome();
         Notebook book = createNotebook("home/portable.json");
         NotebookInfo info = home.info("indigo");
         home.markPages(book);
@@ -83,7 +83,7 @@ class HomeNotebookTest extends HomeTestBase {
 
     @Test
     void editingForeignTiffPreservesSixteenBitSamplesAndRejectsStaleEdits() throws Exception {
-        HomeSteps home = home();
+        HomeSteps home = getHome();
         Path file = home.install("gray16.tif");
         NotebookInfo blank = home.info("empty-info");
         NotebookInfo updated = home.info("grayscale");
@@ -97,20 +97,20 @@ class HomeNotebookTest extends HomeTestBase {
 
     @Test
     void homeHidesMissingPathsAndReadsMovedAndRestoredNotebooks() throws Exception {
-        HomeSteps home = home();
+        HomeSteps home = getHome();
         Notebook book = createNotebook("home/small.json");
         NotebookInfo info = home.info("forest");
         book.loadInfo(info);
         Copies copies = home.saveAndRememberCopies(book, "first.tif", "duplicate.tif");
-        home.refresh(copies.original(), book);
+        home.refresh(copies.getOriginal(), book);
 
         home.reopenHistory();
         home.assertRecent("duplicates", info);
-        Path moved = home.move(copies.original(), "moved.tif");
+        Path moved = home.move(copies.getOriginal(), "moved.tif");
         home.assertRecent("missing", info);
 
         Notebook reopened = openNotebook(moved);
-        assertByExpected("home/forest.json", NotebookInfo.class, reopened.info());
+        assertByExpected("home/forest.json", NotebookInfo.class, reopened.getInfo());
         home.remember(moved, reopened);
         home.assertRecent("moved", info);
         home.move(moved, "first.tif");

@@ -4,14 +4,17 @@ import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Toolkit;
-import java.awt.event.FocusAdapter;
+import java.awt.event.FocusListener;
 import java.awt.event.FocusEvent;
 import javax.swing.*;
 
-final class ZoomControl extends JPanel {
+final class ZoomControl extends JPanel implements FocusListener {
+    private final PageWorkspace workspace;
+    private final JTextField percent = new JTextField(5);
+
     ZoomControl(PageWorkspace workspace) {
         super(new FlowLayout(FlowLayout.LEADING, 4, 0));
-        JTextField percent = new JTextField(5);
+        this.workspace = workspace;
         percent.setPreferredSize(new Dimension(percent.getPreferredSize().width, EditorButton.TOOL_HEIGHT));
         percent.setHorizontalAlignment(JTextField.TRAILING);
         UiText.accessible(percent, "zoom.percent");
@@ -32,8 +35,8 @@ final class ZoomControl extends JPanel {
             choices.add(item);
             menu.add(item);
         }
-        window.addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, workspace.percent()));
-        width.addActionListener(event -> workspace.setZoom(PageWorkspace.Mode.FIT_WIDTH, workspace.percent()));
+        window.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.percent()));
+        width.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.percent()));
         manual.addActionListener(event -> {
             percent.requestFocusInWindow();
             percent.selectAll();
@@ -47,44 +50,45 @@ final class ZoomControl extends JPanel {
             menu.show(modes, modes.getWidth() - menu.getPreferredSize().width, modes.getHeight());
         });
 
-        Runnable refresh = () -> {
-            long value = workspace.mode() == PageWorkspace.Mode.MANUAL
-                    ? workspace.percent() : Math.round(workspace.displayScale() * 100);
-            String formatted = "%d%%".formatted(value);
-            if (!formatted.equals(percent.getText())) {
-                percent.setText(formatted);
-            }
-        };
         percent.addActionListener(event -> {
             String value = percent.getText().strip();
             if (value.endsWith("%")) {
                 value = value.substring(0, value.length() - 1).strip();
             }
             try {
-                workspace.setZoom(PageWorkspace.Mode.MANUAL, Integer.parseInt(value));
+                workspace.setZoom(ZoomMode.MANUAL, Integer.parseInt(value));
             } catch (IllegalArgumentException invalid) {
                 Toolkit.getDefaultToolkit().beep();
             }
-            refresh.run();
+            refresh();
             percent.selectAll();
         });
-        percent.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent event) {
-                percent.selectAll();
-            }
-
-            @Override
-            public void focusLost(FocusEvent event) {
-                refresh.run();
-            }
-        });
+        percent.addFocusListener(this);
         workspace.addPropertyChangeListener("displayScale", event -> {
             if (!percent.isFocusOwner()) {
-                refresh.run();
+                refresh();
             }
         });
-        workspace.addPropertyChangeListener("zoom", event -> refresh.run());
-        refresh.run();
+        workspace.addPropertyChangeListener("zoom", event -> refresh());
+        refresh();
+    }
+
+    @Override
+    public void focusGained(FocusEvent event) {
+        percent.selectAll();
+    }
+
+    @Override
+    public void focusLost(FocusEvent event) {
+        refresh();
+    }
+
+    private void refresh() {
+        long value = workspace.mode() == ZoomMode.MANUAL
+                ? workspace.percent() : Math.round(workspace.displayScale() * 100);
+        String formatted = "%d%%".formatted(value);
+        if (!formatted.equals(percent.getText())) {
+            percent.setText(formatted);
+        }
     }
 }

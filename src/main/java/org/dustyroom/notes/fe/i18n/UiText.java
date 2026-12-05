@@ -23,9 +23,9 @@ public final class UiText {
     }
 
     public static void installDefaults() {
-        Locale locale = Locale.forLanguageTag(I18n.language().id());
+        Locale locale = Locale.forLanguageTag(I18n.language().getId());
         JComponent.setDefaultLocale(locale);
-        for (String key : I18n.english().messages().keySet()) {
+        for (String key : I18n.english().getMessages().keySet()) {
             if (key.startsWith("swing.")) {
                 UIManager.put(key.substring("swing.".length()), I18n.text(key));
             }
@@ -40,7 +40,7 @@ public final class UiText {
             }
         }
         for (Window window : Window.getWindows()) {
-            window.setLocale(Locale.forLanguageTag(I18n.language().id()));
+            window.setLocale(Locale.forLanguageTag(I18n.language().getId()));
             window.invalidate();
             window.validate();
             window.repaint();

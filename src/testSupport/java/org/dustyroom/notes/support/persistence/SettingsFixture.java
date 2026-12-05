@@ -1,6 +1,5 @@
 package org.dustyroom.notes.support.persistence;
 
-import com.google.gson.reflect.TypeToken;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,11 +14,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.InvalidPreferencesFormatException;
 import java.util.prefs.Preferences;
-import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.persistence.LocalSettings;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.be.persistence.PaperStore;
@@ -35,16 +32,16 @@ public final class SettingsFixture {
 
     public SettingsFixture(NotebookProfile profile) {
         this.profile = profile;
-        home = profile.directory().resolve("home.sqlite3");
+        home = profile.getDirectory().resolve("home.sqlite3");
     }
 
     public void load() throws Exception {
         profile.papers().load(DOCUMENT);
-        seed(profile.database(), "reset/settings.sql");
+        seed(profile.getDatabase(), "reset/settings.sql");
         seed(home, "home/legacy.sql");
         importPreferences();
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
-            Path file = profile.directory().resolve(entry.getKey());
+            Path file = profile.getDirectory().resolve(entry.getKey());
             Files.createDirectories(file.getParent());
             try (InputStream input = PERSISTENCE.open(entry.getValue())) {
                 Files.copy(input, file);
@@ -53,7 +50,7 @@ public final class SettingsFixture {
     }
 
     private void importPreferences() throws IOException, InvalidPreferencesFormatException, BackingStoreException {
-        Preferences node = profile.preferences();
+        Preferences node = profile.getPreferences();
         try (InputStream input = PERSISTENCE.open("reset/preferences.xml")) {
             String template = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             String xml = template.formatted(node.parent().name(), node.name());
@@ -71,28 +68,25 @@ public final class SettingsFixture {
     }
 
     public void reset() throws IOException, BackingStoreException {
-        LocalSettings.reset(profile.database(), profile.preferences());
+        LocalSettings.reset(profile.getDatabase(), profile.getPreferences());
     }
 
     public void assertState(String name) throws Exception {
-        PERSISTENCE.assertByExpected("reset/" + name + ".json", State.class, readState());
+        PERSISTENCE.assertByExpected("reset/" + name + ".json", SettingsState.class, readState());
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
             try (InputStream original = PERSISTENCE.open(entry.getValue())) {
-                assertArrayEquals(original.readAllBytes(), Files.readAllBytes(profile.directory().resolve(entry.getKey())),
+                assertArrayEquals(original.readAllBytes(), Files.readAllBytes(profile.getDirectory().resolve(entry.getKey())),
                         entry.getKey());
             }
         }
     }
 
     private static Map<String, String> userFiles() throws IOException {
-        return PERSISTENCE.json("reset/user-files.json", new TypeToken<Map<String, String>>() {});
+        return PERSISTENCE.jsonMap("reset/user-files.json", String.class);
     }
 
-    private record State(NotebookPaper paper, UUID imported, Map<String, String> preferences, int page,
-                         List<String> recent) {}
-
-    private State readState() throws Exception {
-        Preferences node = profile.preferences();
+    private SettingsState readState() throws Exception {
+        Preferences node = profile.getPreferences();
         node.sync();
         Map<String, String> preferences = new HashMap<>();
         for (String key : node.keys()) {
@@ -100,7 +94,7 @@ public final class SettingsFixture {
         }
 
         PaperStore papers = profile.papers();
-        return new State(papers.load(DOCUMENT), papers.findImport("old-tiff"), preferences,
+        return new SettingsState(papers.load(DOCUMENT), papers.findImport("old-tiff"), preferences,
                 profile.recent().savedPage(DOCUMENT), recentPaths());
     }
 

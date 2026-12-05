@@ -16,7 +16,7 @@ class InkHistoryTest {
     void historyFollowsTimeAcrossPagesSaveAndEviction(@TempDir Path directory) throws Exception {
         try (Notebook notebook = Notebook.blank(48, 64)) {
             notebook.draw(dot, dot, 4);
-            int ink = notebook.page().getRGB(5, 5);
+            int ink = notebook.getPage().getRGB(5, 5);
             notebook.append();
             notebook.draw(dot, dot, 4);
             notebook.append();
@@ -26,10 +26,10 @@ class InkHistoryTest {
             notebook.select(0);
             notebook.undo();
             assertEquals(1, notebook.currentIndex());
-            assertEquals(0, notebook.page().getRGB(5, 5));
+            assertEquals(0, notebook.getPage().getRGB(5, 5));
             assertTrue(notebook.isModified());
             notebook.redo();
-            assertEquals(ink, notebook.page().getRGB(5, 5));
+            assertEquals(ink, notebook.getPage().getRGB(5, 5));
             assertFalse(notebook.isModified());
             notebook.undo();
             notebook.select(1);
@@ -50,9 +50,9 @@ class InkHistoryTest {
             notebook.draw(dot, dot, 5);
             notebook.erase(dot, dot, 5);
             notebook.undo();
-            assertEquals(65535, notebook.page().getRaster().getSample(5, 5, 1));
+            assertEquals(65535, notebook.getPage().getRaster().getSample(5, 5, 1));
             notebook.undo();
-            assertEquals(12345, notebook.page().getRaster().getSample(5, 5, 0));
+            assertEquals(12345, notebook.getPage().getRaster().getSample(5, 5, 0));
             assertFalse(notebook.isModified());
             notebook.setPaper(0, Paper.DOTS);
             assertFalse(notebook.canRedo());
@@ -68,9 +68,9 @@ class InkHistoryTest {
         gray.getRaster().setSample(36, 38, 0, 12345);
         try (Notebook notebook = new Notebook(gray)) {
             notebook.clearInk();
-            assertEquals(0, notebook.page().getRGB(36, 38) >>> 24);
+            assertEquals(0, notebook.getPage().getRGB(36, 38) >>> 24);
             notebook.undo();
-            assertEquals(12345, notebook.page().getRaster().getSample(36, 38, 0));
+            assertEquals(12345, notebook.getPage().getRaster().getSample(36, 38, 0));
             assertFalse(notebook.isModified());
         }
     }
@@ -80,9 +80,9 @@ class InkHistoryTest {
         BufferedImage opaque = new BufferedImage(2100, 2100, BufferedImage.TYPE_INT_RGB);
         try (Notebook notebook = new Notebook(opaque)) {
             notebook.clearInk();
-            assertEquals(0, notebook.page().getRGB(42, 42));
+            assertEquals(0, notebook.getPage().getRGB(42, 42));
             notebook.undo();
-            assertEquals(opaque.getRGB(42, 42), notebook.page().getRGB(42, 42));
+            assertEquals(opaque.getRGB(42, 42), notebook.getPage().getRGB(42, 42));
             assertFalse(notebook.isModified());
             assertFalse(notebook.canUndo());
         }

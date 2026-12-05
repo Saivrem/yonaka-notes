@@ -21,19 +21,21 @@ import java.util.zip.CheckedOutputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /** Session-only native raster samples. Each direction can be read independently. */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class InkArchive {
-    final Path file;
+    @Getter(AccessLevel.PACKAGE)
+    private final Path file;
     private final List<ColorModel> formats = new ArrayList<>();
     private final int count;
     private long midpoint;
     private long beforeChecksum;
     private long afterChecksum;
 
-    static InkArchive write(Collection<InkEdit.Tile> tiles) throws IOException {
+    static InkArchive write(Collection<InkTile> tiles) throws IOException {
         InkArchive archive = new InkArchive(Files.createTempFile("yonaka-undo-", ".bin"), tiles.size());
         try {
             archive.encode(tiles);
@@ -44,19 +46,19 @@ final class InkArchive {
         }
     }
 
-    private void encode(Collection<InkEdit.Tile> tiles) throws IOException {
+    private void encode(Collection<InkTile> tiles) throws IOException {
         CRC32 crc = new CRC32();
         try (OutputStream fileOut = Files.newOutputStream(file);
              CheckedOutputStream checked = new CheckedOutputStream(new BufferedOutputStream(fileOut), crc);
              MemoryCacheImageOutputStream out = new MemoryCacheImageOutputStream(checked)) {
-            for (InkEdit.Tile tile : tiles) {
-                writeTile(out, tile.x, tile.y, tile.before);
+            for (InkTile tile : tiles) {
+                writeTile(out, tile.getX(), tile.getY(), tile.getBefore());
             }
             midpoint = out.getStreamPosition();
             beforeChecksum = crc.getValue();
             crc.reset();
-            for (InkEdit.Tile tile : tiles) {
-                writeTile(out, tile.x, tile.y, tile.after);
+            for (InkTile tile : tiles) {
+                writeTile(out, tile.getX(), tile.getY(), tile.getAfter());
             }
             afterChecksum = crc.getValue();
         }
@@ -89,7 +91,7 @@ final class InkArchive {
 
     Consumer<BufferedImage> read(BufferedImage page, boolean forward) throws IOException {
         CRC32 crc = new CRC32();
-        List<Patch> patches = new ArrayList<>(count);
+        List<InkPatch> patches = new ArrayList<>(count);
         try (InputStream fileIn = Files.newInputStream(file)) {
             if (forward) {
                 fileIn.skipNBytes(midpoint);
@@ -121,7 +123,7 @@ final class InkArchive {
                         default -> throw new IOException("Unsupported undo raster");
                     }
                     raster.setDataElements(0, 0, width, height, samples);
-                    patches.add(new Patch(x, y, new BufferedImage(colors, raster, colors.isAlphaPremultiplied(), null)));
+                    patches.add(new InkPatch(x, y, new BufferedImage(colors, raster, colors.isAlphaPremultiplied(), null)));
                     in.flushBefore(in.getStreamPosition());
                 }
             }
@@ -130,13 +132,11 @@ final class InkArchive {
             throw new IOException("Damaged undo data");
         }
         return target -> {
-            for (Patch patch : patches) {
-                InkEdit.applyTile(target, patch.x(), patch.y(), patch.image());
+            for (InkPatch patch : patches) {
+                InkEdit.applyTile(target, patch.getX(), patch.getY(), patch.getImage());
             }
         };
     }
-
-    private record Patch(int x, int y, BufferedImage image) {}
 
     void close() {
         try {

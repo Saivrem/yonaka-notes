@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 public abstract class ProfileTestBase extends TestBase {
     @TempDir protected Path workspace;
 
-    protected final NotebookProfile profile() {
+    protected final NotebookProfile getProfile() {
         return resource(NotebookProfile.class, () -> createProfile(workspace));
     }
 

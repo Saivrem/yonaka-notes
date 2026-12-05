@@ -19,13 +19,13 @@ public final class TiffInfoWriter {
         Path copy = Files.createTempFile(file.getParent(), ".yonaka-info-", ".tif");
         try {
             Files.copy(file, copy, REPLACE_EXISTING, COPY_ATTRIBUTES);
-            if (!TiffReader.details(copy).info().equals(expected)) {
+            if (!TiffReader.details(copy).getInfo().equals(expected)) {
                 throw new IOException("Notebook details changed on disk");
             }
             try (FileImageOutputStream out = new FileImageOutputStream(copy.toFile())) {
                 update(out, replacement);
             }
-            if (!TiffReader.details(copy).info().equals(replacement)) {
+            if (!TiffReader.details(copy).getInfo().equals(replacement)) {
                 throw new IOException("Could not verify saved notebook details");
             }
             BasicFileAttributes now = Files.readAttributes(file, BasicFileAttributes.class);

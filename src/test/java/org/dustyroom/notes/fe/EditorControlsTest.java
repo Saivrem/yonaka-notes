@@ -2,8 +2,6 @@ package org.dustyroom.notes.fe;
 
 import com.formdev.flatlaf.FlatPropertiesLaf;
 import java.awt.*;
-import java.awt.event.ContainerAdapter;
-import java.awt.event.ContainerEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -14,6 +12,7 @@ import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
 import org.dustyroom.notes.support.editor.EditorComponents;
+import org.dustyroom.notes.support.editor.MenuItemAdded;
 import org.junit.jupiter.api.io.TempDir;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
@@ -106,12 +105,12 @@ class EditorControlsTest extends EditorTestBase {
     @Test
     void libraryChoiceAppliesImageAndShowsItsFilename(@TempDir Path directory) throws Exception {
         BackgroundLibrary library = new BackgroundLibrary(directory.resolve("backgrounds"));
-        Files.createDirectory(library.directory());
-        Path path = library.directory().resolve("漢字.png");
+        Files.createDirectory(library.getDirectory());
+        Path path = library.getDirectory().resolve("漢字.png");
         ImageIO.write(new BufferedImage(4, 5, BufferedImage.TYPE_INT_RGB), "PNG", path.toFile());
         library.save(library.entries().getFirst(), "Renamed sheet", "Practice");
         JRootPane root = new JRootPane();
-        CountDownLatch loaded = new CountDownLatch(1);
+        MenuItemAdded loaded = new MenuItemAdded("Renamed sheet");
         SwingUtilities.invokeAndWait(() -> {
             NotebookFiles files = installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
@@ -119,21 +118,14 @@ class EditorControlsTest extends EditorTestBase {
             JMenu user = (JMenu) EditorComponents.button(picker.getComponentPopupMenu(), "My backgrounds");
             assertNotNull(EditorComponents.button(picker.getComponentPopupMenu(), "Manage backgrounds…"));
             JPopupMenu popup = user.getPopupMenu();
-            popup.addContainerListener(new ContainerAdapter() {
-                @Override
-                public void componentAdded(ContainerEvent event) {
-                    if (event.getChild() instanceof JMenuItem item && "Renamed sheet".equals(item.getText())) {
-                        loaded.countDown();
-                    }
-                }
-            });
+            popup.addContainerListener(loaded);
             for (PopupMenuListener listener : popup.getPopupMenuListeners()) {
                 listener.popupMenuWillBecomeVisible(new PopupMenuEvent(popup));
             }
             root.putClientProperty("libraryMenu", user);
             root.putClientProperty("libraryPicker", picker);
         });
-        assertTrue(loaded.await(5, TimeUnit.SECONDS));
+        assertTrue(loaded.await());
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         JMenu user = (JMenu) root.getClientProperty("libraryMenu");
         clickAndWait(page, user.getItem(0));
@@ -206,7 +198,7 @@ class EditorControlsTest extends EditorTestBase {
         assertNotEquals(Color.WHITE.getRGB(), composite.getRGB(200, 82));
         try (Notebook reopened = TiffReader.open(file)) {
             assertEquals("Manuscript paper", reopened.paperName(0));
-            assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(220, 88));
+            assertEquals(Color.BLACK.getRGB(), reopened.getPage().getRGB(220, 88));
             assertEquals(0, reopened.readOriginal(0).getRGB(220, 88));
         }
     }

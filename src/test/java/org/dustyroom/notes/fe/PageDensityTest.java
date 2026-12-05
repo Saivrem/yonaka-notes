@@ -32,7 +32,7 @@ class PageDensityTest {
                 assertEquals(0, canvas.page().getRGB(9, 15));
             });
             // A sharp edge distinguishes bilinear sampling from nearest-neighbor display.
-            notebook.page().setRGB(40, 20, Color.BLACK.getRGB());
+            notebook.getPage().setRGB(40, 20, Color.BLACK.getRGB());
             NotebookDocuments.save(notebook, target, false);
         }
         assertEquals(100, ImageIO.read(target.toFile()).getWidth());
@@ -40,7 +40,7 @@ class PageDensityTest {
             SwingUtilities.invokeAndWait(() -> {
                 PageCanvas canvas = new PageCanvas(reopened);
                 PageWorkspace workspace = new PageWorkspace(canvas);
-                workspace.setZoom(PageWorkspace.Mode.MANUAL, 400);
+                workspace.setZoom(ZoomMode.MANUAL, 400);
                 workspace.setSize(300, 180);
                 workspace.doLayout();
                 assertEquals(new Dimension(200, 120), canvas.getSize());
@@ -54,7 +54,7 @@ class PageDensityTest {
                 }
                 int nearEdge = display.getRGB(80, 40) & 255;
                 assertTrue(nearEdge > 0 && nearEdge < 255);
-                assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(40, 20));
+                assertEquals(Color.BLACK.getRGB(), reopened.getPage().getRGB(40, 20));
             });
         }
     }

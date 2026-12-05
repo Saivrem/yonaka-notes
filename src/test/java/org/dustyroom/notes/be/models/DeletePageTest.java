@@ -46,7 +46,7 @@ class DeletePageTest {
                 book.undo();
                 assertEquals(removed, book.currentIndex());
                 assertEquals(3, book.pageCount());
-                assertEquals(Color.BLACK.getRGB(), book.page().getRGB(3 + removed * 4, 4));
+                assertEquals(Color.BLACK.getRGB(), book.getPage().getRGB(3 + removed * 4, 4));
                 assertTrue(book.isModified());
                 book.redo();
                 assertFalse(book.isModified());
@@ -75,11 +75,11 @@ class DeletePageTest {
             book.draw(dot, dot, 3);
             book.undo();
             assertEquals(2, book.pageCount());
-            assertEquals(0, book.page().getRGB(10, 10));
+            assertEquals(0, book.getPage().getRGB(10, 10));
             book.undo();
             assertEquals(1, book.currentIndex());
             assertEquals(3, book.pageCount());
-            assertEquals(Color.BLACK.getRGB(), book.page().getRGB(10, 10));
+            assertEquals(Color.BLACK.getRGB(), book.getPage().getRGB(10, 10));
             assertEquals(PrintResolution.dpi(72), book.resolution(1));
             assertEquals(Paper.IMAGE, book.paper(1));
             assertEquals(placement, book.placement(1));
@@ -88,7 +88,7 @@ class DeletePageTest {
             book.redo();
             book.redo();
             assertEquals(2, book.pageCount());
-            assertEquals(Color.BLACK.getRGB(), book.page().getRGB(10, 10));
+            assertEquals(Color.BLACK.getRGB(), book.getPage().getRGB(10, 10));
         }
     }
 
@@ -98,7 +98,7 @@ class DeletePageTest {
             book.append();
             book.deletePage(0);
             book.undo();
-            Path staged = book.storedPage(0).file();
+            Path staged = book.storedPage(0).getFile();
             book.redo();
             for (int step = 0; step < 4; step++) {
                 Point dot = new Point(2 + step * 5, 8);

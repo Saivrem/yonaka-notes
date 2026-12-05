@@ -78,7 +78,7 @@ public final class NotebookDraft implements AutoCloseable {
             }
         }
         try {
-            TiffWriter.save(notebook, file, notebook.id(), activeInk);
+            TiffWriter.save(notebook, file, notebook.getId(), activeInk);
         } catch (IOException | RuntimeException failure) {
             if (firstWrite) {
                 close();

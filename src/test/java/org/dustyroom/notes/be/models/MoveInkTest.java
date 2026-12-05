@@ -25,7 +25,7 @@ class MoveInkTest {
             notebook.setImagePaper(paper);
             Path file = directory.resolve("move.tif");
             NotebookDocuments.save(notebook, file, true);
-            int[] original = pixels(notebook.page());
+            int[] original = pixels(notebook.getPage());
             notebook.moveInk(new Rectangle(1, 2, 3, 1), 2, 0);
             assertEquals(0, ink.getRGB(1, 2));
             assertEquals(Color.RED.getRGB(), ink.getRGB(3, 2));
@@ -46,7 +46,7 @@ class MoveInkTest {
             notebook.redo();
             NotebookDocuments.save(notebook, file, false);
             try (Notebook reopened = TiffReader.open(file)) {
-                assertArrayEquals(pixels(ink), pixels(reopened.page()));
+                assertArrayEquals(pixels(ink), pixels(reopened.getPage()));
                 assertEquals(Color.WHITE.getRGB(), reopened.readBackground(0).getRGB(1, 2));
             }
         }
@@ -58,11 +58,11 @@ class MoveInkTest {
         gray.getRaster().setSample(1, 1, 0, 12345);
         try (Notebook notebook = new Notebook(gray)) {
             notebook.moveInk(new Rectangle(1, 1, 1, 1), 2, 0);
-            assertEquals(0, notebook.page().getRaster().getSample(1, 1, 1));
-            assertEquals(12345, notebook.page().getRaster().getSample(3, 1, 0));
+            assertEquals(0, notebook.getPage().getRaster().getSample(1, 1, 1));
+            assertEquals(12345, notebook.getPage().getRaster().getSample(3, 1, 0));
             notebook.undo();
-            assertEquals(12345, notebook.page().getRaster().getSample(1, 1, 0));
-            assertEquals(65535, notebook.page().getRaster().getSample(1, 1, 1));
+            assertEquals(12345, notebook.getPage().getRaster().getSample(1, 1, 0));
+            assertEquals(65535, notebook.getPage().getRaster().getSample(1, 1, 1));
             assertFalse(notebook.canUndo());
         }
     }
@@ -72,13 +72,13 @@ class MoveInkTest {
         try (Notebook notebook = Notebook.blank(10, 10)) {
             Rectangle source = new Rectangle(2, 2, 4, 4);
             notebook.moveInk(source, 4, 0);
-            notebook.page().setRGB(2, 2, Color.BLUE.getRGB());
+            notebook.getPage().setRGB(2, 2, Color.BLUE.getRGB());
             notebook.moveInk(source, 0, 0);
             assertFalse(notebook.isModified());
             notebook.moveInk(source, -20, -20);
-            assertEquals(0, notebook.page().getRGB(2, 2));
+            assertEquals(0, notebook.getPage().getRGB(2, 2));
             notebook.undo();
-            assertEquals(Color.BLUE.getRGB(), notebook.page().getRGB(2, 2));
+            assertEquals(Color.BLUE.getRGB(), notebook.getPage().getRGB(2, 2));
             assertFalse(notebook.isModified());
         }
     }

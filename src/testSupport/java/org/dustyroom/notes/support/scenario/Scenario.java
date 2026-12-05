@@ -4,39 +4,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Scenario<C> {
-    @FunctionalInterface
-    public interface Factory<C> {
-        C create() throws Exception;
-    }
+    private final ScenarioFactory<C> factory;
+    private final List<ScenarioStep<C>> steps = new ArrayList<>();
 
-    @FunctionalInterface
-    public interface Step<C> {
-        void run(C context) throws Exception;
-    }
-
-    private final Factory<C> factory;
-    private final List<Step<C>> steps = new ArrayList<>();
-
-    private Scenario(Factory<C> factory) {
+    private Scenario(ScenarioFactory<C> factory) {
         this.factory = factory;
     }
 
-    public static <C> Scenario<C> start(Factory<C> factory) {
+    public static <C> Scenario<C> start(ScenarioFactory<C> factory) {
         return new Scenario<>(factory);
     }
 
-    public Scenario<C> then(Step<C> action) {
+    public Scenario<C> then(ScenarioStep<C> action) {
         steps.add(action);
         return this;
     }
 
-    public Scenario<C> thenAssert(Step<C> check) {
+    public Scenario<C> thenAssert(ScenarioStep<C> check) {
         return then(check);
     }
 
     public void execute() throws Exception {
         C context = factory.create();
-        for (Step<C> step : steps) {
+        for (ScenarioStep<C> step : steps) {
             step.run(context);
         }
     }

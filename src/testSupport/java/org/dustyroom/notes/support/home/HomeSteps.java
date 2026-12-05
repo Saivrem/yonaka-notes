@@ -1,6 +1,5 @@
 package org.dustyroom.notes.support.home;
 
-import com.google.gson.reflect.TypeToken;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -12,11 +11,10 @@ import org.dustyroom.notes.be.io.TiffInfoWriter;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookInfo;
-import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
-import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.support.FixtureFiles;
 
@@ -37,15 +35,15 @@ public final class HomeSteps {
         recent = profile.recent();
     }
 
-    private List<Entry> scan() throws IOException {
-        return recent.entries(profile.directory());
+    private List<RecentNotebook> scan() throws IOException {
+        return recent.entries(profile.getDirectory());
     }
 
-    public Entry firstScanned() throws IOException {
+    public RecentNotebook firstScanned() throws IOException {
         return scan().getFirst();
     }
 
-    public void hide(Entry card) throws IOException {
+    public void hide(RecentNotebook card) throws IOException {
         recent.hide(card);
     }
 
@@ -57,12 +55,12 @@ public final class HomeSteps {
         delete(recent.entries().getFirst());
     }
 
-    public void savePage(Entry card, int index) throws IOException {
-        recent.savePage(card.id(), index);
+    public void savePage(RecentNotebook card, int index) throws IOException {
+        recent.savePage(card.getId(), index);
     }
 
     public void refresh(Path file, Notebook book) throws IOException {
-        recent.remember(file, book.id(), false);
+        recent.remember(file, book.getId(), false);
     }
 
     public void assertScanned(String state) throws IOException {
@@ -70,20 +68,18 @@ public final class HomeSteps {
     }
 
     public void assertRecent(String state, NotebookInfo expected) throws IOException {
-        List<Entry> entries = recent.entries();
+        List<RecentNotebook> entries = recent.entries();
         assertHistory(state, entries);
-        for (Entry entry : entries) {
-            assertNotNull(entry.cover(), entry.path().toString());
-            assertEquals(expected, entry.details().info(), entry.path().toString());
+        for (RecentNotebook entry : entries) {
+            assertNotNull(entry.getCover(), entry.getPath().toString());
+            assertEquals(expected, entry.getDetails().getInfo(), entry.getPath().toString());
         }
     }
 
-    public record HiddenFile(Entry card, byte[] original, int savedPage) {}
-
     public HiddenFile hideDiscoveredNotebook(int page) throws IOException {
-        Entry card = scan().getFirst();
-        HiddenFile hidden = new HiddenFile(card, Files.readAllBytes(card.path()), page);
-        recent.savePage(card.id(), page);
+        RecentNotebook card = scan().getFirst();
+        HiddenFile hidden = new HiddenFile(card, Files.readAllBytes(card.getPath()), page);
+        recent.savePage(card.getId(), page);
         recent.hide(card);
         return hidden;
     }
@@ -91,11 +87,9 @@ public final class HomeSteps {
     public void assertStillHidden(HiddenFile hidden) throws IOException {
         assertHistory("hidden", scan());
         assertHistory("hidden", recent.entries());
-        assertEquals(hidden.savedPage(), recent.savedPage(hidden.card().id()));
-        assertArrayEquals(hidden.original(), Files.readAllBytes(hidden.card().path()));
+        assertEquals(hidden.getSavedPage(), recent.savedPage(hidden.getCard().getId()));
+        assertArrayEquals(hidden.getOriginal(), Files.readAllBytes(hidden.getCard().getPath()));
     }
-
-    public record Copies(Path original, Path copy, UUID id) {}
 
     public Copies saveSharedCopies(Notebook notebook, String originalName, String copyName) throws IOException {
         UUID id = profile.papers().identify("legacy-hash");
@@ -111,11 +105,11 @@ public final class HomeSteps {
         Path duplicate = copy(original, copyName);
         remember(original, notebook);
         remember(duplicate, notebook);
-        return new Copies(original, duplicate, notebook.id());
+        return new Copies(original, duplicate, notebook.getId());
     }
 
     public Path save(Notebook notebook, String name) throws IOException {
-        Path path = profile.directory().resolve(name);
+        Path path = profile.getDirectory().resolve(name);
         NotebookDocuments.save(notebook, path, false);
         return path;
     }
@@ -129,7 +123,7 @@ public final class HomeSteps {
     }
 
     public Path install(String fixture) throws IOException {
-        return resources.copy("home/" + fixture, profile.directory().resolve(fixture));
+        return resources.copy("home/" + fixture, profile.getDirectory().resolve(fixture));
     }
 
     public void damage(Path file) throws IOException {
@@ -138,44 +132,41 @@ public final class HomeSteps {
         }
     }
 
-    public void assertReplacementPreserved(Entry entry, int page) throws IOException {
+    public void assertReplacementPreserved(RecentNotebook entry, int page) throws IOException {
         try (InputStream replacement = resources.open("home/damaged.tif")) {
-            assertArrayEquals(replacement.readAllBytes(), Files.readAllBytes(entry.path()));
+            assertArrayEquals(replacement.readAllBytes(), Files.readAllBytes(entry.getPath()));
         }
-        assertEquals(page, recent.savedPage(entry.id()));
+        assertEquals(page, recent.savedPage(entry.getId()));
         assertHistory("reopened", scan());
     }
 
     public void remember(Path file, Notebook book) throws IOException {
-        recent.remember(file, book.id(), true);
+        recent.remember(file, book.getId(), true);
     }
 
-    public void delete(Entry entry) throws IOException {
+    public void delete(RecentNotebook entry) throws IOException {
         recent.delete(entry, profile.papers());
     }
 
-    private void assertHistory(String state, List<Entry> entries) throws IOException {
-        Map<String, List<String>> expected = resources.json("home/history.json", new TypeToken<Map<String, List<String>>>() {});
+    private void assertHistory(String state, List<RecentNotebook> entries) throws IOException {
+        Map<String, List<String>> expected = resources.jsonListMap("home/history.json", String.class);
         List<Path> paths = expected.get(state)
                                    .stream()
-                                   .map(profile.directory()::resolve)
+                                   .map(profile.getDirectory()::resolve)
                                    .toList();
         List<Path> actual = entries.stream()
-                                   .map(Entry::path)
+                                   .map(RecentNotebook::getPath)
                                    .toList();
         assertEquals(paths, actual, state);
     }
 
-    private record CopyState(boolean originalExists, boolean copyExists, int savedPage,
-                             NotebookPaper paper, boolean importPresent) {}
-
     public void assertCopies(String state, Copies copies) throws IOException {
         UUID imported = profile.papers().findImport("legacy-hash");
         if (imported != null) {
-            assertEquals(copies.id(), imported);
+            assertEquals(copies.getId(), imported);
         }
-        CopyState actual = new CopyState(Files.exists(copies.original()), Files.exists(copies.copy()), recent.savedPage(copies.id()),
-                profile.papers().load(copies.id()), imported != null);
+        CopyState actual = new CopyState(Files.exists(copies.getOriginal()), Files.exists(copies.getCopy()), recent.savedPage(copies.getId()),
+                profile.papers().load(copies.getId()), imported != null);
         resources.assertByExpected("home/" + state + ".json", CopyState.class, actual);
     }
 
@@ -184,34 +175,32 @@ public final class HomeSteps {
     }
 
     public Path saveWithMetadata(Notebook notebook, String name, NotebookInfo metadata) throws IOException {
-        notebook.setId(metadata.id());
+        notebook.setId(metadata.getId());
         Path file = save(notebook, name);
-        TiffInfoWriter.save(file, notebook.info(), metadata);
+        TiffInfoWriter.save(file, notebook.getInfo(), metadata);
         return file;
     }
 
     public void assertSaveAsRetainsOriginal(Notebook opened, NotebookInfo originalInfo, Path original) throws IOException {
         Path target = original.resolveSibling("save-as.tiff");
         NotebookDocuments.save(opened, target, true);
-        assertNotEquals(originalInfo.id(), opened.id());
-        assertInfo(originalInfo.withId(opened.id()), target);
+        assertNotEquals(originalInfo.getId(), opened.getId());
+        assertInfo(originalInfo.withId(opened.getId()), target);
         assertInfo(originalInfo, original);
     }
 
     public void assertInfo(NotebookInfo expected, Path path) throws IOException {
-        assertEquals(expected, TiffReader.details(path).info(), path.toString());
+        assertEquals(expected, TiffReader.details(path).getInfo(), path.toString());
     }
 
-    private record Mark(int x, int y, int argb) {}
-
     public void markPages(Notebook notebook) throws IOException {
-        List<Mark> marks = resources.json("home/pages.json", new TypeToken<List<Mark>>() {});
+        List<Mark> marks = resources.jsonList("home/pages.json", Mark.class);
         for (int index = 0; index < marks.size(); index++) {
             if (index > 0) {
                 notebook.appendWithSamePaper();
             }
             Mark mark = marks.get(index);
-            notebook.page().setRGB(mark.x(), mark.y(), mark.argb());
+            notebook.getPage().setRGB(mark.getX(), mark.getY(), mark.getArgb());
         }
     }
 

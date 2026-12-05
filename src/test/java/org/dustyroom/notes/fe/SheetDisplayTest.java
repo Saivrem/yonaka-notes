@@ -30,8 +30,8 @@ class SheetDisplayTest {
         Path dark = directory.resolve("dark.tif");
         try (Notebook book = new Notebook(new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB))) {
             book.fitImagePaper(guide);
-            book.page().setRGB(8, 8, Color.BLACK.getRGB());
-            book.page().setRGB(12, 12, 0x40ffff00);
+            book.getPage().setRGB(8, 8, Color.BLACK.getRGB());
+            book.getPage().setRGB(12, 12, 0x40ffff00);
             PageCanvas canvas = new PageCanvas(book);
             canvas.setSize(32, 32);
             NotebookDocuments.save(book, light, true);
@@ -63,8 +63,8 @@ class SheetDisplayTest {
         BufferedImage saved = ImageIO.read(dark.toFile());
         assertArrayEquals(original.getRGB(0, 0, 32, 32, null, 0, 32), saved.getRGB(0, 0, 32, 32, null, 0, 32));
         try (Notebook reopened = TiffReader.open(dark)) {
-            assertEquals(0x40ffff00, reopened.page().getRGB(12, 12));
-            assertEquals(Color.BLACK.getRGB(), reopened.page().getRGB(8, 8));
+            assertEquals(0x40ffff00, reopened.getPage().getRGB(12, 12));
+            assertEquals(Color.BLACK.getRGB(), reopened.getPage().getRGB(8, 8));
             assertEquals(Color.CYAN.getRGB(), reopened.cachedBackground(0).getRGB(4, 4));
         }
     }

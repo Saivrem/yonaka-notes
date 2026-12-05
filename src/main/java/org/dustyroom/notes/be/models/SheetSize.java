@@ -1,9 +1,15 @@
 package org.dustyroom.notes.be.models;
 
+import lombok.Value;
 import org.dustyroom.notes.be.i18n.I18n;
 
-public record SheetSize(int width, int height, int dpi) {
-    public SheetSize {
+@Value
+public class SheetSize {
+    int width;
+    int height;
+    int dpi;
+
+    public SheetSize(int width, int height, int dpi) {
         if (width <= 0 || height <= 0 || dpi <= 0) {
             throw new IllegalArgumentException(I18n.text("size.positive"));
         }
@@ -11,6 +17,9 @@ public record SheetSize(int width, int height, int dpi) {
         if ((long) width * height > 36_000_000) {
             throw new IllegalArgumentException(I18n.text("size.limit"));
         }
+        this.width = width;
+        this.height = height;
+        this.dpi = dpi;
     }
 
     public static SheetSize millimetres(double width, double height, int dpi) {

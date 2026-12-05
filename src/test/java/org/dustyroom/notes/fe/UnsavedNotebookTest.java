@@ -19,7 +19,7 @@ class UnsavedNotebookTest extends EditorTestBase {
     private PageCanvas page;
     private Path openPath;
     private Path savePath;
-    private NotebookFiles.Decision decision = NotebookFiles.Decision.CANCEL;
+    private SaveDecision decision = SaveDecision.CANCEL;
     private int prompts;
     private final CountDownLatch quit = new CountDownLatch(1);
     private boolean repeatQuit;
@@ -54,13 +54,13 @@ class UnsavedNotebookTest extends EditorTestBase {
             openPath = directory.resolve("another.tif");
             files.getItem(1).doClick();
             assertEquals(3, prompts);
-            decision = NotebookFiles.Decision.SAVE;
+            decision = SaveDecision.SAVE;
             files.requestQuit(); // Cancel the save picker.
             assertEquals(1L, quit.getCount());
             assertTrue(page.notebook().isModified());
             assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
 
-            decision = NotebookFiles.Decision.DISCARD;
+            decision = SaveDecision.DISCARD;
             files.getItem(0).doClick();
             assertFalse(page.notebook().isModified());
             assertEquals(0, page.page().getRGB(6, 8));
@@ -74,7 +74,7 @@ class UnsavedNotebookTest extends EditorTestBase {
     void quitWaitsForSuccessfulSaveAndCanRetryAfterFailure() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             installAndDraw();
-            decision = NotebookFiles.Decision.SAVE;
+            decision = SaveDecision.SAVE;
             savePath = directory.resolve("missing/failed.tif");
         });
         runAndWait(() -> files.requestQuit());
@@ -86,7 +86,7 @@ class UnsavedNotebookTest extends EditorTestBase {
         });
         runAndWait(() -> files.requestQuit());
         assertTrue(quit.await(5, TimeUnit.SECONDS));
-        assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).page().getRGB(6, 8));
+        assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).getPage().getRGB(6, 8));
     }
 
     @Test
@@ -99,7 +99,7 @@ class UnsavedNotebookTest extends EditorTestBase {
             assertTrue(files.isEnabled());
             assertTrue(page.notebook().isModified());
 
-            decision = NotebookFiles.Decision.DISCARD;
+            decision = SaveDecision.DISCARD;
             files.requestQuit();
             files.requestQuit();
             assertEquals(2, prompts);
@@ -112,7 +112,7 @@ class UnsavedNotebookTest extends EditorTestBase {
     void failedOpenAfterDiscardKeepsNotebookModified() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             installAndDraw();
-            decision = NotebookFiles.Decision.DISCARD;
+            decision = SaveDecision.DISCARD;
             openPath = directory.resolve("missing.tif");
         });
         runAndWait(() -> files.getItem(1).doClick());

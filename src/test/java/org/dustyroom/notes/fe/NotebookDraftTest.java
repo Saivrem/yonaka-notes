@@ -18,6 +18,7 @@ import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ class NotebookDraftTest extends EditorTestBase {
     private String error;
     private int prompts;
     private int saveDialogs;
-    private NotebookFiles.Decision decision = NotebookFiles.Decision.CANCEL;
+    private SaveDecision decision = SaveDecision.CANCEL;
     private final CountDownLatch quit = new CountDownLatch(1);
 
     private static <T> T edt(Callable<T> action) throws Exception {
@@ -92,7 +93,7 @@ class NotebookDraftTest extends EditorTestBase {
         assertEquals(Color.BLACK.getRGB(), edt(() -> page.page().getRGB(6, 8)));
         SwingUtilities.invokeAndWait(() -> files.goHome(() -> fail("Cancel left the editor")));
         assertTrue(Files.exists(draft));
-        decision = NotebookFiles.Decision.DISCARD;
+        decision = SaveDecision.DISCARD;
         SwingUtilities.invokeAndWait(() -> files.open(directory.resolve("missing.tif")));
         awaitIdle();
         assertNotNull(error);
@@ -113,14 +114,14 @@ class NotebookDraftTest extends EditorTestBase {
         }
         UUID expected;
         try (NotebookDraft storage = new NotebookDraft(directory); Notebook restored = storage.restore()) {
-            expected = restored.id();
+            expected = restored.getId();
             restored.draw(new Point(16, 16), new Point(18, 18), 4);
             storage.write(restored, null);
             try (NotebookDraft other = new NotebookDraft(directory)) {
                 assertThrows(IOException.class, other::restore);
             }
             restored.select(1);
-            assertEquals(Color.BLACK.getRGB(), restored.page().getRGB(6, 6));
+            assertEquals(Color.BLACK.getRGB(), restored.getPage().getRGB(6, 6));
         }
         install();
         SwingUtilities.invokeAndWait(() -> files.getItem(2).doClick(0));
@@ -128,9 +129,9 @@ class NotebookDraftTest extends EditorTestBase {
         assertNull(error);
         assertFalse(Files.exists(directory.resolve("draft.tif")));
         try (Notebook saved = TiffReader.open(directory.resolve("saved.tif"))) {
-            assertEquals(expected, saved.id());
+            assertEquals(expected, saved.getId());
             assertEquals(2, saved.pageCount());
-            assertEquals(Color.BLACK.getRGB(), saved.page().getRGB(17, 17));
+            assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(17, 17));
         }
     }
 
@@ -149,7 +150,7 @@ class NotebookDraftTest extends EditorTestBase {
         Path target = directory.resolve("saved.tif");
         SwingUtilities.invokeAndWait(() -> {
             files.addPropertyChangeListener("documentOpened", event -> {
-                if (target.equals(((NotebookFiles.Document) event.getNewValue()).path())) {
+                if (target.equals(((NotebookDocument) event.getNewValue()).getPath())) {
                     opened.countDown();
                 }
             });
@@ -180,11 +181,11 @@ class NotebookDraftTest extends EditorTestBase {
             TiffWriter.save(notebook, book);
             Files.copy(book, nested.resolve("two.tif"));
             Files.writeString(folder.resolve("damaged.tif"), "invalid");
-            assertEquals(List.of(book), store.entries(folder).stream().map(RecentNotebooks.Entry::path).toList());
+            assertEquals(List.of(book), store.entries(folder).stream().map(RecentNotebook::getPath).toList());
             assertTrue(store.entries(directory).isEmpty());
-            store.remember(book, notebook.id(), true);
+            store.remember(book, notebook.getId(), true);
             assertEquals(1, store.entries(folder).size());
-            assertEquals(book, store.entries(directory).getFirst().path());
+            assertEquals(book, store.entries(directory).getFirst().getPath());
         }
     }
 

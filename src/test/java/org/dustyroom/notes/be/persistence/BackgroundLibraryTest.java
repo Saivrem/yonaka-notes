@@ -13,7 +13,6 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.be.utils.RasterImages;
 import org.junit.jupiter.api.Test;
-import org.dustyroom.notes.be.persistence.BackgroundLibrary.Entry;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,7 +26,7 @@ class BackgroundLibraryTest {
         Path metadata = directory.resolve("broken.png.properties");
         Files.writeString(metadata, "title=\\uZZZZ");
 
-        assertEquals(List.of(new Entry(good, "good", "")), library.entries());
+        assertEquals(List.of(new BackgroundEntry(good, "good", "")), library.entries());
         assertThrows(IOException.class, () -> BackgroundLibrary.details(broken));
         assertEquals("title=\\uZZZZ", Files.readString(metadata));
     }
@@ -44,7 +43,7 @@ class BackgroundLibraryTest {
         Files.delete(source);
 
         Path target = directory.resolve("book.tif");
-        Path entry = new BackgroundLibrary(library.directory()).list().getFirst();
+        Path entry = new BackgroundLibrary(library.getDirectory()).list().getFirst();
         String name = BackgroundLibrary.name(entry);
         try (Notebook book = Notebook.blank(12, 10)) {
             book.fitImagePaper(BackgroundLibrary.read(entry), name);
@@ -76,11 +75,11 @@ class BackgroundLibraryTest {
     @Test
     void plainPairTravelsBetweenLibrariesAndSurvivesRemovalInSavedNotebook(@TempDir Path directory) throws Exception {
         BackgroundLibrary library = new BackgroundLibrary(Files.createDirectory(directory.resolve("original")));
-        Path image = library.directory().resolve("practice.png");
+        Path image = library.getDirectory().resolve("practice.png");
         ImageIO.write(RasterImages.filled(640, 320, Color.BLUE), "PNG", image.toFile());
-        Entry legacy = library.entries().getFirst();
-        assertEquals("practice", legacy.title());
-        assertEquals("", legacy.description());
+        BackgroundEntry legacy = library.entries().getFirst();
+        assertEquals("practice", legacy.getTitle());
+        assertEquals("", legacy.getDescription());
         byte[] originalImage = Files.readAllBytes(image);
         String title = "かな · Урок";
         String notes = "Строка 1\n行 2 = かな";
@@ -91,21 +90,21 @@ class BackgroundLibraryTest {
 
         BackgroundLibrary copy = new BackgroundLibrary(directory.resolve("copied"));
         copy.importImage(image);
-        Entry imported = copy.entries().getFirst();
-        assertEquals(title, imported.title());
-        assertEquals(notes, imported.description());
-        BufferedImage preview = BackgroundLibrary.preview(imported.file(), 160);
+        BackgroundEntry imported = copy.entries().getFirst();
+        assertEquals(title, imported.getTitle());
+        assertEquals(notes, imported.getDescription());
+        BufferedImage preview = BackgroundLibrary.preview(imported.getFile(), 160);
         assertEquals(160, preview.getWidth());
         assertEquals(80, preview.getHeight());
 
         Path notebook = directory.resolve("book.tif");
         try (Notebook book = Notebook.blank(64, 32)) {
-            book.fitImagePaper(BackgroundLibrary.read(imported.file()), imported.title());
+            book.fitImagePaper(BackgroundLibrary.read(imported.getFile()), imported.getTitle());
             NotebookDocuments.save(book, notebook, true);
         }
         copy.remove(imported);
         assertTrue(copy.entries().isEmpty());
-        assertFalse(Files.exists(copy.directory().resolve("practice.png.properties")));
+        assertFalse(Files.exists(copy.getDirectory().resolve("practice.png.properties")));
         try (Notebook reopened = TiffReader.open(notebook)) {
             assertEquals(title, reopened.paperName(0));
             assertEquals(Color.BLUE.getRGB(), reopened.readOriginal(0).getRGB(0, 0));
@@ -124,6 +123,6 @@ class BackgroundLibraryTest {
         library.importImage(good);
         assertThrows(IOException.class, () -> library.importImage(duplicate));
         assertThrows(IOException.class, () -> library.importImage(bad));
-        assertEquals(List.of(library.directory().resolve("Sheet.png")), library.list());
+        assertEquals(List.of(library.getDirectory().resolve("Sheet.png")), library.list());
     }
 }

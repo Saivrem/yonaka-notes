@@ -5,10 +5,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JRootPane;
-import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import org.dustyroom.notes.be.models.DrawingTool;
 import org.dustyroom.notes.be.services.PaperRenderer;
@@ -188,7 +185,7 @@ class PageCanvasTest extends EditorTestBase {
                 assertEquals(Color.DARK_GRAY.getRGB(), screen.getRGB(32, 32));
                 assertEquals(Color.WHITE.getRGB(), screen.getRGB(38, 32));
                 assertFalse(notebook.isModified());
-                assertEquals(0, notebook.page().getRGB(16, 16));
+                assertEquals(0, notebook.getPage().getRGB(16, 16));
                 assertCanvasMatchesPage(canvas);
             }
         });

@@ -22,7 +22,7 @@ public final class PaperFixture {
     }
 
     public void assertFutureSchema(String fixture) throws SQLException, IOException {
-        PERSISTENCE.assertByExpected(fixture + "/schema.json", Schema.class, readSchema());
+        PERSISTENCE.assertByExpected(fixture + "/schema.json", PaperSchema.class, readSchema());
     }
 
     public void assertPaper(String state, UUID document) throws IOException {
@@ -30,7 +30,7 @@ public final class PaperFixture {
     }
 
     public void rejectNestedTransaction() throws SQLException {
-        try (Connection connection = SqliteUtils.connect(profile.database())) {
+        try (Connection connection = SqliteUtils.connect(profile.getDatabase())) {
             assertThrows(SQLException.class, () -> SqliteUtils.inTransaction(connection, () -> {
                 SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", DOCUMENT.toString());
                 SqliteUtils.inTransaction(connection, () -> fail("Nested transaction executed"));
@@ -39,14 +39,12 @@ public final class PaperFixture {
         }
     }
 
-    private record Schema(String annotation, int version) {}
-
-    private Schema readSchema() throws SQLException {
-        try (Connection connection = SqliteUtils.connectReadOnly(profile.database());
+    private PaperSchema readSchema() throws SQLException {
+        try (Connection connection = SqliteUtils.connectReadOnly(profile.getDatabase());
              Statement sql = connection.createStatement();
              ResultSet row = sql.executeQuery("SELECT annotation, user_version FROM paper, pragma_user_version")) {
             assertTrue(row.next());
-            return new Schema(row.getString(1), row.getInt(2));
+            return new PaperSchema(row.getString(1), row.getInt(2));
         }
     }
 }

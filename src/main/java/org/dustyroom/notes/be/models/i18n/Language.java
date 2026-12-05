@@ -1,11 +1,15 @@
 package org.dustyroom.notes.be.models.i18n;
 
-
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.Value;
 
-public record Language(String id, String name, Map<String, String> messages) {
+@Value
+public class Language {
+    String id;
+    String name;
+    Map<String, String> messages;
 
     public Language(String id, String name, Map<String, String> messages) {
         this.id = id;

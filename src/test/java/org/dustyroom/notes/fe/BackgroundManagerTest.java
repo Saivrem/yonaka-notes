@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
-import org.dustyroom.notes.be.persistence.BackgroundLibrary.Entry;
+import org.dustyroom.notes.be.persistence.BackgroundEntry;
 import org.dustyroom.notes.be.utils.RasterImages;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
@@ -51,9 +51,9 @@ class BackgroundManagerTest {
             save.doClick();
         });
         assertTrue(saved.await(5, TimeUnit.SECONDS));
-        Entry stored = new BackgroundLibrary(directory).entries().getFirst();
-        assertEquals("Урок", stored.title());
-        assertEquals("かな", stored.description());
+        BackgroundEntry stored = new BackgroundLibrary(directory).entries().getFirst();
+        assertEquals("Урок", stored.getTitle());
+        assertEquals("かな", stored.getDescription());
         assertArrayEquals(expected, Files.readAllBytes(image));
     }
 }

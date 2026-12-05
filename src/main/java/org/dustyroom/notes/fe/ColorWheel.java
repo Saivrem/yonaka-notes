@@ -1,7 +1,6 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.*;
-import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JPanel;
@@ -21,23 +20,23 @@ final class ColorWheel extends JPanel {
         setPreferredSize(new Dimension(SIZE + 12, SIZE + 12));
         UiText.accessible(this, "ink.wheel");
         UiText.tooltip(this, "ink.wheel");
-        MouseAdapter pointer = new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent event) {
-                if (SwingUtilities.isLeftMouseButton(event)) {
-                    pick(event.getPoint());
-                }
-            }
+        enableEvents(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+    }
 
-            @Override
-            public void mouseDragged(MouseEvent event) {
-                if ((event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
-                    pick(event.getPoint());
-                }
-            }
-        };
-        addMouseListener(pointer);
-        addMouseMotionListener(pointer);
+    @Override
+    protected void processMouseEvent(MouseEvent event) {
+        if (event.getID() == MouseEvent.MOUSE_PRESSED && SwingUtilities.isLeftMouseButton(event)) {
+            pick(event.getPoint());
+        }
+        super.processMouseEvent(event);
+    }
+
+    @Override
+    protected void processMouseMotionEvent(MouseEvent event) {
+        if (event.getID() == MouseEvent.MOUSE_DRAGGED && (event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
+            pick(event.getPoint());
+        }
+        super.processMouseMotionEvent(event);
     }
 
     private void pick(Point point) {
@@ -68,7 +67,7 @@ final class ColorWheel extends JPanel {
         repaint();
     }
 
-    Color color() {
+    Color getColor() {
         return Color.getHSBColor(hue, saturation, brightness);
     }
 

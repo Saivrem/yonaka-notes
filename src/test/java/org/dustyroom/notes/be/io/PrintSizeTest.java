@@ -53,8 +53,8 @@ class PrintSizeTest {
         try (Notebook notebook = TiffReader.open(source)) {
             assertEquals(imported, notebook.resolution(0));
             notebook.appendWithSamePaper();
-            assertEquals(32, notebook.page().getWidth());
-            assertEquals(48, notebook.page().getHeight());
+            assertEquals(32, notebook.getPage().getWidth());
+            assertEquals(48, notebook.getPage().getHeight());
             notebook.append(SheetSize.millimetres(25.4, 50.8, 150));
             NotebookDocuments.save(notebook, target, true);
         }
@@ -63,8 +63,8 @@ class PrintSizeTest {
             assertEquals(imported, reopened.resolution(1));
             assertEquals(PrintResolution.dpi(150), reopened.resolution(2));
             reopened.select(2);
-            assertEquals(150, reopened.page().getWidth());
-            assertEquals(300, reopened.page().getHeight());
+            assertEquals(150, reopened.getPage().getWidth());
+            assertEquals(300, reopened.getPage().getHeight());
         }
     }
 }

@@ -55,7 +55,7 @@ class DrawingToolsTest extends EditorTestBase {
             NotebookDocuments.save(notebook, file, true);
         }
         try (Notebook reopened = TiffReader.open(file)) {
-            assertArrayEquals(expected, reopened.page().getRGB(0, 0, 140, 140, null, 0, 140));
+            assertArrayEquals(expected, reopened.getPage().getRGB(0, 0, 140, 140, null, 0, 140));
         }
     }
 
@@ -71,7 +71,7 @@ class DrawingToolsTest extends EditorTestBase {
             page.endStroke(center);
             EditorComponents.button(root, "Highlighter").doClick();
             assertEquals(25, page.opacity());
-            assertEquals(50, page.tool().maximumOpacity);
+            assertEquals(50, page.tool().getMaximumOpacity());
             assertEquals(Color.YELLOW, page.penColor());
             Point left = new Point(20, 40);
             Point right = new Point(60, 40);
@@ -117,8 +117,8 @@ class DrawingToolsTest extends EditorTestBase {
         assertEquals(0xffffffbf, composite.getRGB(60, 80));
         assertEquals(0xff404000, composite.getRGB(80, 80));
         try (Notebook reopened = TiffReader.open(file)) {
-            assertEquals(pencil, reopened.page().getRGB(40, 40));
-            assertEquals(0x40ffff00, reopened.page().getRGB(60, 80));
+            assertEquals(pencil, reopened.getPage().getRGB(40, 40));
+            assertEquals(0x40ffff00, reopened.getPage().getRGB(60, 80));
         }
     }
 }

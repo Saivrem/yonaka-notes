@@ -32,14 +32,14 @@ class MultipageNotebookTest {
             notebook.draw(mark, mark, 2);
             notebook.append();
             assertEquals(3, notebook.currentIndex());
-            assertEquals(62, notebook.page().getWidth());
-            assertEquals(42, notebook.page().getHeight());
-            assertEquals(0, notebook.page().getRGB(2, 3));
-            Path staged = notebook.storedPage(1).file();
+            assertEquals(62, notebook.getPage().getWidth());
+            assertEquals(42, notebook.getPage().getHeight());
+            assertEquals(0, notebook.getPage().getRGB(2, 3));
+            Path staged = notebook.storedPage(1).getFile();
             assertNotEquals(file, staged);
             assertTrue(Files.exists(staged));
             notebook.select(1);
-            assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(2, 3));
+            assertEquals(Color.BLACK.getRGB(), notebook.getPage().getRGB(2, 3));
             assertArrayEquals(before, Files.readAllBytes(file));
             assertThrows(IOException.class, () -> TiffWriter.save(notebook, directory.resolve("missing/out.tif")));
             assertTrue(notebook.isModified());
@@ -53,19 +53,19 @@ class MultipageNotebookTest {
             assertEquals(4, saved.pageCount());
             for (int i = 0; i < 3; i++) {
                 saved.select(i);
-                assertEquals(30 + i, saved.page().getWidth());
-                assertEquals(20 + i, saved.page().getHeight());
-                assertEquals(new Color(20 + i, 80, 100).getRGB(), saved.page().getRGB(0, 0));
+                assertEquals(30 + i, saved.getPage().getWidth());
+                assertEquals(20 + i, saved.getPage().getHeight());
+                assertEquals(new Color(20 + i, 80, 100).getRGB(), saved.getPage().getRGB(0, 0));
             }
             saved.select(1);
-            assertEquals(Color.BLACK.getRGB(), saved.page().getRGB(2, 3));
+            assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(2, 3));
             saved.select(3);
             assertEquals(2, saved.density(3));
             assertEquals(1, saved.density(1));
             saved.append();
-            assertEquals(62, saved.page().getWidth());
+            assertEquals(62, saved.getPage().getWidth());
             saved.select(3);
-            assertEquals(0, saved.page().getRGB(2, 3));
+            assertEquals(0, saved.getPage().getRGB(2, 3));
         }
     }
 
@@ -78,11 +78,11 @@ class MultipageNotebookTest {
             Point mark = new Point(1, 1);
             notebook.draw(mark, mark, 2);
             notebook.select(2);
-            staged = notebook.storedPage(0).file();
+            staged = notebook.storedPage(0).getFile();
             assertTrue(Files.exists(staged));
             Files.delete(file);
             notebook.select(0);
-            assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(1, 1));
+            assertEquals(Color.BLACK.getRGB(), notebook.getPage().getRGB(1, 1));
             assertThrows(IOException.class, () -> notebook.select(2));
             assertEquals(0, notebook.currentIndex());
             assertTrue(notebook.isModified());

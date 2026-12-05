@@ -21,7 +21,7 @@ class TabletShutdownTest extends EditorTestBase {
         assumeFalse(GraphicsEnvironment.isHeadless());
         CountDownLatch closed = new CountDownLatch(1);
         AtomicBoolean detached = new AtomicBoolean();
-        AtomicReference<NotebookFiles.Decision> decision = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
+        AtomicReference<SaveDecision> decision = new AtomicReference<>(SaveDecision.CANCEL);
         SwingUtilities.invokeAndWait(() -> {
             JFrame frame = new JFrame();
             NotebookFiles files = installEditor(frame.getRootPane(), () -> null, () -> null,
@@ -37,7 +37,7 @@ class TabletShutdownTest extends EditorTestBase {
             files.requestQuit();
             assertTrue(Arrays.stream(frame.getWindowListeners()).anyMatch(TabletInput.class::isInstance));
             assertEquals(1L, closed.getCount());
-            decision.set(NotebookFiles.Decision.DISCARD);
+            decision.set(SaveDecision.DISCARD);
             files.requestQuit();
         });
         assertTrue(closed.await(5, TimeUnit.SECONDS));

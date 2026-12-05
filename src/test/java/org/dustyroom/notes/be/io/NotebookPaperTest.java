@@ -32,9 +32,9 @@ class NotebookPaperTest {
             TiffWriter.save(notebook, file);
         }
         try (Notebook reopened = TiffReader.open(file)) {
-            assertEquals(12345, reopened.page().getRaster().getSample(1, 1, 0));
-            assertEquals(65535, reopened.page().getRaster().getSample(1, 1, 1));
-            assertEquals(0, reopened.page().getRaster().getSample(5, 5, 1));
+            assertEquals(12345, reopened.getPage().getRaster().getSample(1, 1, 0));
+            assertEquals(65535, reopened.getPage().getRaster().getSample(1, 1, 1));
+            assertEquals(0, reopened.getPage().getRaster().getSample(5, 5, 1));
         }
     }
 
@@ -56,14 +56,14 @@ class NotebookPaperTest {
             NotebookDocuments.save(notebook, target, false);
         }
         try (Notebook reopened = TiffReader.open(target)) {
-            assertEquals(Paper.DOTS, reopened.defaultPaper());
+            assertEquals(Paper.DOTS, reopened.getDefaultPaper());
             assertEquals(Paper.GRID, reopened.paper(0));
             int guide = reopened.cachedBackground(0).getRGB(48, 26);
             assertNotEquals(Color.WHITE.getRGB(), guide);
             reopened.select(2);
             reopened.select(0);
             assertEquals(guide, reopened.cachedBackground(0).getRGB(48, 26));
-            assertEquals(0, reopened.page().getRGB(48, 26));
+            assertEquals(0, reopened.getPage().getRGB(48, 26));
             assertFalse(reopened.isModified());
         }
     }
@@ -85,38 +85,38 @@ class NotebookPaperTest {
         Files.move(file, renamed);
         try (Notebook notebook = TiffReader.open(renamed, legacy)) {
             assertArrayEquals(original, Files.readAllBytes(renamed));
-            assertEquals(originalId, notebook.id());
+            assertEquals(originalId, notebook.getId());
             assertEquals(Paper.GRID, notebook.paper(0));
             notebook.append();
             notebook.applyPaper(Paper.RULED);
             notebook.setPaper(1, Paper.GRID);
             Point mark = new Point(48, 48);
             notebook.draw(mark, mark, 5);
-            edge = notebook.page().getRGB(50, 49);
+            edge = notebook.getPage().getRGB(50, 49);
             assertTrue((edge >>> 24) > 0 && (edge >>> 24) < 255);
             notebook.append();
             NotebookDocuments.save(notebook, renamed, false);
-            assertEquals(originalId, notebook.id());
+            assertEquals(originalId, notebook.getId());
             assertThrows(java.io.IOException.class, () ->
                     NotebookDocuments.save(notebook, directory.resolve("missing/file.tif"), true));
-            assertEquals(originalId, notebook.id());
+            assertEquals(originalId, notebook.getId());
             NotebookDocuments.save(notebook, copy, true);
-            assertNotEquals(originalId, notebook.id());
+            assertNotEquals(originalId, notebook.getId());
         }
         Path missing = directory.resolve("no-database/config.sqlite3");
         for (Path saved : java.util.List.of(renamed, copy)) {
             try (Notebook notebook = TiffReader.open(saved, new PaperStore(missing))) {
                 assertEquals(3, notebook.pageCount());
-                assertEquals(Paper.RULED, notebook.defaultPaper());
+                assertEquals(Paper.RULED, notebook.getDefaultPaper());
                 notebook.select(1);
                 assertEquals(Paper.GRID, notebook.paper(1));
                 int guide = notebook.cachedBackground(1).getRGB(48, 48);
                 assertNotEquals(Color.WHITE.getRGB(), guide);
-                assertEquals(Color.BLACK.getRGB(), notebook.page().getRGB(48, 48));
-                assertEquals(edge, notebook.page().getRGB(50, 49));
+                assertEquals(Color.BLACK.getRGB(), notebook.getPage().getRGB(48, 48));
+                assertEquals(edge, notebook.getPage().getRGB(50, 49));
                 Point mark = new Point(48, 48);
                 notebook.erase(mark, mark, 9);
-                assertEquals(0, notebook.page().getRGB(48, 48));
+                assertEquals(0, notebook.getPage().getRGB(48, 48));
                 assertEquals(guide, notebook.cachedBackground(1).getRGB(48, 48));
                 notebook.append();
                 assertEquals(Paper.RULED, notebook.paper(3));

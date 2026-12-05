@@ -19,7 +19,7 @@ class PageWorkspaceTest {
             PageCanvas canvas = new PageCanvas(notebook);
             PageWorkspace workspace = new PageWorkspace(canvas);
             JScrollPane scroll = new JScrollPane(workspace);
-            workspace.setZoom(PageWorkspace.Mode.FIT_WINDOW, 100);
+            workspace.setZoom(ZoomMode.FIT_WINDOW, 100);
             layout(scroll, workspace, 400, 230);
             assertTrue(canvas.getX() > canvas.getY());
             assertFalse(scroll.getHorizontalScrollBar().isVisible());
@@ -30,7 +30,7 @@ class PageWorkspaceTest {
             javax.swing.JTextField percent = EditorComponents.find(zoom, javax.swing.JTextField.class);
             percent.setText("150%");
             percent.postActionEvent();
-            assertEquals(PageWorkspace.Mode.MANUAL, workspace.mode());
+            assertEquals(ZoomMode.MANUAL, workspace.mode());
             percent.setText("0");
             percent.postActionEvent();
             assertEquals("150%", percent.getText());
@@ -44,15 +44,15 @@ class PageWorkspaceTest {
             canvas.setPenWidth(5);
             canvas.beginStroke(mark, 1);
             canvas.endStroke(mark);
-            assertEquals(java.awt.Color.BLACK.getRGB(), notebook.page().getRGB(60, 60));
+            assertEquals(java.awt.Color.BLACK.getRGB(), notebook.getPage().getRGB(60, 60));
 
             layout(scroll, workspace, 640, 700);
             assertFalse(scroll.getHorizontalScrollBar().isVisible());
             assertFalse(scroll.getVerticalScrollBar().isVisible());
             assertEquals(new Dimension(360, 480), canvas.getSize());
             assertTrue(canvas.getX() > 0 && canvas.getY() > 0);
-            assertEquals(240, notebook.page().getWidth());
-            assertEquals(320, notebook.page().getHeight());
+            assertEquals(240, notebook.getPage().getWidth());
+            assertEquals(320, notebook.getPage().getHeight());
         });
     }
 

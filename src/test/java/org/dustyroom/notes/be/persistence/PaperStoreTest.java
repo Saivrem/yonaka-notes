@@ -12,38 +12,38 @@ import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 class PaperStoreTest extends PersistenceTestBase {
     @Test
     void migratesExistingOverridesAndCopiesNotebookDefaultsIndependently() throws Exception {
-        seed(profile().database(), "paper/v1.sql");
-        PaperStore store = profile().papers();
-        paperFixture().assertPaper("migrated", DOCUMENT);
+        seed(getProfile().getDatabase(), "paper/v1.sql");
+        PaperStore store = getProfile().papers();
+        getPaperFixture().assertPaper("migrated", DOCUMENT);
 
         store.applyToNotebook(DOCUMENT, Paper.GRID);
-        paperFixture().assertPaper("applied", DOCUMENT);
+        getPaperFixture().assertPaper("applied", DOCUMENT);
         store.set(DOCUMENT, 1, Paper.PLAIN);
         store.copy(DOCUMENT, COPY);
         store.applyToNotebook(DOCUMENT, Paper.DOTS);
 
-        paperFixture().assertPaper("copied", COPY);
-        paperFixture().assertPaper("original", DOCUMENT);
+        getPaperFixture().assertPaper("copied", COPY);
+        getPaperFixture().assertPaper("original", DOCUMENT);
     }
 
     @Test
     void rollbackLeavesSettingsAndConnectionUsable() throws Exception {
-        profile().papers().set(DOCUMENT, 0, Paper.DOTS);
-        paperFixture().rejectNestedTransaction();
-        paperFixture().assertPaper("rolled-back", DOCUMENT);
+        getProfile().papers().set(DOCUMENT, 0, Paper.DOTS);
+        getPaperFixture().rejectNestedTransaction();
+        getPaperFixture().assertPaper("rolled-back", DOCUMENT);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"paper/v3", "paper/v4"})
     void preservesNewerColumnsAndSchemaVersion(String fixture) throws Exception {
-        PaperStore store = profile().papers();
+        PaperStore store = getProfile().papers();
         store.applyToNotebook(DOCUMENT, Paper.RULED);
         store.set(DOCUMENT, 0, Paper.DOTS);
-        seed(profile().database(), fixture + "/setup.sql");
+        seed(getProfile().getDatabase(), fixture + "/setup.sql");
 
         store.set(DOCUMENT, 0, Paper.GRID);
-        paperFixture().assertPaper("future", DOCUMENT);
+        getPaperFixture().assertPaper("future", DOCUMENT);
         PERSISTENCE.assertByExpected("paper/future.json", NotebookPaper.class, store.loadLegacy(DOCUMENT));
-        paperFixture().assertFutureSchema(fixture);
+        getPaperFixture().assertFutureSchema(fixture);
     }
 }

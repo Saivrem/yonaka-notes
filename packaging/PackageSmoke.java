@@ -18,7 +18,7 @@ public class PackageSmoke {
         System.setProperty("org.sqlite.tmpdir", work.toString());
         for (String language : new String[]{"en-US", "ru-RU", "ja-JP"}) {
             I18n.select(language);
-            if (!language.equals(I18n.language().id()) || I18n.text("menu.page").isBlank()) {
+            if (!language.equals(I18n.language().getId()) || I18n.text("menu.page").isBlank()) {
                 throw new IllegalStateException("Missing packaged language " + language);
             }
         }
@@ -26,7 +26,7 @@ public class PackageSmoke {
         PaperStore store = new PaperStore(work.resolve("paper.db"));
         UUID id = UUID.randomUUID();
         store.set(id, 0, Paper.GRID);
-        if (store.load(id).overrides().get(0) != Paper.GRID) {
+        if (store.load(id).getOverrides().get(0) != Paper.GRID) {
             throw new IllegalStateException("Packaged SQLite failed");
         }
         if (Boolean.parseBoolean(args[1])) {
@@ -38,7 +38,7 @@ public class PackageSmoke {
             book.draw(point, point, 3);
             NotebookDocuments.save(book, file, true);
             try (Notebook reopened = TiffReader.open(file)) {
-                if (reopened.page().getRGB(10, 10) != book.page().getRGB(10, 10)) {
+                if (reopened.getPage().getRGB(10, 10) != book.getPage().getRGB(10, 10)) {
                     throw new IllegalStateException("Packaged TIFF round trip failed");
                 }
             }

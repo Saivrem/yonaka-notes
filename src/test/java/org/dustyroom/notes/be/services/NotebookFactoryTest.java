@@ -9,10 +9,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class NotebookFactoryTest {
     @Test
     void createsAnIndependentTransparentPageForEachNotebook() {
-        BufferedImage first = NotebookFactory.createBlank().page();
+        BufferedImage first = NotebookFactory.createBlank().getPage();
         first.setRGB(4, 5, Color.BLUE.getRGB());
 
-        BufferedImage second = NotebookFactory.createBlank().page();
+        BufferedImage second = NotebookFactory.createBlank().getPage();
 
         assertNotSame(first, second);
         assertEquals(960, second.getWidth());

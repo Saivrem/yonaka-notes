@@ -18,12 +18,7 @@ public final class SqliteUtils {
         return DriverManager.getConnection("jdbc:sqlite:" + database.toUri().toASCIIString() + "?mode=ro");
     }
 
-    @FunctionalInterface
-    public interface Transaction {
-        void run() throws SQLException;
-    }
-
-    public static void inTransaction(Connection connection, Transaction operation) throws SQLException {
+    public static void inTransaction(Connection connection, SqlTransaction operation) throws SQLException {
         if (!connection.getAutoCommit()) {
             throw new SQLException("Connection already has an active transaction");
         }

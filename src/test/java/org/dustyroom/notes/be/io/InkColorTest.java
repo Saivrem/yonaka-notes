@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.io;
 
 import org.dustyroom.notes.support.ink.InkTestBase;
+import org.dustyroom.notes.support.ink.InkSession;
 import org.junit.jupiter.api.Test;
 
 class InkColorTest extends InkTestBase {
@@ -15,9 +16,9 @@ class InkColorTest extends InkTestBase {
                 .thenAssert(inkMatches("red"))
                 .then(InkSession::redo)
                 .then(InkSession::saveAs)
-                .then(InkSession::close)
+                .then(closeInkNotebook())
                 .thenAssert(compositeMatches("on-white-paper"))
-                .then(InkSession::reopen)
+                .then(reopenInkNotebook())
                 .thenAssert(inkMatches("red-and-blue"))
                 .execute();
     }
@@ -38,7 +39,7 @@ class InkColorTest extends InkTestBase {
                 .then(selectPage(0))
                 .thenAssert(inkMatches("painted-dot"))
                 .then(InkSession::save)
-                .then(InkSession::reopen)
+                .then(reopenInkNotebook())
                 .thenAssert(inkMatches("color-on-gray"))
                 .execute();
     }

@@ -25,39 +25,29 @@ public final class TiffLayers {
 
     static final String ORIGINAL = FORMAT + "Original ";
 
-    public record Page(long image, long background, long ink, Paper preset, Paper notebookDefault, int density,
-                       long original, ImagePlacement placement, PrintResolution resolution, String paperName) {
-        boolean layered() {
-            return background != 0;
-        }
-    }
-
-    private record Directory(long offset, long nextField, long next, long childrenField, String description, long width, long height, int density,
-                             long originalField, long original, PrintResolution resolution, String paperName) { }
-
     private TiffLayers() { }
 
-    public static List<Page> read(Path path) throws IOException {
+    public static List<TiffPage> read(Path path) throws IOException {
         try (FileImageInputStream in = new FileImageInputStream(path.toFile())) {
             long offset = first(in);
-            List<Page> pages = new ArrayList<>();
+            List<TiffPage> pages = new ArrayList<>();
             Set<Long> visited = new HashSet<>();
             while (offset != 0) {
                 if (!visited.add(offset)) {
                     throw new IOException(I18n.text("error.cycle"));
                 }
-                Directory dir = directory(in, offset);
-                String description = dir.description();
-                if (description.startsWith(FORMAT) && dir.childrenField() != 0) {
+                TiffDirectory dir = directory(in, offset);
+                String description = dir.getDescription();
+                if (description.startsWith(FORMAT) && dir.getChildrenField() != 0) {
                     String[] fields = description.substring(FORMAT.length()).split(" ");
                     if (fields.length != 2) {
                         throw new IOException(I18n.text("error.description"));
                     }
-                    in.seek(dir.childrenField());
+                    in.seek(dir.getChildrenField());
                     long paper = in.readUnsignedInt();
                     long ink = in.readUnsignedInt();
-                    Directory background = directory(in, paper);
-                    Directory strokes = directory(in, ink);
+                    TiffDirectory background = directory(in, paper);
+                    TiffDirectory strokes = directory(in, ink);
                     if (!matches(background, dir, PAPER) || !matches(strokes, dir, INK)) {
                         throw new IOException(I18n.text("error.layers"));
                     }
@@ -68,26 +58,26 @@ public final class TiffLayers {
                         }
                         Paper preset = Paper.valueOf(fields[0]);
                         ImagePlacement placement = ImagePlacement.FIT;
-                        if (dir.originalField() != 0) {
-                            Directory original = directory(in, dir.original());
-                            if (preset != Paper.IMAGE || !original.description().startsWith(ORIGINAL)) {
+                        if (dir.getOriginalField() != 0) {
+                            TiffDirectory original = directory(in, dir.getOriginal());
+                            if (preset != Paper.IMAGE || !original.getDescription().startsWith(ORIGINAL)) {
                                 throw new IOException(I18n.text("error.source"));
                             }
-                            String[] values = original.description().substring(ORIGINAL.length()).split(" ");
+                            String[] values = original.getDescription().substring(ORIGINAL.length()).split(" ");
                             if (values.length != 4) {
                                 throw new IOException(I18n.text("error.placement"));
                             }
                             placement = new ImagePlacement(Integer.parseInt(values[0]), Integer.parseInt(values[1]),
                                     Integer.parseInt(values[2]), Integer.parseInt(values[3]));
                         }
-                        pages.add(new Page(offset, paper, ink, preset, defaultPaper, dir.density(), dir.original(), placement, dir.resolution(), preset == Paper.IMAGE ? dir.paperName() : null));
+                        pages.add(new TiffPage(offset, paper, ink, preset, defaultPaper, dir.getDensity(), dir.getOriginal(), placement, dir.getResolution(), preset == Paper.IMAGE ? dir.getPaperName() : null));
                     } catch (IllegalArgumentException failure) {
                         throw new IOException(I18n.text("error.paper"), failure);
                     }
                 } else {
-                    pages.add(new Page(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.resolution(), null));
+                    pages.add(new TiffPage(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.getResolution(), null));
                 }
-                offset = dir.next();
+                offset = dir.getNext();
             }
             if (pages.isEmpty()) {
                 throw new IOException(I18n.text("error.empty"));
@@ -104,32 +94,32 @@ public final class TiffLayers {
             }
             long offset = first(file);
             for (int index = 0; index < count; index++) {
-                Directory page = directory(file, offset);
-                Directory paper = directory(file, page.next());
-                Directory ink = directory(file, paper.next());
-                if (page.childrenField() == 0 || !PAPER.equals(paper.description()) || !INK.equals(ink.description())) {
+                TiffDirectory page = directory(file, offset);
+                TiffDirectory paper = directory(file, page.getNext());
+                TiffDirectory ink = directory(file, paper.getNext());
+                if (page.getChildrenField() == 0 || !PAPER.equals(paper.getDescription()) || !INK.equals(ink.getDescription())) {
                     throw new IOException(I18n.text("error.link"));
                 }
-                file.seek(page.childrenField());
-                file.writeInt((int) paper.offset());
-                file.writeInt((int) ink.offset());
-                long next = ink.next();
-                if (page.originalField() != 0) {
-                    Directory original = directory(file, next);
-                    if (!original.description().startsWith(ORIGINAL)) {
+                file.seek(page.getChildrenField());
+                file.writeInt((int) paper.getOffset());
+                file.writeInt((int) ink.getOffset());
+                long next = ink.getNext();
+                if (page.getOriginalField() != 0) {
+                    TiffDirectory original = directory(file, next);
+                    if (!original.getDescription().startsWith(ORIGINAL)) {
                         throw new IOException(I18n.text("error.missing"));
                     }
-                    file.seek(page.originalField());
-                    file.writeInt((int) original.offset());
-                    file.seek(original.nextField());
+                    file.seek(page.getOriginalField());
+                    file.writeInt((int) original.getOffset());
+                    file.seek(original.getNextField());
                     file.writeInt(0);
-                    next = original.next();
+                    next = original.getNext();
                 }
-                file.seek(page.nextField());
+                file.seek(page.getNextField());
                 file.writeInt((int) next);
-                file.seek(paper.nextField());
+                file.seek(paper.getNextField());
                 file.writeInt(0);
-                file.seek(ink.nextField());
+                file.seek(ink.getNextField());
                 file.writeInt(0);
                 offset = next;
             }
@@ -139,8 +129,8 @@ public final class TiffLayers {
         }
     }
 
-    private static boolean matches(Directory layer, Directory page, String role) {
-        return role.equals(layer.description()) && layer.width() == page.width() && layer.height() == page.height();
+    private static boolean matches(TiffDirectory layer, TiffDirectory page, String role) {
+        return role.equals(layer.getDescription()) && layer.getWidth() == page.getWidth() && layer.getHeight() == page.getHeight();
     }
 
     static long first(ImageInputStream in) throws IOException {
@@ -156,7 +146,7 @@ public final class TiffLayers {
         return in.readUnsignedInt();
     }
 
-    private static Directory directory(ImageInputStream in, long offset) throws IOException {
+    private static TiffDirectory directory(ImageInputStream in, long offset) throws IOException {
         if (offset < 8 || offset >= in.length()) {
             throw new IOException(I18n.text("error.offset"));
         }
@@ -238,6 +228,6 @@ public final class TiffLayers {
         if ((unit == 2 || unit == 3) && xNumerator > 0 && xDenominator > 0 && yNumerator > 0 && yDenominator > 0) {
             resolution = new PrintResolution(xNumerator, xDenominator, yNumerator, yDenominator, unit);
         }
-        return new Directory(offset, nextField, next, children, description, width, height, density, originalField, original, resolution, paperName);
+        return new TiffDirectory(offset, nextField, next, children, description, width, height, density, originalField, original, resolution, paperName);
     }
 }

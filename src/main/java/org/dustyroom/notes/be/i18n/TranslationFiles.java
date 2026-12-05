@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.i18n;
 
+import org.dustyroom.notes.be.io.FileContent;
+
 import org.dustyroom.notes.be.io.StagedFile;
 import org.dustyroom.notes.be.io.TranslationJson;
 import org.dustyroom.notes.be.models.i18n.Language;
@@ -60,7 +62,7 @@ public final class TranslationFiles {
         String id = checkedId(filename.substring(0, filename.length() - 5));
         try (Reader input = Files.newBufferedReader(file)) {
             Language parsed = TranslationJson.read(input);
-            return new Language(id, parsed.name(), parsed.messages());
+            return new Language(id, parsed.getName(), parsed.getMessages());
         } catch (RuntimeException exception) {
             throw new IOException(I18n.text("translations.invalidJson"), exception);
         }
@@ -76,20 +78,20 @@ public final class TranslationFiles {
     }
 
     public Language save(Language language, boolean replace) throws IOException {
-        String id = checkedId(language.id());
+        String id = checkedId(language.getId());
         Files.createDirectories(directory);
         Path target = directory.resolve(id + ".json");
         try (Stream<Path> files = Files.list(directory)) {
             target = files.filter(file -> file.getFileName().toString().equalsIgnoreCase(id + ".json"))
                           .findFirst().orElse(target);
         }
-        Language saved = new Language(id, language.name(), language.messages());
+        Language saved = new Language(id, language.getName(), language.getMessages());
         write(target, saved, replace);
         return saved;
     }
 
     public static void write(Path target, Language language, boolean replace) throws IOException {
-        StagedFile.Content content = output -> TranslationJson.write(output, language);
+        FileContent content = output -> TranslationJson.write(output, language);
         if (replace) {
             StagedFile.write(target, content, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } else {

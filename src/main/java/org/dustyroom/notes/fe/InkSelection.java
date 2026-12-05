@@ -46,7 +46,7 @@ final class InkSelection {
         if (moved) {
             notebook.moveInk(frame, dx, dy);
             frame.translate(dx, dy);
-            frame = frame.intersection(notebook.page().getRaster().getBounds());
+            frame = frame.intersection(notebook.getPage().getRaster().getBounds());
         }
         anchor = null;
         cancelDrag();

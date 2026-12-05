@@ -38,7 +38,7 @@ class FileShortcutTest extends EditorTestBase {
             List<KeyStroke> expected = List.of(KeyStroke.getKeyStroke(KeyEvent.VK_N, mask),
                     KeyStroke.getKeyStroke(KeyEvent.VK_O, mask), KeyStroke.getKeyStroke(KeyEvent.VK_S, mask),
                     KeyStroke.getKeyStroke(KeyEvent.VK_S, mask | InputEvent.SHIFT_DOWN_MASK));
-            String original = I18n.language().id();
+            String original = I18n.language().getId();
             try {
                 for (String language : List.of("en-US", "ru-RU", "ja-JP")) {
                     I18n.select(language);
@@ -77,7 +77,7 @@ class FileShortcutTest extends EditorTestBase {
             NotebookFiles files = installEditor(root, () -> null, () -> null, message -> fail(message),
                     () -> {
                         prompts.incrementAndGet();
-                        return NotebookFiles.Decision.CANCEL;
+                        return SaveDecision.CANCEL;
                     }, () -> fail("Unexpected quit"));
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             Notebook original = canvas.notebook();

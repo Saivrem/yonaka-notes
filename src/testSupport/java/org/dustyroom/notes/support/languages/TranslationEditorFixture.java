@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class TranslationEditorFixture {
     private final JList<?> labels;
     private final JTextArea value;
-    private final List<String> keys = List.copyOf(I18n.english().messages().keySet());
+    private final List<String> keys = List.copyOf(I18n.english().getMessages().keySet());
 
     public TranslationEditorFixture(JSplitPane editor) {
         labels = (JList<?>) ((JScrollPane) editor.getLeftComponent()).getViewport().getView();

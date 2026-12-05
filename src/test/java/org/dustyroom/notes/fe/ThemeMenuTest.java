@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class ThemeMenuTest extends EditorTestBase {
     @Test
     void menuAppliesFixedThemesAndRestoresTheSavedMode() throws Exception {
-        Preferences preferences = profile().preferences();
+        Preferences preferences = getProfile().getPreferences();
         LookAndFeel original = UIManager.getLookAndFeel();
-        Appearance appearance = new Appearance(profile(), () -> false);
+        Appearance appearance = new Appearance(getProfile(), () -> false);
         try {
             SwingUtilities.invokeAndWait(() -> {
                 JRootPane root = new JRootPane();
@@ -38,7 +38,7 @@ class ThemeMenuTest extends EditorTestBase {
                 assertNull(UIManager.getColor("Notes.darkPaper"));
                 assertEquals("Light", preferences.get("theme", ""));
 
-                Appearance restarted = new Appearance(profile(), () -> true);
+                Appearance restarted = new Appearance(getProfile(), () -> true);
                 try {
                     assertTrue(restarted.themeMenu().getItem(1).isSelected());
                 } finally {
@@ -53,12 +53,12 @@ class ThemeMenuTest extends EditorTestBase {
 
     @Test
     void systemSelectionQueriesDesktopImmediatelyOutsideTheEventThread() throws Exception {
-        Preferences preferences = profile().preferences();
+        Preferences preferences = getProfile().getPreferences();
         preferences.put("theme", "Light");
         CountDownLatch detected = new CountDownLatch(1);
         CountDownLatch applied = new CountDownLatch(1);
         LookAndFeel original = UIManager.getLookAndFeel();
-        Appearance appearance = new Appearance(profile(), () -> {
+        Appearance appearance = new Appearance(getProfile(), () -> {
             if (!SwingUtilities.isEventDispatchThread()) {
                 detected.countDown();
             }

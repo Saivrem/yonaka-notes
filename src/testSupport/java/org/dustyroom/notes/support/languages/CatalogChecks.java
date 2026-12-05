@@ -1,7 +1,7 @@
 package org.dustyroom.notes.support.languages;
 
-import com.google.gson.reflect.TypeToken;
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -16,21 +16,27 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class CatalogChecks {
     private CatalogChecks() {}
 
+    public static Language parseCatalog(String file) throws IOException {
+        try (Reader input = LANGUAGES.reader(file)) {
+            return I18n.parse(input);
+        }
+    }
+
     public static void assertReloadedEnglish() throws IOException {
-        Map<String, String> expected = LANGUAGES.json("reload.json", new TypeToken<Map<String, String>>() {});
+        Map<String, String> expected = LANGUAGES.jsonMap("reload.json", String.class);
         Map<String, String> actual = expected.keySet()
                                              .stream()
                                              .collect(Collectors.toMap(key -> key, I18n::text));
         assertEquals(expected, actual);
         long english = I18n.languages()
                            .stream()
-                           .filter(language -> language.id().equals("en-US"))
+                           .filter(language -> language.getId().equals("en-US"))
                            .count();
         assertEquals(1, english);
     }
 
     public static void assertExport(Path profile, Language catalog) throws IOException {
-        String filename = catalog.id() + ".json";
+        String filename = catalog.getId() + ".json";
         Path exported = profile.resolve(filename);
         TranslationFiles.write(exported, catalog, false);
         assertEquals(catalog, TranslationFiles.read(exported));

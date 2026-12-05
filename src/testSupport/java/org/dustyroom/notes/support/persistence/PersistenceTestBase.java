@@ -17,12 +17,12 @@ public abstract class PersistenceTestBase extends ProfileTestBase {
     protected static final UUID DOCUMENT = UUID.fromString("00000000-0000-0000-0000-000000000001");
     protected static final UUID COPY = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
-    protected final PaperFixture paperFixture() {
-        return resource(PaperFixture.class, () -> new PaperFixture(profile()));
+    protected final PaperFixture getPaperFixture() {
+        return resource(PaperFixture.class, () -> new PaperFixture(getProfile()));
     }
 
-    protected final SettingsFixture settingsFixture() {
-        return resource(SettingsFixture.class, () -> new SettingsFixture(profile()));
+    protected final SettingsFixture getSettingsFixture() {
+        return resource(SettingsFixture.class, () -> new SettingsFixture(getProfile()));
     }
 
     protected static void seed(Path database, String name) throws IOException, SQLException {

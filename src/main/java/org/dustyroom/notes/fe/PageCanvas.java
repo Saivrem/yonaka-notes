@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import lombok.AccessLevel;
+import lombok.Getter;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.AlphaComposite;
@@ -36,6 +38,7 @@ final class PageCanvas extends JComponent {
     private int penWidth = DEFAULT_WIDTH;
     private int strokeWidth;
     private double previousWidth;
+    @Getter(AccessLevel.PACKAGE)
     private boolean nativeInput;
     private DrawingTool tool = DrawingTool.PEN;
     private final EnumMap<DrawingTool, Color> colors = new EnumMap<>(DrawingTool.class);
@@ -102,7 +105,7 @@ final class PageCanvas extends JComponent {
     }
 
     Color penColor() {
-        return colors.getOrDefault(tool, tool.defaultColor);
+        return colors.getOrDefault(tool, tool.getDefaultColor());
     }
 
     void setPenColor(Color color) {
@@ -112,33 +115,30 @@ final class PageCanvas extends JComponent {
     }
 
     void setOpacity(int percent) {
-        opacities.put(tool, Math.clamp(percent, 0, tool.maximumOpacity));
+        opacities.put(tool, Math.clamp(percent, 0, tool.getMaximumOpacity()));
     }
     final Action undo;
     final Action redo;
 
     private Action historyAction(String name, int key, int modifiers, boolean forward) {
-        Action action = new AbstractAction(name) {
-            @Override
-            public void actionPerformed(ActionEvent event) {
-                if (isEnabled()) {
-                    selection.reset();
-                    if (!notebook.replayActiveInk(forward)) {
-                        PageCanvas.this.firePropertyChange("historyNavigation", null, forward);
-                        return;
-                    }
-                    inkDisplay = null;
-                    repaint();
-                    PageCanvas.this.firePropertyChange("ink", false, true);
-                }
-            }
-        };
+        Action action = new EditorAction(name, () -> replayInk(forward));
         action.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(key, modifiers));
         UiText.bind(action, "text", target -> {
             target.putValue(Action.NAME, I18n.text(name));
             target.putValue(Action.SHORT_DESCRIPTION, I18n.text(name));
         });
         return action;
+    }
+
+    private void replayInk(boolean forward) {
+        selection.reset();
+        if (!notebook.replayActiveInk(forward)) {
+            firePropertyChange("historyNavigation", null, forward);
+            return;
+        }
+        inkDisplay = null;
+        repaint();
+        firePropertyChange("ink", false, true);
     }
 
     private void updateHistory() {
@@ -148,7 +148,7 @@ final class PageCanvas extends JComponent {
     }
 
     int opacity() {
-        return opacities.getOrDefault(tool, tool.defaultOpacity);
+        return opacities.getOrDefault(tool, tool.getDefaultOpacity());
     }
 
     void selectTool(DrawingTool selected) {
@@ -171,53 +171,21 @@ final class PageCanvas extends JComponent {
         addPropertyChangeListener("page", event -> updateHistory());
         addPropertyChangeListener("enabled", event -> updateHistory());
         updateHistory();
-        MouseAdapter pointer = new MouseAdapter() {
-            @Override
-            public void mouseMoved(MouseEvent event) {
-                pointerAt(event.getPoint());
-            }
-
-            @Override
-            public void mouseExited(MouseEvent event) {
-                pointerAt(null);
-            }
-
-            @Override
-            public void mousePressed(MouseEvent event) {
-                if (!nativeInput && SwingUtilities.isLeftMouseButton(event)) {
-                    beginStroke(event.getPoint(), Double.NaN);
-                }
-            }
-
-            @Override
-            public void mouseDragged(MouseEvent event) {
-                if (!nativeInput && (event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
-                    continueStroke(event.getPoint(), Double.NaN);
-                }
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent event) {
-                if (!nativeInput && SwingUtilities.isLeftMouseButton(event)) {
-                    endStroke(event.getPoint());
-                }
-            }
-        };
+        CanvasPointer pointer = new CanvasPointer(this);
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelSelection");
-        getActionMap().put("cancelSelection", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent event) {
-                if (selection.dragging()) {
-                    selection.cancelDrag();
-                } else {
-                    selection.reset();
-                }
-                updateHistory();
-                repaint();
-            }
-        });
+        getActionMap().put("cancelSelection", new EditorAction(null, this::cancelSelection));
         addMouseListener(pointer);
         addMouseMotionListener(pointer);
+    }
+
+    private void cancelSelection() {
+        if (selection.dragging()) {
+            selection.cancelDrag();
+        } else {
+            selection.reset();
+        }
+        updateHistory();
+        repaint();
     }
 
     void setPenWidth(int width) {
@@ -262,7 +230,7 @@ final class PageCanvas extends JComponent {
     }
 
     BufferedImage page() {
-        return notebook.page();
+        return notebook.getPage();
     }
 
     @Override

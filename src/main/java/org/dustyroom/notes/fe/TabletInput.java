@@ -16,7 +16,6 @@ import org.lecturestudio.stylus.StylusListener;
 import org.lecturestudio.stylus.StylusManager;
 
 final class TabletInput extends WindowAdapter implements StylusListener {
-    private enum Phase { DOWN, MOVE, UP }
 
     // Required by Stylus 0.3.0: its JNI attach/detach methods store their listener handle here.
     private long nativeHandle;
@@ -75,22 +74,22 @@ final class TabletInput extends WindowAdapter implements StylusListener {
 
     @Override
     public void onButtonDown(StylusEvent event) {
-        dispatch(event, Phase.DOWN);
+        dispatch(event, PenPhase.DOWN);
     }
 
     @Override
     public void onCursorMove(StylusEvent event) {
-        dispatch(event, Phase.MOVE);
+        dispatch(event, PenPhase.MOVE);
     }
 
     @Override
     public void onButtonUp(StylusEvent event) {
-        dispatch(event, Phase.UP);
+        dispatch(event, PenPhase.UP);
     }
 
-    private void dispatch(StylusEvent event, Phase phase) {
+    private void dispatch(StylusEvent event, PenPhase phase) {
         boolean contact = event.getButton() == StylusButton.LEFT;
-        if (!contact && phase != Phase.MOVE) {
+        if (!contact && phase != PenPhase.MOVE) {
             return;
         }
         StylusAxesData axes = event.getAxesData();

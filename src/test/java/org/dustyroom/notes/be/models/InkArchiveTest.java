@@ -51,8 +51,8 @@ class InkArchiveTest {
         page.setRGB(1, 1, -1);
         page.setRGB(40, 40, -1);
         assertTrue(edit.finish(page));
-        InkArchive archive = InkArchive.write(edit.tiles.values());
-        Path file = archive.file;
+        InkArchive archive = edit.writeArchive();
+        Path file = archive.getFile();
         try {
             byte[] contents = Files.readAllBytes(file);
             contents[30] ^= 1;

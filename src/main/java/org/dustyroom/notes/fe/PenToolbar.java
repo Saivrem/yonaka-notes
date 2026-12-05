@@ -72,7 +72,7 @@ final class PenToolbar extends JPanel {
         addColor(page, "ink.blue", new Color(65, 102, 151));
         ink.add(UiText.item("ink.custom")).addActionListener(event -> chooseColor.run());
         ink.add(UiText.item("ink.opacity")).addActionListener(event -> {
-            JSpinner value = new JSpinner(new SpinnerNumberModel(page.opacity(), 0, page.tool().maximumOpacity, 1));
+            JSpinner value = new JSpinner(new SpinnerNumberModel(page.opacity(), 0, page.tool().getMaximumOpacity(), 1));
             if (JOptionPane.showConfirmDialog(this, value, I18n.text("ink.percent"), JOptionPane.OK_CANCEL_OPTION)
                     == JOptionPane.OK_OPTION) {
                 page.setOpacity((int) value.getValue());

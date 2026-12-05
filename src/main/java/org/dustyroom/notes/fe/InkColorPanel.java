@@ -4,8 +4,6 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import javax.swing.*;
 import javax.swing.colorchooser.AbstractColorChooserPanel;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 
@@ -86,11 +84,7 @@ final class InkColorPanel extends AbstractColorChooserPanel {
         row.add(label);
         row.add(input);
         if (input instanceof JTextField text) {
-            text.getDocument().addDocumentListener(new DocumentListener() {
-                public void insertUpdate(DocumentEvent event) { edited(text); }
-                public void removeUpdate(DocumentEvent event) { edited(text); }
-                public void changedUpdate(DocumentEvent event) { edited(text); }
-            });
+            text.getDocument().addDocumentListener(new DocumentChangeListener(() -> edited(text)));
         }
     }
 
@@ -125,7 +119,7 @@ final class InkColorPanel extends AbstractColorChooserPanel {
     }
 
     private void wheelChanged() {
-        synchronize(wheel.color(), null, true);
+        synchronize(wheel.getColor(), null, true);
     }
 
     private void synchronize(Color color, JTextField editing, boolean fromWheel) {

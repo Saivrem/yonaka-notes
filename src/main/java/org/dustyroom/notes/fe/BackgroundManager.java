@@ -6,31 +6,27 @@ import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Window;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
-import org.dustyroom.notes.be.persistence.BackgroundLibrary.Entry;
+import org.dustyroom.notes.be.persistence.BackgroundEntry;
 import org.dustyroom.notes.fe.i18n.UiText;
 
 final class BackgroundManager extends JPanel {
     private final BackgroundLibrary library;
-    private final JList<Entry> list = new JList<>();
+    private final JList<BackgroundEntry> list = new JList<>();
     private final JTextField title = new JTextField(20);
     private final JTextArea description = new JTextArea(5, 22);
     private final JLabel preview = UiText.label("paper.empty");
     private final JButton add = UiText.button("paper.import");
     private final JButton remove = UiText.button("paper.remove");
     private final JButton save = UiText.button("file.save");
-    private Entry current;
+    private BackgroundEntry current;
     private boolean busy;
     private boolean selecting;
 
@@ -41,13 +37,11 @@ final class BackgroundManager extends JPanel {
         BackgroundManager manager = new BackgroundManager(library);
         dialog.setContentPane(manager);
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        dialog.addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent event) {
-                if (!manager.busy && manager.canLeave()) {
-                    dialog.dispose();
-                }
+        dialog.addWindowListener(new WindowClosing(() -> {
+            if (!manager.busy && manager.canLeave()) {
+                dialog.dispose();
             }
-        });
+        }));
         dialog.pack();
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
@@ -62,13 +56,9 @@ final class BackgroundManager extends JPanel {
         heading.setLabelFor(list);
         sidebar.add(heading, BorderLayout.NORTH);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> items, Object value, int index,
-                                                                     boolean selected, boolean focus) {
-                putClientProperty("html.disable", true);
-                return super.getListCellRendererComponent(items, value, index, selected, focus);
-            }
-        });
+        DefaultListCellRenderer renderer = new DefaultListCellRenderer();
+        renderer.putClientProperty("html.disable", true);
+        list.setCellRenderer(renderer);
         JScrollPane scroll = new JScrollPane(list);
         scroll.setPreferredSize(new Dimension(200, 250));
         sidebar.add(scroll);
@@ -90,11 +80,7 @@ final class BackgroundManager extends JPanel {
         actions.add(left, BorderLayout.WEST);
         actions.add(save, BorderLayout.EAST);
         add(actions, BorderLayout.SOUTH);
-        DocumentListener edits = new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { controls(); }
-            public void removeUpdate(DocumentEvent e) { controls(); }
-            public void changedUpdate(DocumentEvent e) { controls(); }
-        };
+        DocumentListener edits = new DocumentChangeListener(this::controls);
         title.getDocument().addDocumentListener(edits);
         description.getDocument().addDocumentListener(edits);
         list.addListSelectionListener(event -> {
@@ -109,10 +95,10 @@ final class BackgroundManager extends JPanel {
         save.addActionListener(event -> {
             String name = title.getText();
             String notes = description.getText();
-            Entry selected = current;
+            BackgroundEntry selected = current;
             refreshAfter(() -> {
                 library.save(selected, name, notes);
-                return selected.file();
+                return selected.getFile();
             });
         });
         add.addActionListener(event -> {
@@ -120,13 +106,13 @@ final class BackgroundManager extends JPanel {
             if (source != null && canLeave()) {
                 refreshAfter(() -> {
                     library.importImage(source);
-                    return library.directory().resolve(source.getFileName());
+                    return library.getDirectory().resolve(source.getFileName());
                 });
             }
         });
         remove.addActionListener(event -> {
-            Entry selected = current;
-            if (confirm(I18n.text("paper.confirmRemove", selected.title()))) {
+            BackgroundEntry selected = current;
+            if (confirm(I18n.text("paper.confirmRemove", selected.getTitle()))) {
                 refreshAfter(() -> {
                     library.remove(selected);
                     return null;
@@ -145,15 +131,15 @@ final class BackgroundManager extends JPanel {
         return field;
     }
 
-    private void highlight(Entry entry) {
+    private void highlight(BackgroundEntry entry) {
         selecting = true;
         list.setSelectedValue(entry, true);
         selecting = false;
     }
 
     private boolean dirty() {
-        return current != null && (!title.getText().equals(current.title())
-                || !description.getText().equals(current.description()));
+        return current != null && (!title.getText().equals(current.getTitle())
+                || !description.getText().equals(current.getDescription()));
     }
 
     private boolean confirm(String message) {
@@ -175,38 +161,36 @@ final class BackgroundManager extends JPanel {
         save.setEnabled(editable && dirty() && !title.getText().isBlank());
     }
 
-    private record LibraryView(List<Entry> items, Path preferred) {}
-
     private void refreshAfter(Callable<Path> change) {
         run(() -> {
             Path preferred = change.call();
             return new LibraryView(library.entries(), preferred);
         }, view -> {
             selecting = true;
-            list.setListData(view.items().toArray(Entry[]::new));
+            list.setListData(view.getItems().toArray(BackgroundEntry[]::new));
             selecting = false;
-            Entry selected = view.items().stream()
-                    .filter(entry -> entry.file().equals(view.preferred()))
+            BackgroundEntry selected = view.getItems().stream()
+                    .filter(entry -> entry.getFile().equals(view.getPreferred()))
                     .findFirst()
-                    .orElse(view.items().isEmpty() ? null : view.items().getFirst());
+                    .orElse(view.getItems().isEmpty() ? null : view.getItems().getFirst());
             highlight(selected);
             select(selected);
         });
     }
 
-    private void select(Entry entry) {
+    private void select(BackgroundEntry entry) {
         busy = entry != null;
         current = entry;
-        title.setText(entry == null ? "" : entry.title());
-        description.setText(entry == null ? "" : entry.description());
+        title.setText(entry == null ? "" : entry.getTitle());
+        description.setText(entry == null ? "" : entry.getDescription());
         preview.setIcon(null);
         if (entry == null) {
             UiText.text(preview, "paper.empty");
         } else {
             UiText.text(preview, "paper.loading");
-            run(() -> BackgroundLibrary.preview(entry.file(), 480), image -> {
+            run(() -> BackgroundLibrary.preview(entry.getFile(), 480), image -> {
                 UiText.bind(preview, "text", label -> label.setText(null));
-                preview.setIcon(new HomePanel.Cover(image, 180, 240));
+                preview.setIcon(new CoverIcon(image, 180, 240));
             });
         }
         controls();
@@ -215,22 +199,19 @@ final class BackgroundManager extends JPanel {
     private <T> void run(Callable<T> job, Consumer<T> done) {
         busy = true;
         controls();
-        new SwingWorker<T, Void>() {
-            @Override protected T doInBackground() throws Exception { return job.call(); }
-            @Override protected void done() {
-                busy = false;
-                try {
-                    done.accept(get());
-                } catch (ExecutionException failed) {
-                    UiText.text(preview, "paper.unavailable");
-                    JOptionPane.showMessageDialog(BackgroundManager.this, failed.getCause().getLocalizedMessage(),
-                            I18n.text("paper.manage"), JOptionPane.ERROR_MESSAGE);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    controls();
-                }
+        new SwingTask<>(job, future -> {
+            busy = false;
+            try {
+                done.accept(future.get());
+            } catch (ExecutionException failed) {
+                UiText.text(preview, "paper.unavailable");
+                JOptionPane.showMessageDialog(this, failed.getCause().getLocalizedMessage(),
+                        I18n.text("paper.manage"), JOptionPane.ERROR_MESSAGE);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                controls();
             }
-        }.execute();
+        }).execute();
     }
 }

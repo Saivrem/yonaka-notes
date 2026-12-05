@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "objects": {
+    "legacy_notes": "table",
+    "notebook_position": "table",
+    "recent": "table"
+  }
+}

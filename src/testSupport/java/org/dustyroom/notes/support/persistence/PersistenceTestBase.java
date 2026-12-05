@@ -21,6 +21,10 @@ public abstract class PersistenceTestBase extends ProfileTestBase {
         return resource(PaperFixture.class, () -> new PaperFixture(getProfile()));
     }
 
+    protected final RecentFixture getRecentFixture() {
+        return resource(RecentFixture.class, () -> new RecentFixture(getProfile()));
+    }
+
     protected final SettingsFixture getSettingsFixture() {
         return resource(SettingsFixture.class, () -> new SettingsFixture(getProfile()));
     }

@@ -4,6 +4,9 @@
 | --- | --- |
 | Gson 2.15.0 | Apache-2.0. [Source and build files](https://github.com/google/gson/tree/gson-parent-2.15.0). |
 | FlatLaf 3.8, including its native libraries | Apache-2.0. [Source and native builds](https://github.com/JFormDesigner/FlatLaf/tree/3.8). |
+| jOOQ Open Source Edition 3.21.10 | Apache-2.0. Includes code from Apache Commons Lang, Guava, OpenCSV, JSON.simple, Flyway and BSD-2-Clause portions of the PostgreSQL JDBC driver. [Sources and notices](https://github.com/jOOQ/jOOQ/tree/version-3.21.10/jOOQ). |
+| R2DBC SPI 1.0.0.RELEASE | Apache-2.0. [Sources and notices](https://github.com/r2dbc/r2dbc-spi/tree/v1.0.0.RELEASE). |
+| Reactive Streams 1.0.3 | CC0-1.0. [Sources and dedication](https://github.com/reactive-streams/reactive-streams-jvm/tree/v1.0.3). |
 | SQLite JDBC 3.54.1.0 | Apache-2.0, with BSD-licensed portions from the Zentus driver and bundled public-domain SQLite. [Source and native builds](https://github.com/xerial/sqlite-jdbc/tree/3.54.1.0). |
 | Stylus 0.3.0 and its platform JNI library | Apache-2.0. Includes BSD-3-Clause jni-voithos. [Source, submodule revision and native builds](https://github.com/lectureStudio/stylus/tree/v0.3.0). |
 | Ayu palette | MIT, copyright Konstantin Pschera. [Ayu colors](https://github.com/ayu-theme/ayu-colors). |

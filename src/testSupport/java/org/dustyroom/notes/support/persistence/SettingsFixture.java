@@ -36,9 +36,16 @@ public final class SettingsFixture {
     }
 
     public void load() throws Exception {
+        load(false);
+    }
+
+    public void load(boolean withPositionTable) throws Exception {
         profile.papers().load(DOCUMENT);
         seed(profile.getDatabase(), "reset/settings.sql");
         seed(home, "home/legacy.sql");
+        if (withPositionTable) {
+            seed(home, "home/legacy-position.sql");
+        }
         importPreferences();
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
             Path file = profile.getDirectory().resolve(entry.getKey());

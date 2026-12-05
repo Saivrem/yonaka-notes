@@ -1,15 +1,31 @@
 package org.dustyroom.notes.be.persistence;
 
+import java.io.IOException;
 import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.support.persistence.PaperFixture;
 import org.dustyroom.notes.support.persistence.PersistenceTestBase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PaperStoreTest extends PersistenceTestBase {
+    @Test
+    void loadsLegacyOverridesWithoutChangingTheVersionOneDatabase() throws Exception {
+        seed(getProfile().getDatabase(), "paper/v1.sql");
+        PaperFixture fixture = getPaperFixture();
+        byte[] original = fixture.readDatabaseBytes();
+
+        NotebookPaper paper = getProfile().papers().loadLegacy(DOCUMENT);
+
+        PERSISTENCE.assertByExpected("paper/migrated.json", NotebookPaper.class, paper);
+        assertArrayEquals(original, fixture.readDatabaseBytes(), "SQLite v1 after loadLegacy");
+    }
+
     @Test
     void migratesExistingOverridesAndCopiesNotebookDefaultsIndependently() throws Exception {
         seed(getProfile().getDatabase(), "paper/v1.sql");
@@ -31,6 +47,21 @@ class PaperStoreTest extends PersistenceTestBase {
         getProfile().papers().set(DOCUMENT, 0, Paper.DOTS);
         getPaperFixture().rejectNestedTransaction();
         getPaperFixture().assertPaper("rolled-back", DOCUMENT);
+    }
+
+    @Test
+    void failedOverrideRemovalRollsBackTheDefaultAndAllowsRetry() throws Exception {
+        PaperFixture fixture = getPaperFixture();
+        PaperStore store = getProfile().papers();
+        fixture.blockOverrideRemoval();
+        fixture.assertStoredRows("before");
+
+        assertThrows(IOException.class, () -> store.applyToNotebook(DOCUMENT, Paper.GRID));
+        fixture.assertStoredRows("before");
+
+        fixture.allowOverrideRemoval();
+        store.applyToNotebook(DOCUMENT, Paper.GRID);
+        fixture.assertStoredRows("after");
     }
 
     @ParameterizedTest

@@ -13,10 +13,12 @@ import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
 public final class PaperStore {
-    private final Path database;
+    private final SqliteDatabase database;
+    private final PaperRepository repository;
 
     public PaperStore(Path database) {
-        this.database = database.toAbsolutePath();
+        this.database = new SqliteDatabase(database, SqliteSchema.PAPER);
+        repository = new PaperRepository(this.database);
     }
 
     public static PaperStore local() {
@@ -29,47 +31,9 @@ public final class PaperStore {
                 : Path.of(override).toAbsolutePath();
     }
 
-    private Connection connect() throws SQLException, IOException {
-        Files.createDirectories(database.getParent());
-        Connection connection = SqliteUtils.connect(database);
-        try (Statement schema = connection.createStatement()) {
-            int version;
-            try (ResultSet row = schema.executeQuery("PRAGMA user_version")) {
-                row.next();
-                version = row.getInt(1);
-            }
-            if (version >= 2) {
-                return connection;
-            }
-            if (version < 0) {
-                throw new SQLException("Unsupported paper database version " + version);
-            }
-            SqliteUtils.inTransaction(connection, () -> {
-                SqliteUtils.update(connection, """
-                        CREATE TABLE IF NOT EXISTS imports (
-                            sha256 TEXT PRIMARY KEY, document TEXT NOT NULL)
-                        """);
-                SqliteUtils.update(connection, """
-                        CREATE TABLE IF NOT EXISTS paper (
-                            document TEXT NOT NULL, page INTEGER NOT NULL, preset TEXT NOT NULL,
-                            PRIMARY KEY(document, page))
-                        """);
-                SqliteUtils.update(connection, """
-                        CREATE TABLE IF NOT EXISTS notebook_paper (
-                            document TEXT PRIMARY KEY, preset TEXT NOT NULL)
-                        """);
-                schema.execute("PRAGMA user_version = 2");
-            });
-            return connection;
-        } catch (SQLException | RuntimeException failure) {
-            connection.close();
-            throw failure;
-        }
-    }
-
     void attach(Connection home) throws SQLException, IOException {
-        try (Connection initialized = connect()) {
-            SqliteUtils.update(home, "ATTACH DATABASE ? AS settings", database.toString());
+        try (Connection initialized = database.open()) {
+            SqliteUtils.update(home, "ATTACH DATABASE ? AS settings", database.getPath().toString());
         }
     }
 
@@ -80,11 +44,11 @@ public final class PaperStore {
     }
 
     public boolean exists() {
-        return Files.isRegularFile(database);
+        return Files.isRegularFile(database.getPath());
     }
 
     public UUID findImport(String hash) throws IOException {
-        try (Connection connection = SqliteUtils.connectReadOnly(database);
+        try (Connection connection = database.openReadOnly();
              PreparedStatement query = SqliteUtils.prepare(connection, "SELECT document FROM imports WHERE sha256=?", hash);
              ResultSet row = query.executeQuery()) {
             return row.next() ? UUID.fromString(row.getString(1)) : null;
@@ -94,7 +58,7 @@ public final class PaperStore {
     }
 
     public UUID identify(String hash) throws IOException {
-        try (Connection connection = connect()) {
+        try (Connection connection = database.open()) {
             SqliteUtils.update(connection, "INSERT INTO imports (sha256, document) VALUES (?, ?) ON CONFLICT DO NOTHING",
                     hash, UUID.randomUUID().toString());
             try (PreparedStatement query = SqliteUtils.prepare(connection, "SELECT document FROM imports WHERE sha256=?", hash);
@@ -110,7 +74,7 @@ public final class PaperStore {
     }
 
     public NotebookPaper load(UUID id) throws IOException {
-        try (Connection connection = connect()) {
+        try (Connection connection = database.open()) {
             return readPaper(connection, id, true);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.loadPaper"), failure);
@@ -118,11 +82,8 @@ public final class PaperStore {
     }
 
     public NotebookPaper loadLegacy(UUID id) throws IOException {
-        try (Connection connection = SqliteUtils.connectReadOnly(database);
-             Statement schema = connection.createStatement();
-             ResultSet version = schema.executeQuery("PRAGMA user_version")) {
-            version.next();
-            return readPaper(connection, id, version.getInt(1) >= 2);
+        try (Connection connection = database.openReadOnly()) {
+            return readPaper(connection, id, SqliteSchema.userVersion(connection) >= 2);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.legacyPaper"), failure);
         }
@@ -151,7 +112,7 @@ public final class PaperStore {
     }
 
     public void set(UUID id, int page, Paper preset) throws IOException {
-        try (Connection connection = connect()) {
+        try (Connection connection = database.open()) {
             SqliteUtils.update(connection, """
                     INSERT INTO paper (document, page, preset) VALUES (?, ?, ?)
                     ON CONFLICT(document, page) DO UPDATE SET preset=excluded.preset
@@ -162,21 +123,15 @@ public final class PaperStore {
     }
 
     public void applyToNotebook(UUID id, Paper preset) throws IOException {
-        try (Connection connection = connect()) {
-            SqliteUtils.inTransaction(connection, () -> {
-                SqliteUtils.update(connection, """
-                        INSERT INTO notebook_paper (document, preset) VALUES (?, ?)
-                        ON CONFLICT(document) DO UPDATE SET preset=excluded.preset
-                        """, id.toString(), preset.name());
-                SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
-            });
+        try {
+            repository.applyToNotebook(id, preset);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.applyPaper"), failure);
         }
     }
 
     public void copy(UUID original, UUID copy) throws IOException {
-        try (Connection connection = connect()) {
+        try (Connection connection = database.open()) {
             SqliteUtils.inTransaction(connection, () -> {
                 SqliteUtils.update(connection, """
                         INSERT INTO notebook_paper (document, preset)
@@ -193,7 +148,7 @@ public final class PaperStore {
     }
 
     public void forget(UUID id) throws IOException {
-        try (Connection connection = connect()) {
+        try (Connection connection = database.open()) {
             SqliteUtils.inTransaction(connection, () -> {
                 SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
                 SqliteUtils.update(connection, "DELETE FROM notebook_paper WHERE document=?", id.toString());

@@ -51,6 +51,9 @@ dependencies {
 
     implementation('com.google.code.gson:gson:2.15.0') { transitive = false }
     implementation 'com.formdev:flatlaf:3.8'
+    implementation 'org.jooq:jooq:3.21.10'
+    // javac reads JAXB annotations on jOOQ's configuration types.
+    compileOnly('jakarta.xml.bind:jakarta.xml.bind-api:4.0.2') { transitive = false }
     runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
     implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
     if (nativePlatform != null) {

@@ -1,14 +1,18 @@
 import java.awt.Point;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.util.List;
 import java.util.UUID;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.lecturestudio.stylus.StylusManager;
 
@@ -36,14 +40,34 @@ public class PackageSmoke {
         try (Notebook book = Notebook.blank(32, 32)) {
             Point point = new Point(10, 10);
             book.draw(point, point, 3);
+            book.append();
+            book.select(0);
             NotebookDocuments.save(book, file, true);
             try (Notebook reopened = TiffReader.open(file)) {
                 if (reopened.getPage().getRGB(10, 10) != book.getPage().getRGB(10, 10)) {
                     throw new IllegalStateException("Packaged TIFF round trip failed");
                 }
+                verifyRecent(work, file, reopened.getId());
             }
         }
         System.out.println("Verified bundled catalogs, SQLite, TIFF and available native libraries.");
+    }
+
+    private static void verifyRecent(Path work, Path file, UUID id) throws IOException {
+        Path database = work.resolve("home.sqlite3");
+        RecentNotebooks recent = new RecentNotebooks(database);
+        recent.remember(file, id, true);
+        recent.savePage(id, 0);
+        recent.savePage(id, 1);
+        RecentNotebooks reopened = new RecentNotebooks(database);
+        List<RecentNotebook> entries = reopened.entries();
+        if (entries.isEmpty()) {
+            throw new IllegalStateException("Packaged history is empty");
+        }
+        RecentNotebook first = entries.getFirst();
+        if (!file.toAbsolutePath().equals(first.getPath()) || !id.equals(first.getId()) || reopened.savedPage(id) != 1) {
+            throw new IllegalStateException("Packaged recent notebook or saved position failed");
+        }
     }
 
     private static void verifyStylus(Path work) throws Exception {

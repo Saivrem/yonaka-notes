@@ -5,6 +5,8 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.persistence.PersistenceTestBase;
 import org.dustyroom.notes.support.persistence.SettingsFixture;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,11 +33,13 @@ class LocalSettingsTest extends PersistenceTestBase {
         settings.assertState("populated");
     }
 
-    @Test
-    void oldClientsCanReplaceHistoryWithoutLosingSavedPage() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/persistence/home/legacy-layouts.csv", numLinesToSkip = 1)
+    void oldClientsCanReplaceHistoryWithoutLosingSavedPage(String layout, boolean withPositionTable, int initialPage)
+            throws Exception {
         SettingsFixture settings = getSettingsFixture();
-        settings.load();
-        assertEquals(0, getProfile().recent().savedPage(DOCUMENT));
+        settings.load(withPositionTable);
+        assertEquals(initialPage, getProfile().recent().savedPage(DOCUMENT));
 
         getProfile().recent().savePage(DOCUMENT, 4);
         assertEquals(4, getProfile().recent().savedPage(DOCUMENT));

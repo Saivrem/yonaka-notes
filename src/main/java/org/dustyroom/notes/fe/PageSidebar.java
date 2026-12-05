@@ -11,16 +11,13 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
-import org.dustyroom.notes.be.io.TiffReader;
-import org.dustyroom.notes.be.services.PaperRenderer;
 
 final class PageSidebar extends JPanel {
-    private static final int SIZE = 84;
     private final PageCanvas canvas;
     private final JList<Integer> pages;
     private final JButton append = new JButton("+");
     private final JLabel position;
-    private final Map<Integer, Icon> previews = new HashMap<>();
+    private final Map<Integer, PageThumbnail> previews = new HashMap<>();
     private Notebook notebook;
     private int generation;
     private boolean updating;
@@ -64,7 +61,7 @@ final class PageSidebar extends JPanel {
         JPanel column = new JPanel(new BorderLayout());
         column.add(pages, BorderLayout.NORTH);
         JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 3));
-        append.setPreferredSize(new Dimension(SIZE, 32));
+        append.setPreferredSize(new Dimension(PageThumbnail.SIZE, 32));
         footer.add(append);
         column.add(footer, BorderLayout.CENTER);
         JScrollPane strip = new JScrollPane(column);
@@ -80,7 +77,15 @@ final class PageSidebar extends JPanel {
             previews.clear();
             generation++;
         });
-        canvas.addPropertyChangeListener("ink", event -> updateActivePreview());
+        canvas.addPropertyChangeListener("ink", event -> {
+            PageThumbnail thumbnail = previews.get(notebook.currentIndex());
+            if (thumbnail != null && event.getNewValue() instanceof Rectangle dirty) {
+                thumbnail.updateInk(notebook.page(), dirty);
+                pages.repaint();
+            } else {
+                updateActivePreview();
+            }
+        });
         files.addPropertyChangeListener("enabled", event -> {
             pages.setEnabled(files.isEnabled());
             append.setEnabled(files.isEnabled());
@@ -175,8 +180,7 @@ final class PageSidebar extends JPanel {
                 if (neighbor >= 0 && neighbor < count && !previews.containsKey(neighbor)) {
                     BufferedImage ink = notebook.cachedPage(neighbor);
                     if (ink != null) {
-                        setPreview(neighbor, icon(ink, notebook.cachedBackground(neighbor), notebook.paper(neighbor),
-                                notebook.density(neighbor), ink.getWidth(), ink.getHeight()));
+                        cachePreview(neighbor, ink);
                     }
                 }
             }
@@ -188,50 +192,20 @@ final class PageSidebar extends JPanel {
     }
 
     private void updateActivePreview() {
-        setPreview(notebook.currentIndex(), icon(notebook.page(), notebook.cachedBackground(notebook.currentIndex()), notebook.paper(notebook.currentIndex()), notebook.density(notebook.currentIndex()), notebook.page().getWidth(), notebook.page().getHeight()));
+        cachePreview(notebook.currentIndex(), notebook.page());
         pages.repaint();
     }
 
-    private void setPreview(int index, Icon preview) {
+    private void cachePreview(int index, BufferedImage ink) {
+        setPreview(index, new PageThumbnail(ink, notebook.cachedBackground(index), notebook.paper(index),
+                notebook.density(index)));
+    }
+
+    private void setPreview(int index, PageThumbnail preview) {
         previews.put(index, preview);
         if (index == notebook.pageCount() - 1) {
             append.setPreferredSize(new Dimension(Math.max(44, preview.getIconWidth()), 32));
         }
-    }
-
-    private static ImageIcon icon(BufferedImage page, BufferedImage background, Paper paper, int density, int pageWidth, int pageHeight) {
-        double scale = Math.min((double) SIZE / pageWidth, (double) SIZE / pageHeight);
-        int width = Math.max(1, (int) Math.round(pageWidth * scale));
-        int height = Math.max(1, (int) Math.round(pageHeight * scale));
-        BufferedImage thumb = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = thumb.createGraphics();
-        try {
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.scale((double) width / pageWidth, (double) height / pageHeight);
-            PaperRenderer.paint(graphics, page, background, paper, pageWidth, pageHeight, density);
-        } finally {
-            graphics.dispose();
-        }
-        return new ImageIcon(thumb) {
-            private BufferedImage dark;
-            private Color lastPaper;
-
-            @Override
-            public void paintIcon(Component component, Graphics graphics, int x, int y) {
-                Color paperColor = UIManager.getColor("Notes.darkPaper");
-                if (paperColor == null) {
-                    super.paintIcon(component, graphics, x, y);
-                    return;
-                }
-                if (!paperColor.equals(lastPaper)) {
-                    dark = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-                    dark.setRGB(0, 0, width, height, thumb.getRGB(0, 0, width, height, null, 0, width), 0, width);
-                    SheetDisplay.tint(dark, paperColor);
-                    lastPaper = paperColor;
-                }
-                graphics.drawImage(dark, x, y, null);
-            }
-        };
     }
 
     private void loadVisible() {
@@ -244,7 +218,7 @@ final class PageSidebar extends JPanel {
             if (!previews.containsKey(index)) {
                 BufferedImage cached = notebook.cachedPage(index);
                 if (cached != null) {
-                    setPreview(index, icon(cached, notebook.cachedBackground(index), notebook.paper(index), notebook.density(index), cached.getWidth(), cached.getHeight()));
+                    cachePreview(index, cached);
                     pages.repaint();
                     continue;
                 }
@@ -261,10 +235,9 @@ final class PageSidebar extends JPanel {
         Paper paper = notebook.paper(index);
         int density = notebook.density(index);
         loading = true;
-        new SwingWorker<ImageIcon, Void>() {
-            protected ImageIcon doInBackground() throws Exception {
-                TiffReader.Preview preview = source.preview(SIZE);
-                return icon(preview.image(), background == null ? null : background.read(SIZE), paper, density, preview.width(), preview.height());
+        new SwingWorker<PageThumbnail, Void>() {
+            protected PageThumbnail doInBackground() throws Exception {
+                return new PageThumbnail(source.read(0), background == null ? null : background.read(0), paper, density);
             }
             protected void done() {
                 try {

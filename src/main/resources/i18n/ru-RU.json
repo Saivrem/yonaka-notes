@@ -32,8 +32,6 @@
     "home.notebookDetails": "Сведения о тетради",
     "home.close": "Закрыть",
     "home.size": "Размер файла: %.2f МиБ (%,d байт)",
-    "home.previousPages": "Предыдущие страницы",
-    "home.nextPages": "Следующие страницы",
     "cover.label": "Обложка",
     "cover.page": "Первая страница",
     "cover.indigo": "Индиго",

@@ -28,6 +28,7 @@ import javax.swing.JRootPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -163,6 +164,15 @@ class HomePanelTest {
                 button(home, "Close").doClick(0);
                 button(home, "List").doClick(0);
                 button(home, "Details · notebook.tiff").doClick(0);
+                return null;
+            });
+            long bytes = Files.size(path);
+            String fileSize = I18n.text("home.size", bytes / (1024.0 * 1024), bytes);
+            until(() -> findLabel(home, fileSize) != null);
+            edt(() -> {
+                Container inspector = findLabel(home, "Notebook details").getParent();
+                assertNotNull(findLabel(inspector, I18n.text("home.pages", 1)));
+                assertNull(findLabel(inspector, "1"));
                 EditorComponents.find(home, JTextField.class).setText("漢字");
                 button(home, "Plum").doClick(0);
                 button(home, "Save").doClick(0);

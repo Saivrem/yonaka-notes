@@ -42,6 +42,7 @@ final class PageCanvas extends JComponent {
     private final EnumMap<DrawingTool, Integer> opacities = new EnumMap<>(DrawingTool.class);
     private double previousPressure;
     private InkPen stroke;
+    private Rectangle strokeBounds;
     private BufferedImage inkSource;
     private BufferedImage inkDisplay;
     private BufferedImage paperSource;
@@ -356,7 +357,8 @@ final class PageCanvas extends JComponent {
             stroke = null;
             previous = null;
             notebook.finishGesture();
-            firePropertyChange("ink", false, true);
+            firePropertyChange("ink", null, strokeBounds);
+            strokeBounds = null;
         }
     }
 
@@ -373,6 +375,11 @@ final class PageCanvas extends JComponent {
         dirty.add(new Rectangle(next.x, next.y, 1, 1));
         int margin = (int) Math.ceil(Math.max(previousWidth, width) / 2) + 1;
         dirty.grow(margin, margin);
+        if (strokeBounds == null) {
+            strokeBounds = new Rectangle(dirty);
+        } else {
+            strokeBounds.add(dirty);
+        }
         if (inkDisplay != null && inkSource == page()) {
             updateDisplay(inkSource, inkDisplay, dirty);
         }

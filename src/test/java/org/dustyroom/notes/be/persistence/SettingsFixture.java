@@ -23,6 +23,7 @@ import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
 import static org.dustyroom.notes.be.persistence.PersistenceTestBase.*;
+import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class SettingsFixture {
@@ -42,7 +43,7 @@ final class SettingsFixture {
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
             Path file = profile.directory().resolve(entry.getKey());
             Files.createDirectories(file.getParent());
-            try (InputStream input = resource(entry.getValue())) {
+            try (InputStream input = PERSISTENCE.open(entry.getValue())) {
                 Files.copy(input, file);
             }
         }
@@ -50,7 +51,7 @@ final class SettingsFixture {
 
     private void importPreferences() throws IOException, InvalidPreferencesFormatException, BackingStoreException {
         Preferences node = profile.preferences();
-        try (InputStream input = resource("reset/preferences.xml")) {
+        try (InputStream input = PERSISTENCE.open("reset/preferences.xml")) {
             String template = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             String xml = template.formatted(node.parent().name(), node.name());
             Preferences.importPreferences(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
@@ -71,9 +72,9 @@ final class SettingsFixture {
     }
 
     void assertState(String name) throws Exception {
-        assertEquals(expected("reset/" + name + ".json", State.class), readState(), name);
+        assertEquals(PERSISTENCE.json("reset/" + name + ".json", State.class), readState(), name);
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
-            try (InputStream original = resource(entry.getValue())) {
+            try (InputStream original = PERSISTENCE.open(entry.getValue())) {
                 assertArrayEquals(original.readAllBytes(), Files.readAllBytes(profile.directory().resolve(entry.getKey())),
                         entry.getKey());
             }
@@ -81,7 +82,7 @@ final class SettingsFixture {
     }
 
     private static Map<String, String> userFiles() throws IOException {
-        return expected("reset/user-files.json", new TypeToken<Map<String, String>>() {});
+        return PERSISTENCE.json("reset/user-files.json", new TypeToken<Map<String, String>>() {});
     }
 
     private record State(NotebookPaper paper, UUID imported, Map<String, String> preferences, int page,

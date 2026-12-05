@@ -1,0 +1,7 @@
+{
+  "id": "private",
+  "name": "Private",
+  "messages": {
+    "file.new": "Edited\nline %1$s"
+  }
+}

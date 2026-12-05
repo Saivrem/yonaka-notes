@@ -20,9 +20,11 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.fe.i18n.UiText;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Isolated("Changes the application language while checking editor controls")
 class FileShortcutTest extends EditorTestBase {
     @Test
     void fileAcceleratorsStayDistinctAcrossLanguages() throws Exception {

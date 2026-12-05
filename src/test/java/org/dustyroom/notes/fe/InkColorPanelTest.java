@@ -11,9 +11,11 @@ import javax.swing.colorchooser.AbstractColorChooserPanel;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Isolated("Changes the application language while checking editor controls")
 class InkColorPanelTest extends EditorTestBase {
     @Test
     void synchronizesWheelBrightnessChannelsAndHexWithoutApplyingPartialInput() throws Exception {

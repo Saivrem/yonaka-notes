@@ -1,0 +1,4 @@
+key,expected
+page.position,"10 pages, current 3"
+file.new,New Notebook
+file.replace,Replace chapter?

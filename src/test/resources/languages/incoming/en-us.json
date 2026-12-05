@@ -1,0 +1,7 @@
+{
+  "id": "en-us",
+  "name": "Custom English",
+  "messages": {
+    "page.position": "%1$d\n%2$d"
+  }
+}

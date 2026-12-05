@@ -10,6 +10,7 @@ import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
 import static org.dustyroom.notes.be.persistence.PersistenceTestBase.*;
+import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class PaperFixture {
@@ -20,11 +21,11 @@ final class PaperFixture {
     }
 
     void assertFutureSchema(String fixture) throws SQLException, IOException {
-        assertEquals(expected(fixture + "/schema.json", Schema.class), readSchema(), fixture);
+        assertEquals(PERSISTENCE.json(fixture + "/schema.json", Schema.class), readSchema(), fixture);
     }
 
     void assertPaper(String state, UUID document) throws IOException {
-        assertEquals(expected("paper/" + state + ".json", NotebookPaper.class), profile.papers().load(document), state);
+        assertEquals(PERSISTENCE.json("paper/" + state + ".json", NotebookPaper.class), profile.papers().load(document), state);
     }
 
     void rejectNestedTransaction() throws SQLException {

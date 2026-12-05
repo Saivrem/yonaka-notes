@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class PaperStoreTest extends PersistenceTestBase {
@@ -50,7 +51,7 @@ class PaperStoreTest extends PersistenceTestBase {
 
         store.set(DOCUMENT, 0, Paper.GRID);
         paper.assertPaper("future", DOCUMENT);
-        assertEquals(expected("paper/future.json", NotebookPaper.class), store.loadLegacy(DOCUMENT));
+        assertEquals(PERSISTENCE.json("paper/future.json", NotebookPaper.class), store.loadLegacy(DOCUMENT));
         paper.assertFutureSchema(fixture);
     }
 }

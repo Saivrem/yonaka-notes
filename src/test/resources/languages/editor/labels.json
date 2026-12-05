@@ -1,0 +1,35 @@
+{
+  "en-US": {
+    "file": "File",
+    "newNotebook": "New Notebook",
+    "page": "Page",
+    "help": "Help",
+    "about": "About Yonaka Notes",
+    "undo": "Undo",
+    "eraser": "Eraser",
+    "clear": "Clear page ink",
+    "brush": "Ink brush"
+  },
+  "ru-RU": {
+    "file": "Файл",
+    "newNotebook": "Новая тетрадь",
+    "page": "Страница",
+    "help": "Справка",
+    "about": "О Yonaka Notes",
+    "undo": "Отменить",
+    "eraser": "Ластик",
+    "clear": "Очистить чернила страницы",
+    "brush": "Кисть для туши"
+  },
+  "ja-JP": {
+    "file": "ファイル",
+    "newNotebook": "新しいノート",
+    "page": "ページ",
+    "help": "ヘルプ",
+    "about": "Yonaka Notes について",
+    "undo": "元に戻す",
+    "eraser": "消しゴム",
+    "clear": "ページのインクを消去",
+    "brush": "墨筆"
+  }
+}

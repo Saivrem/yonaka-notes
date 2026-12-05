@@ -12,7 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class UnsavedNotebookTest {
+class UnsavedNotebookTest extends EditorTestBase {
     @TempDir Path directory;
     private NotebookFiles files;
     private PageCanvas page;
@@ -26,7 +26,7 @@ class UnsavedNotebookTest {
 
     private void installAndDraw() {
         JRootPane root = new JRootPane();
-        files = NotebookWindow.installEditor(root, () -> openPath, () -> savePath, message -> error = message,
+        files = installEditor(root, () -> openPath, () -> savePath, message -> error = message,
                 () -> {
                     prompts++;
                     if (repeatQuit) {

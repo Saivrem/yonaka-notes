@@ -1,0 +1,18 @@
+{
+  "paper": {
+    "defaultPaper": "RULED",
+    "overrides": {
+      "0": "DOTS"
+    }
+  },
+  "imported": "00000000-0000-0000-0000-000000000001",
+  "preferences": {
+    "theme": "Dark",
+    "language": "ja-JP",
+    "notebookFolder": "custom"
+  },
+  "page": 4,
+  "recent": [
+    "note.tif"
+  ]
+}

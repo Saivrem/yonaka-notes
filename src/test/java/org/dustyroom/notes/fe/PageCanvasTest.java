@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import static java.awt.event.MouseEvent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-class PageCanvasTest {
+class PageCanvasTest extends EditorTestBase {
     @Test
     void mapsDoubleWidthPaperAndConnectsSparseEventsThroughRelease() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -76,7 +76,7 @@ class PageCanvasTest {
     void widthControlAffectsSubsequentStrokesOnly() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
             JSlider width = EditorComponents.find(root, JSlider.class);

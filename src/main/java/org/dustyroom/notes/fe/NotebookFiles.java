@@ -13,6 +13,7 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import java.nio.file.Files;
@@ -53,7 +54,8 @@ final class NotebookFiles extends JMenu {
             Thread.ofPlatform().daemon().name("notebook-cleanup").factory());
     private boolean handlingCommand;
     private final Deque<Path> requestedFiles = new ArrayDeque<>();
-    private final PaperStore papers = PaperStore.local();
+    final NotebookProfile profile;
+    final PaperStore papers;
     private Path currentPath;
     private HomePanel home;
     private boolean onHome;
@@ -133,10 +135,12 @@ final class NotebookFiles extends JMenu {
     }
 
 
-    NotebookFiles(PageCanvas page, RecentNotebooks recent, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
+    NotebookFiles(PageCanvas page, NotebookProfile profile, RecentNotebooks recent, Supplier<Path> chooseOpen, Supplier<Path> chooseSave, Consumer<String> showError,
                   Supplier<Decision> confirm, Runnable quit) {
         UiText.text(this, "menu.file");
         this.page = page;
+        this.profile = profile;
+        this.papers = profile.papers();
         this.recent = recent;
         this.chooseSave = chooseSave;
         this.showError = showError;
@@ -529,7 +533,7 @@ final class NotebookFiles extends JMenu {
     private void save(Path current, Runnable afterSave, boolean copy) {
         if (current == null && chooseSave == null) {
             run("file.save", null, () -> {
-                Path folder = NotebookFolder.selected();
+                Path folder = NotebookFolder.selected(profile.preferences());
                 try {
                     Files.createDirectories(folder);
                     return folder;

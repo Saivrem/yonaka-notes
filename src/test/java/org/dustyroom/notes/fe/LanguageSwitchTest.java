@@ -8,12 +8,12 @@ import org.dustyroom.notes.fe.i18n.UiText;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-class LanguageSwitchTest {
+class LanguageSwitchTest extends EditorTestBase {
     @Test
     void switchesOpenNotebookLabelsWhileKeepingUnsavedInk() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             Notebook notebook = canvas.notebook();
             Point point = new Point(10, 10);

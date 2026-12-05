@@ -192,7 +192,7 @@ public final class RecentNotebooks {
             return recent;
         }
         recent.forEach(entry -> known.add(entry.path()));
-        NotebookDraft draft = new NotebookDraft(PaperStore.localDatabase().getParent());
+        NotebookDraft draft = new NotebookDraft(database.getParent());
         List<Entry> result = new ArrayList<>(recent);
         try (Stream<Path> children = Files.list(folder)) {
             List<Path> candidates = children

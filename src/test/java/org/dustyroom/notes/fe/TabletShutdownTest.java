@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
-class TabletShutdownTest {
+class TabletShutdownTest extends EditorTestBase {
     @Test
     void cancelledQuitKeepsListenerAndConfirmedQuitDetachesBeforeDisposal() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
@@ -23,7 +23,7 @@ class TabletShutdownTest {
         AtomicReference<NotebookFiles.Decision> decision = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         SwingUtilities.invokeAndWait(() -> {
             JFrame frame = new JFrame();
-            NotebookFiles files = NotebookWindow.installEditor(frame.getRootPane(), () -> null, () -> null,
+            NotebookFiles files = installEditor(frame.getRootPane(), () -> null, () -> null,
                     message -> fail(message), decision::get, () -> {
                         detached.set(Arrays.stream(frame.getWindowListeners()).noneMatch(TabletInput.class::isInstance)
                                 && Arrays.stream(frame.getWindowFocusListeners()).noneMatch(TabletInput.class::isInstance));

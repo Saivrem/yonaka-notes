@@ -23,12 +23,12 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class FileShortcutTest {
+class FileShortcutTest extends EditorTestBase {
     @Test
     void fileAcceleratorsStayDistinctAcrossLanguages() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             JMenu file = root.getJMenuBar().getMenu(0);
             int mask = GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
                     : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
@@ -71,7 +71,7 @@ class FileShortcutTest {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
             AtomicInteger prompts = new AtomicInteger();
-            NotebookFiles files = NotebookWindow.installEditor(root, () -> null, () -> null, message -> fail(message),
+            NotebookFiles files = installEditor(root, () -> null, () -> null, message -> fail(message),
                     () -> {
                         prompts.incrementAndGet();
                         return NotebookFiles.Decision.CANCEL;

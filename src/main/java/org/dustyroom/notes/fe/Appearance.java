@@ -9,6 +9,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.i18n.TranslationFiles;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.be.persistence.PaperStore;
+import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.fe.i18n.UiText;
 import org.dustyroom.notes.fe.settings.TranslationPanel;
 import java.io.IOException;
@@ -29,6 +30,7 @@ import javax.swing.*;
 
 public final class Appearance {
     enum Mode { System, Light, Dark }
+    final NotebookProfile profile;
     private final Preferences settings;
     private final BooleanSupplier detectSystemDark;
     private final EnumMap<Mode, JRadioButtonMenuItem> choices = new EnumMap<>(Mode.class);
@@ -40,11 +42,16 @@ public final class Appearance {
             Thread.ofPlatform().daemon().name("system-appearance").factory());
 
     public Appearance() {
-        this(Preferences.userNodeForPackage(Appearance.class), Appearance::systemDark);
+        this(localProfile(), Appearance::systemDark);
     }
 
-    Appearance(Preferences settings, BooleanSupplier detectSystemDark) {
-        this.settings = settings;
+    private static NotebookProfile localProfile() {
+        return new NotebookProfile(PaperStore.localDatabase(), Preferences.userNodeForPackage(Appearance.class));
+    }
+
+    Appearance(NotebookProfile profile, BooleanSupplier detectSystemDark) {
+        this.profile = profile;
+        this.settings = profile.preferences();
         this.detectSystemDark = detectSystemDark;
         mode = Mode.valueOf(settings.get("theme", Mode.System.name()));
     }
@@ -128,17 +135,14 @@ public final class Appearance {
         return false;
     }
 
-    private static Path profile() {
-        return PaperStore.localDatabase().getParent();
-    }
-
     public static void loadLanguage() {
-        String selected = Preferences.userNodeForPackage(Appearance.class).get("language", "en-US");
-        I18n.loadProfile(new TranslationFiles(profile()).load(), selected);
+        NotebookProfile profile = localProfile();
+        String selected = profile.preferences().get("language", "en-US");
+        I18n.loadProfile(new TranslationFiles(profile.directory()).load(), selected);
     }
 
     void clearLocalSettings() throws IOException, BackingStoreException {
-        LocalSettings.reset(PaperStore.localDatabase(), settings);
+        LocalSettings.reset(profile.database(), settings);
     }
 
     void applyDefaults() {
@@ -217,7 +221,7 @@ public final class Appearance {
         CardLayout layout = new CardLayout();
         JPanel pages = new JPanel(layout);
         pages.add(appearancePage, sections[0]);
-        pages.add(new TranslationPanel(profile(), languages), sections[1]);
+        pages.add(new TranslationPanel(profile.directory(), languages), sections[1]);
         pages.add(notebooks, sections[2]);
         JList<String> sidebar = new JList<>(sections);
         sidebar.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);

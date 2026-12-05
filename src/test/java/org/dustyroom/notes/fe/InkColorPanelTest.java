@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class InkColorPanelTest {
+class InkColorPanelTest extends EditorTestBase {
     @Test
     void synchronizesWheelBrightnessChannelsAndHexWithoutApplyingPartialInput() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -65,7 +65,7 @@ class InkColorPanelTest {
     void swatchBetweenWidthAndClearTracksTheToolMenuAndLanguage() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             WidthSlider width = EditorComponents.find(root, WidthSlider.class);
             Container tools = width.getParent();
             int index = tools.getComponentZOrder(width);

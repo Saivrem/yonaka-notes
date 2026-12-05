@@ -8,6 +8,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
+import org.dustyroom.notes.be.models.Paper;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JRootPane;
@@ -24,7 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class NotebookWindowTest {
+class NotebookWindowTest extends EditorTestBase {
     @Test
     void aboutIncludesTheAuthorLicenseAndBuildVersion() {
         String about = NotebookWindow.aboutText();
@@ -55,7 +56,7 @@ class NotebookWindowTest {
     void newNotebookMenuReplacesTheDisplayedPage() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             BufferedImage first = currentPage(root);
             first.setRGB(0, 0, Color.BLACK.getRGB());
 
@@ -79,17 +80,18 @@ class NotebookWindowTest {
     @Test
     void openMenuLoadsAPageAndKeepsItAfterFailureOrCancellation(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("selected.TIF");
-        ImageIO.write(RasterImages.filled(7, 3, Color.GREEN), "TIFF", file.toFile());
+        installLegacyNotebook(file, Paper.RULED);
         AtomicReference<Path> selection = new AtomicReference<>(file);
         AtomicReference<String> error = new AtomicReference<>();
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, selection::get, () -> null, error::set,
+        SwingUtilities.invokeAndWait(() -> installEditor(root, selection::get, () -> null, error::set,
                     () -> NotebookFiles.Decision.CANCEL, () -> fail("Unexpected quit")));
 
         clickAndWait(root, 1, "Open…");
         AtomicReference<BufferedImage> loaded = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             loaded.set(currentPage(root));
+            assertEquals(Paper.RULED, EditorComponents.find(root, PageCanvas.class).notebook().defaultPaper());
             assertEquals(7, loaded.get().getWidth());
             assertEquals(3, loaded.get().getHeight());
             assertEquals(Color.GREEN.getRGB(), loaded.get().getRGB(6, 2));
@@ -118,7 +120,7 @@ class NotebookWindowTest {
         JRootPane root = new JRootPane();
         try (NotebookDraft draft = new NotebookDraft(directory)) {
             SwingUtilities.invokeAndWait(() -> {
-                NotebookFiles files = NotebookWindow.installEditor(root, () -> fail("Unexpected chooser"),
+                NotebookFiles files = installEditor(root, () -> fail("Unexpected chooser"),
                         () -> null, message -> fail(message), () -> NotebookFiles.Decision.CANCEL, () -> {});
                 files.addPropertyChangeListener("documentOpened", event -> {
                     assertEquals(path, ((NotebookFiles.Document) event.getNewValue()).path());
@@ -142,7 +144,7 @@ class NotebookWindowTest {
         AtomicReference<String> error = new AtomicReference<>();
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            NotebookWindow.installEditor(root, () -> second, selection::get, error::set,
+            installEditor(root, () -> second, selection::get, error::set,
                     () -> NotebookFiles.Decision.CANCEL, () -> fail("Unexpected quit"));
             currentPage(root).setRGB(5, 7, Color.BLACK.getRGB());
         });
@@ -175,7 +177,7 @@ class NotebookWindowTest {
         RecentNotebooks unavailable = new RecentNotebooks(directory);
         AtomicReference<String> warning = new AtomicReference<>();
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, new Appearance(), unavailable,
+        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root, appearance(), unavailable,
                 () -> file, () -> file, warning::set, () -> NotebookFiles.Decision.CANCEL, () -> {}));
 
         clickAndWait(root, 2, "Save");

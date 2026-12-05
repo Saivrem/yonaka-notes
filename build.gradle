@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.38.2'
+version = '0.38.3'
 
 tasks.register('printVersion') {
     doLast { println project.version }
@@ -60,7 +60,6 @@ test {
     inputs.file('packaging/branding/yonaka-notes.icns')
     useJUnitPlatform()
     jvmArgs "--enable-native-access=ALL-UNNAMED"
-    systemProperty 'yonaka.notes.database', layout.buildDirectory.file("test-settings/paper.sqlite3").get().asFile.absolutePath
 }
 
 // Discover shipped translations during the build, including in the packaged JAR.

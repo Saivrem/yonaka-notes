@@ -6,7 +6,6 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
-import org.dustyroom.notes.be.persistence.PaperStore;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +18,7 @@ import org.dustyroom.notes.fe.i18n.UiText;
 
 final class PaperPicker extends JButton {
     PaperPicker(PageCanvas page, NotebookFiles files) {
-        this(page, files, new BackgroundLibrary(PaperStore.localDatabase().resolveSibling("backgrounds")));
+        this(page, files, new BackgroundLibrary(files.profile.directory().resolve("backgrounds")));
     }
 
     PaperPicker(PageCanvas page, NotebookFiles files, BackgroundLibrary library) {

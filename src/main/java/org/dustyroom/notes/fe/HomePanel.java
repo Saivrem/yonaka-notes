@@ -23,7 +23,6 @@ import org.dustyroom.notes.be.io.TiffInfoWriter;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.models.NotebookCover;
-import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.RecentNotebooks.Entry;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -281,7 +280,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         }
         busy(() -> {
             if (fromDisk) {
-                store.delete(entry, PaperStore.local());
+                store.delete(entry, files.papers);
             } else {
                 store.hide(entry);
             }

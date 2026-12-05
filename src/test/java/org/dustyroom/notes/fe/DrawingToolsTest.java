@@ -15,12 +15,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class DrawingToolsTest {
+class DrawingToolsTest extends EditorTestBase {
     @Test
     void brushPreservesPressureEndingsThroughUndoAndTiff(@TempDir Path directory) throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
             InkColorControlsTest.button(root, "Ink brush").doClick();
@@ -62,7 +62,7 @@ class DrawingToolsTest {
     void highlightsWritingAndUndoesEachToolIndependently(@TempDir Path directory) throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
             Point center = new Point(40, 40);

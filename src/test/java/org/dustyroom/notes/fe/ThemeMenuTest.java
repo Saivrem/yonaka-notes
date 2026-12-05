@@ -3,7 +3,7 @@ package org.dustyroom.notes.fe;
 import java.beans.PropertyChangeListener;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import org.dustyroom.notes.support.MemoryPreferences;
+import java.util.prefs.Preferences;
 import javax.swing.JMenu;
 import javax.swing.JRootPane;
 import javax.swing.LookAndFeel;
@@ -14,12 +14,12 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ThemeMenuTest {
+class ThemeMenuTest extends EditorTestBase {
     @Test
     void menuAppliesFixedThemesAndRestoresTheSavedMode() throws Exception {
-        MemoryPreferences preferences = new MemoryPreferences();
+        Preferences preferences = profile.preferences();
         LookAndFeel original = UIManager.getLookAndFeel();
-        Appearance appearance = new Appearance(preferences, () -> false);
+        Appearance appearance = new Appearance(profile, () -> false);
         try {
             SwingUtilities.invokeAndWait(() -> {
                 JRootPane root = new JRootPane();
@@ -38,7 +38,7 @@ class ThemeMenuTest {
                 assertNull(UIManager.getColor("Notes.darkPaper"));
                 assertEquals("Light", preferences.get("theme", ""));
 
-                Appearance restarted = new Appearance(preferences, () -> true);
+                Appearance restarted = new Appearance(profile, () -> true);
                 try {
                     assertTrue(restarted.themeMenu().getItem(1).isSelected());
                 } finally {
@@ -53,12 +53,12 @@ class ThemeMenuTest {
 
     @Test
     void systemSelectionQueriesDesktopImmediatelyOutsideTheEventThread() throws Exception {
-        MemoryPreferences preferences = new MemoryPreferences();
+        Preferences preferences = profile.preferences();
         preferences.put("theme", "Light");
         CountDownLatch detected = new CountDownLatch(1);
         CountDownLatch applied = new CountDownLatch(1);
         LookAndFeel original = UIManager.getLookAndFeel();
-        Appearance appearance = new Appearance(preferences, () -> {
+        Appearance appearance = new Appearance(profile, () -> {
             if (!SwingUtilities.isEventDispatchThread()) {
                 detected.countDown();
             }

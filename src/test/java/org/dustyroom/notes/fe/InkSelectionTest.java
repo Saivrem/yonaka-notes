@@ -9,12 +9,12 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class InkSelectionTest {
+class InkSelectionTest extends EditorTestBase {
     @Test
     void toolbarSelectionPreviewsCancelsAndCommitsThroughCanvas() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
             for (int y = 30; y < 40; y++) {

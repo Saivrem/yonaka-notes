@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class EditorControlsTest {
+class EditorControlsTest extends EditorTestBase {
     @Test
     void exportsTemplateAfterCheckingTheDestination(@TempDir Path directory) throws Exception {
         Path target = NotebookFiles.withExtension(directory.resolve("practice"), "png");
@@ -37,7 +37,7 @@ class EditorControlsTest {
         assertEquals(tiff, NotebookFiles.withExtension(tiff, "tif", "tiff"));
         CountDownLatch exported = new CountDownLatch(2);
         SwingUtilities.invokeAndWait(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(new JRootPane());
+            NotebookFiles files = installEditor(new JRootPane());
             files.addPropertyChangeListener("enabled", event -> {
                 if (files.isEnabled()) {
                     exported.countDown();
@@ -54,7 +54,7 @@ class EditorControlsTest {
     void historyAndZoomMatchTheToolButtonHeight() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
             for (String name : List.of("Undo", "Redo")) {
                 AbstractButton button = InkColorControlsTest.button(toolbar, name);
@@ -71,7 +71,7 @@ class EditorControlsTest {
     @Test
     void paperMenuAndToolbarFollowTheActiveSheet() throws Exception {
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        SwingUtilities.invokeAndWait(() -> installEditor(root));
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         NotebookFiles files = (NotebookFiles) root.getJMenuBar().getMenu(0);
@@ -112,7 +112,7 @@ class EditorControlsTest {
         JRootPane root = new JRootPane();
         CountDownLatch loaded = new CountDownLatch(1);
         SwingUtilities.invokeAndWait(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root);
+            NotebookFiles files = installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             PaperPicker picker = new PaperPicker(page, files, library);
             JMenu user = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "My backgrounds");
@@ -148,7 +148,7 @@ class EditorControlsTest {
     @Test
     void worksheetPickerAppliesKanaAsUndoableImagePaper() throws Exception {
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        SwingUtilities.invokeAndWait(() -> installEditor(root));
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
         JMenu worksheets = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
@@ -166,7 +166,7 @@ class EditorControlsTest {
     @Test
     void paperTemplatesCanBeAppliedFromEitherMenuAndSavedWithInk(@TempDir Path directory) throws Exception {
         JRootPane root = new JRootPane();
-        SwingUtilities.invokeAndWait(() -> NotebookWindow.installEditor(root));
+        SwingUtilities.invokeAndWait(() -> installEditor(root));
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
         JMenu toolbar = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");

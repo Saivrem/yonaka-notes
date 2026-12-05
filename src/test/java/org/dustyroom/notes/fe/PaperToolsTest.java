@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class PaperToolsTest {
+class PaperToolsTest extends EditorTestBase {
     @Test
     void toolbarPersistsPaperAndEraserRevealsTheUnchangedPattern() throws Exception {
         JRootPane root = new JRootPane();
@@ -21,7 +21,7 @@ class PaperToolsTest {
             CountDownLatch changed = new CountDownLatch(1);
             SwingUtilities.invokeAndWait(() -> {
                 if (root.getJMenuBar() == null) {
-                    NotebookWindow.installEditor(root);
+                    installEditor(root);
                 }
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.setSize(canvas.getPreferredSize());
@@ -56,7 +56,7 @@ class PaperToolsTest {
     void allSizesTaperPenAndEraserAcrossOneGesture() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
             canvas.setSize(canvas.getPreferredSize());
             JSlider size = EditorComponents.find(root, JSlider.class);

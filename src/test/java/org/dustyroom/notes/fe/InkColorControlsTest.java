@@ -9,12 +9,12 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class InkColorControlsTest {
+class InkColorControlsTest extends EditorTestBase {
     @Test
     void toolbarSettingsApplyAtPenDownAndSurviveErasing() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
             assertEquals(100, page.opacity());

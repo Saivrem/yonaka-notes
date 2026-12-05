@@ -12,12 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
-class ClearPageTest {
+class ClearPageTest extends EditorTestBase {
     @Test
     void clearsOnlyCurrentInkAndRoundTripsWithPaper(@TempDir Path directory) throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             Notebook book = page.notebook();
             AbstractButton clear = InkColorControlsTest.button(root, "Clear page ink");

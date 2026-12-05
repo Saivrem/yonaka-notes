@@ -15,12 +15,12 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class InkHistoryMenuTest {
+class InkHistoryMenuTest extends EditorTestBase {
     @Test
     void menuUndoesAWholePressureGestureAndRestoresAnErasedTap() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root);
+            installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
             JMenu edit = root.getJMenuBar().getMenu(1);
@@ -67,7 +67,7 @@ class InkHistoryMenuTest {
             JRootPane root = new JRootPane();
             CountDownLatch ready = new CountDownLatch(1);
             SwingUtilities.invokeAndWait(() -> {
-                NotebookFiles files = NotebookWindow.installEditor(root);
+                NotebookFiles files = installEditor(root);
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.showNotebook(book);
                 files.addPropertyChangeListener("enabled", event -> {

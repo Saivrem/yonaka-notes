@@ -35,12 +35,12 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.dustyroom.notes.fe.InkColorControlsTest.button;
 import static org.junit.jupiter.api.Assertions.*;
 
-class HomePanelTest {
+class HomePanelTest extends EditorTestBase {
     @Test
     void mottoSitsBelowTheTitleAtTheSameLeadingEdge(@TempDir Path directory) throws Exception {
         edt(() -> {
             JRootPane root = new JRootPane();
-            NotebookFiles files = NotebookWindow.installEditor(root);
+            NotebookFiles files = installEditor(root);
             try (HomePanel home = new HomePanel(files, new RecentNotebooks(directory.resolve("home.db")),
                     () -> directory, message -> fail(message))) {
                 home.setSize(960, 720);
@@ -83,7 +83,7 @@ class HomePanelTest {
         AtomicReference<NotebookFiles.Decision> answer = new AtomicReference<>(NotebookFiles.Decision.CANCEL);
         JRootPane root = new JRootPane();
         HomePanel home = edt(() -> {
-            NotebookFiles files = NotebookWindow.installEditor(root, new Appearance(),
+            NotebookFiles files = NotebookWindow.installEditor(root, appearance(),
                     new RecentNotebooks(directory.resolve("home.db")), () -> {
                 openRequests.incrementAndGet();
                 return null;

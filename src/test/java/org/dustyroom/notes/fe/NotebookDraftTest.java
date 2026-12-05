@@ -24,7 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class NotebookDraftTest {
+class NotebookDraftTest extends EditorTestBase {
     @TempDir Path directory;
     private NotebookFiles files;
     private PageCanvas page;
@@ -53,7 +53,7 @@ class NotebookDraftTest {
     private void install() throws Exception {
         edt(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root, () -> null, () -> {
+            files = installEditor(root, () -> null, () -> {
                 saveDialogs++;
                 return directory.resolve("saved.tif");
             },

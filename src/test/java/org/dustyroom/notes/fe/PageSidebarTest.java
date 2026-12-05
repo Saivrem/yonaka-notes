@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class PageSidebarTest {
+class PageSidebarTest extends EditorTestBase {
     private PageCanvas canvas;
     private JList<?> list;
     private JButton append;
@@ -49,7 +49,7 @@ class PageSidebarTest {
                 ink.dispose();
             }
             SwingUtilities.invokeAndWait(() -> {
-                files = NotebookWindow.installEditor(root);
+                files = installEditor(root);
                 canvas = EditorComponents.find(root, PageCanvas.class);
                 list = EditorComponents.find(root, JList.class);
                 canvas.showNotebook(book);
@@ -121,7 +121,7 @@ class PageSidebarTest {
 
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root, source::get, destination::get, error::set,
+            files = installEditor(root, source::get, destination::get, error::set,
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
@@ -214,7 +214,7 @@ class PageSidebarTest {
     void trashTargetsItsThumbnailAndMenuTargetsTheActiveSheet() throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            files = NotebookWindow.installEditor(root);
+            files = installEditor(root);
             canvas = EditorComponents.find(root, PageCanvas.class);
             list = EditorComponents.find(root, JList.class);
             assertFalse(deleteItem(root).isEnabled());
@@ -293,7 +293,7 @@ class PageSidebarTest {
     void applyButtonChangesExistingAndFutureSheetsWhileAllowingIndividualOverrides() throws Exception {
         JRootPane root = new JRootPane();
         SwingUtilities.invokeAndWait(() -> {
-            files = NotebookWindow.installEditor(root);
+            files = installEditor(root);
             canvas = EditorComponents.find(root, PageCanvas.class);
         });
         navigate(files::appendPage);
@@ -321,7 +321,7 @@ class PageSidebarTest {
         JRootPane root = new JRootPane();
         java.util.List<String> errors = new java.util.ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
-            files = NotebookWindow.installEditor(root, () -> null, () -> target, errors::add,
+            files = installEditor(root, () -> null, () -> target, errors::add,
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
             files.appendImage(null);
@@ -371,7 +371,7 @@ class PageSidebarTest {
     void appendsCurrentPaperOverrideAndKeepsTheNotebookDefault() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root);
+            files = installEditor(root);
             canvas = EditorComponents.find(root, PageCanvas.class);
         });
         navigate(() -> files.changePaper(Paper.DOTS));
@@ -389,7 +389,7 @@ class PageSidebarTest {
     void sizedSheetBecomesActiveAndPlusInheritsItsPrintSize() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JRootPane root = new JRootPane();
-            files = NotebookWindow.installEditor(root);
+            files = installEditor(root);
             canvas = EditorComponents.find(root, PageCanvas.class);
             files.appendSizedPage(null);
             assertEquals(1, canvas.notebook().pageCount());

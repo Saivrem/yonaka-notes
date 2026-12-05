@@ -12,8 +12,8 @@ final class NotebookFolder {
     private NotebookFolder() {
     }
 
-    static Path selected() {
-        String path = Preferences.userNodeForPackage(Appearance.class).get("notebookFolder", "");
+    static Path selected(Preferences settings) {
+        String path = settings.get("notebookFolder", "");
         return path.isEmpty() ? defaultFolder() : Path.of(path);
     }
 

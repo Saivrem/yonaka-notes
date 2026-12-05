@@ -1,0 +1,56 @@
+{
+  "surface": "editor",
+  "gestures": {
+    "select": [
+      {"event":"down","x":10,"y":10,"pressure":1},
+      {"event":"stroke","x":25,"y":25,"pressure":1},
+      {"event":"up","x":25,"y":25}
+    ],
+    "preview": [
+      {"event":"down","x":17,"y":17,"pressure":1},
+      {"event":"stroke","x":37,"y":17,"pressure":1}
+    ],
+    "release": [
+      {"event":"up","x":37,"y":17}
+    ],
+    "move": [
+      {"event":"down","x":17,"y":17,"pressure":1},
+      {"event":"stroke","x":37,"y":17,"pressure":1},
+      {"event":"up","x":37,"y":17}
+    ]
+  },
+  "pixels": {
+    "source": {
+      "colors": [
+        {"x":34,"y":34,"argb":"ffff0000"}
+      ],
+      "samples": []
+    },
+    "preview": {
+      "colors": [
+        {"x":17,"y":17,"argb":"ffffffff"},
+        {"x":37,"y":17,"argb":"ffff0000"}
+      ],
+      "samples": []
+    },
+    "cancelled": {
+      "colors": [
+        {"x":17,"y":17,"argb":"ffff0000"}
+      ],
+      "samples": []
+    },
+    "moved": {
+      "colors": [
+        {"x":74,"y":34,"argb":"ffff0000"}
+      ],
+      "samples": []
+    },
+    "undone": {
+      "colors": [
+        {"x":34,"y":34,"argb":"ffff0000"},
+        {"x":74,"y":34,"argb":"00000000"}
+      ],
+      "samples": []
+    }
+  }
+}

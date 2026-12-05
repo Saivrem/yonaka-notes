@@ -1,0 +1,24 @@
+{
+  "width": 10,
+  "height": 10,
+  "placements": {
+    "faded": {
+      "x": 3,
+      "y": 1,
+      "scale": 100,
+      "opacity": 50
+    }
+  },
+  "samples": {
+    "outside": {
+      "x": 2,
+      "y": 1,
+      "argb": -1
+    },
+    "fitted": {
+      "x": 0,
+      "y": 0,
+      "argb": -16776961
+    }
+  }
+}

@@ -1,110 +1,74 @@
 package org.dustyroom.notes.be.models;
 
-import java.awt.Color;
-import java.awt.Rectangle;
-import java.awt.image.BufferedImage;
-import java.nio.file.Path;
-import org.dustyroom.notes.be.io.TiffReader;
-import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.support.page.PageFixture;
+import org.dustyroom.notes.support.page.PageTestBase;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-class MoveInkTest {
+class MoveInkTest extends PageTestBase {
     @Test
-    void overlapBlendsWithoutTouchingPaperAndClippingIsOneEdit(@TempDir Path directory) throws Exception {
-        BufferedImage ink = new BufferedImage(10, 5, BufferedImage.TYPE_INT_ARGB);
-        ink.setRGB(1, 2, Color.RED.getRGB());
-        ink.setRGB(2, 2, 0x800000ff);
-        ink.setRGB(4, 2, Color.RED.getRGB());
-        ink.setRGB(5, 2, Color.GREEN.getRGB());
-        try (Notebook notebook = new Notebook(ink)) {
-            BufferedImage paper = new BufferedImage(10, 5, BufferedImage.TYPE_INT_RGB);
-            paper.setRGB(1, 2, Color.WHITE.getRGB());
-            notebook.setImagePaper(paper);
-            Path file = directory.resolve("move.tif");
-            NotebookDocuments.save(notebook, file, true);
-            int[] original = pixels(notebook.getPage());
-            notebook.moveInk(new Rectangle(1, 2, 3, 1), 2, 0);
-            assertEquals(0, ink.getRGB(1, 2));
-            assertEquals(Color.RED.getRGB(), ink.getRGB(3, 2));
-            assertEquals(0xff7f0080, ink.getRGB(4, 2));
-            assertEquals(Color.GREEN.getRGB(), ink.getRGB(5, 2));
-            assertEquals(Color.WHITE.getRGB(), paper.getRGB(1, 2));
-            int[] moved = pixels(ink);
-            notebook.undo();
-            assertArrayEquals(original, pixels(ink));
-            assertFalse(notebook.isModified());
-            notebook.redo();
-            assertArrayEquals(moved, pixels(ink));
-            notebook.moveInk(new Rectangle(3, 2, 3, 1), 6, 0);
-            assertEquals(Color.RED.getRGB(), ink.getRGB(9, 2));
-            assertEquals(0, ink.getRGB(4, 2));
-            notebook.undo();
-            assertArrayEquals(moved, pixels(ink));
-            notebook.redo();
-            NotebookDocuments.save(notebook, file, false);
-            try (Notebook reopened = TiffReader.open(file)) {
-                assertArrayEquals(pixels(ink), pixels(reopened.getPage()));
-                assertEquals(Color.WHITE.getRGB(), reopened.readBackground(0).getRGB(1, 2));
-            }
-        }
+    void overlapBlendsWithoutTouchingPaperAndClippingIsOneEdit() throws Exception {
+        PageFixture pages = pages("move/overlap");
+        Notebook book = pages.getBook();
+        book.setImagePaper(PageFixture.PAGES.image("move/paper.png"));
+        pages.save("move", true);
+
+        pages.move("overlap");
+        pages.assertPage("move/overlap.png");
+        pages.assertImage("move/paper.png", book.readBackground(0));
+        book.undo();
+        pages.assertPage("move/before.png");
+        assertFalse(book.isModified());
+        book.redo();
+        pages.assertPage("move/overlap.png");
+
+        pages.move("clip");
+        pages.assertPage("move/clipped.png");
+        book.undo();
+        pages.assertPage("move/overlap.png");
+        book.redo();
+        pages.save("move", false);
+        pages.reopen("move");
+        pages.assertPage("move/clipped.png");
+        pages.assertImage("move/paper.png", pages.getBook().readBackground(0));
     }
 
     @Test
     void restoresOpaqueSixteenBitInkInOneStep() throws Exception {
-        BufferedImage gray = new BufferedImage(5, 3, BufferedImage.TYPE_USHORT_GRAY);
-        gray.getRaster().setSample(1, 1, 0, 12345);
-        try (Notebook notebook = new Notebook(gray)) {
-            notebook.moveInk(new Rectangle(1, 1, 1, 1), 2, 0);
-            assertEquals(0, notebook.getPage().getRaster().getSample(1, 1, 1));
-            assertEquals(12345, notebook.getPage().getRaster().getSample(3, 1, 0));
-            notebook.undo();
-            assertEquals(12345, notebook.getPage().getRaster().getSample(1, 1, 0));
-            assertEquals(65535, notebook.getPage().getRaster().getSample(1, 1, 1));
-            assertFalse(notebook.canUndo());
-        }
+        PageFixture pages = pages("move/gray");
+        pages.move("right");
+        pages.assertPixel("transparent");
+        pages.assertPixel("moved");
+        pages.getBook().undo();
+        pages.assertPixel("restored");
+        pages.assertPixel("opaque");
+        pages.assertHistory("restored");
     }
 
     @Test
     void ignoresEmptyAndStationarySelectionsAndRestoresFullyClippedInk() throws Exception {
-        try (Notebook notebook = Notebook.blank(10, 10)) {
-            Rectangle source = new Rectangle(2, 2, 4, 4);
-            notebook.moveInk(source, 4, 0);
-            notebook.getPage().setRGB(2, 2, Color.BLUE.getRGB());
-            notebook.moveInk(source, 0, 0);
-            assertFalse(notebook.isModified());
-            notebook.moveInk(source, -20, -20);
-            assertEquals(0, notebook.getPage().getRGB(2, 2));
-            notebook.undo();
-            assertEquals(Color.BLUE.getRGB(), notebook.getPage().getRGB(2, 2));
-            assertFalse(notebook.isModified());
-        }
+        PageFixture pages = pages("move/empty");
+        pages.move("empty");
+        pages.placePixel("blue");
+        pages.move("stationary");
+        pages.assertHistory("initial");
+        pages.move("outside");
+        pages.assertPixel("clear");
+        pages.getBook().undo();
+        pages.assertPixel("blue");
+        pages.assertHistory("restored");
     }
 
     @Test
     void largeMoveCanStillBeUndoneAndRedone() throws Exception {
-        BufferedImage image = new BufferedImage(2048, 2080, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D graphics = image.createGraphics();
-        try {
-            graphics.setColor(Color.BLUE);
-            graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
-        } finally {
-            graphics.dispose();
-        }
-        try (Notebook notebook = new Notebook(image)) {
-            notebook.moveInk(image.getRaster().getBounds(), 0, -image.getHeight());
-            assertEquals(0, image.getRGB(2047, 2079));
-            notebook.undo();
-            assertEquals(Color.BLUE.getRGB(), image.getRGB(2047, 2079));
-            assertFalse(notebook.isModified());
-            notebook.redo();
-            assertEquals(0, image.getRGB(0, 0));
-        }
-    }
-
-    private static int[] pixels(BufferedImage image) {
-        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+        PageFixture pages = pages("move/large");
+        pages.move("outside");
+        pages.assertPixel("clear");
+        pages.getBook().undo();
+        pages.assertPixel("restored");
+        pages.assertHistory("restored");
+        pages.getBook().redo();
+        pages.assertPixel("origin");
     }
 }

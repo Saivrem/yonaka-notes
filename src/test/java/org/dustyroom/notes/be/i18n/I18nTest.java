@@ -14,10 +14,6 @@ import static org.dustyroom.notes.support.languages.CatalogChecks.parseCatalog;
 import static org.junit.jupiter.api.Assertions.*;
 
 class I18nTest extends CatalogTestBase {
-    static List<String> shippedLanguages() throws IOException {
-        return ShippedCatalogs.index();
-    }
-
     @Test
     void includesRequiredTranslations() {
         List<String> installed = I18n.languages()
@@ -28,7 +24,7 @@ class I18nTest extends CatalogTestBase {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("shippedLanguages")
+    @MethodSource("org.dustyroom.notes.support.languages.ShippedCatalogs#index")
     void shippedLanguagesHaveCompleteCompatibleMessages(String filename) throws IOException {
         Language bundled = ShippedCatalogs.read(filename);
         I18n.select(bundled.getId());

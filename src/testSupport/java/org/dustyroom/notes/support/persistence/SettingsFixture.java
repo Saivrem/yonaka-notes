@@ -1,9 +1,7 @@
 package org.dustyroom.notes.support.persistence;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -15,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.prefs.BackingStoreException;
-import java.util.prefs.InvalidPreferencesFormatException;
 import java.util.prefs.Preferences;
 import org.dustyroom.notes.be.persistence.LocalSettings;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
@@ -88,7 +85,7 @@ public final class SettingsFixture {
     }
 
     private void installUserSettings() throws Exception {
-        importPreferences();
+        ProfilePreferences.load(profile.getPreferences(), "persistence/reset/preferences.xml");
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
             Path file = profile.getDirectory().resolve(entry.getKey());
             Files.createDirectories(file.getParent());
@@ -96,16 +93,6 @@ public final class SettingsFixture {
                 Files.copy(input, file);
             }
         }
-    }
-
-    private void importPreferences() throws IOException, InvalidPreferencesFormatException, BackingStoreException {
-        Preferences node = profile.getPreferences();
-        try (InputStream input = PERSISTENCE.open("reset/preferences.xml")) {
-            String template = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            String xml = template.formatted(node.parent().name(), node.name());
-            Preferences.importPreferences(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
-        }
-        node.flush();
     }
 
     public void assertResetRejectedByTrigger() throws Exception {

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,9 +16,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.support.persistence.NotebookPaperDeserializer;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @RequiredArgsConstructor
@@ -37,6 +40,22 @@ public final class FixtureFiles {
             throw new IOException("Missing resource " + path);
         }
         return input;
+    }
+
+    public BufferedImage image(String name) throws IOException {
+        try (InputStream input = open(name)) {
+            BufferedImage image = ImageIO.read(input);
+            if (image == null) {
+                throw new IOException("Unreadable image " + directory + name);
+            }
+            return image;
+        }
+    }
+
+    public void assertBytes(String name, Path actual) throws IOException {
+        try (InputStream expected = open(name)) {
+            assertArrayEquals(expected.readAllBytes(), Files.readAllBytes(actual), name);
+        }
     }
 
     public BufferedReader reader(String name) throws IOException {

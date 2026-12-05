@@ -1,0 +1,33 @@
+{
+  "width": 12,
+  "height": 12,
+  "strokes": {
+    "dot": {
+      "x": 10,
+      "y": 10,
+      "endX": 10,
+      "endY": 10,
+      "width": 3
+    }
+  },
+  "placements": {
+    "shifted": {
+      "x": 2,
+      "y": 3,
+      "scale": 80,
+      "opacity": 65
+    }
+  },
+  "samples": {
+    "clear": {
+      "x": 10,
+      "y": 10,
+      "argb": 0
+    },
+    "black": {
+      "x": 10,
+      "y": 10,
+      "argb": -16777216
+    }
+  }
+}

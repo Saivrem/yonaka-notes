@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Container;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -23,6 +24,29 @@ public final class EditorComponents {
             }
         }
         return null;
+    }
+
+    public static JLabel findLabel(Container parent, String text) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JLabel label && text.equals(label.getText())) {
+                return label;
+            }
+            if (child instanceof Container container) {
+                JLabel match = findLabel(container, text);
+                if (match != null) {
+                    return match;
+                }
+            }
+        }
+        return null;
+    }
+    public static void layout(Container parent) {
+        parent.doLayout();
+        for (Component child : parent.getComponents()) {
+            if (child instanceof Container group) {
+                layout(group);
+            }
+        }
     }
 
     public static AbstractButton button(Container root, String name) {

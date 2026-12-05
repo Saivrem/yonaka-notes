@@ -1,0 +1,5 @@
+image type,java raster type
+16-bit grayscale,11
+32-bit ARGB,2
+24-bit BGR,5
+indexed color,13

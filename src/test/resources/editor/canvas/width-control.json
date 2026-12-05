@@ -1,0 +1,25 @@
+{
+  "surface": "editor",
+  "gestures": {
+    "press": [
+      {"event":"press","x":10,"y":10}
+    ],
+    "release": [
+      {"event":"release","x":30,"y":10}
+    ],
+    "nextStroke": [
+      {"event":"press","x":10,"y":30},
+      {"event":"release","x":30,"y":30}
+    ]
+  },
+  "pixels": {
+    "widths": {
+      "colors": [
+        {"x":40,"y":20,"argb":"ff000000"},
+        {"x":40,"y":64,"argb":"ff000000"},
+        {"x":40,"y":66,"argb":"00000000"}
+      ],
+      "samples": []
+    }
+  }
+}

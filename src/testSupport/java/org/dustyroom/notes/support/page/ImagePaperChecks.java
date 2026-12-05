@@ -1,0 +1,52 @@
+package org.dustyroom.notes.support.page;
+
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import javax.imageio.ImageIO;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.support.notebook.RasterChecks;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class ImagePaperChecks {
+    public static void assertPlacement(PageFixture pages, String placement) {
+        Notebook book = pages.getBook();
+        assertEquals(pages.placement(placement), book.placement(book.currentIndex()));
+    }
+
+    public static void assertOriginal(PageFixture pages, String image) throws IOException {
+        Notebook book = pages.getBook();
+        pages.assertImage("adjust/" + image + ".png", book.readOriginal(book.currentIndex()));
+    }
+
+    public static int[] rendered(PageFixture pages) throws IOException {
+        Notebook book = pages.getBook();
+        return RasterChecks.pixels(book.readBackground(book.currentIndex()));
+    }
+
+    public static void assertRestored(PageFixture pages, int[] rendered) throws IOException {
+        Notebook book = pages.getBook();
+        assertEquals(1, book.currentIndex());
+        assertEquals(Paper.GRID, book.getDefaultPaper());
+        assertEquals(Paper.GRID, book.paper(0));
+        assertEquals(Paper.IMAGE, book.paper(1));
+        assertPlacement(pages, "shifted");
+        pages.assertPixel("ink");
+        assertArrayEquals(rendered, rendered(pages));
+    }
+
+    public static void assertComposite(PageFixture pages, String file, String sample) throws IOException {
+        pages.assertPixel(sample, ImageIO.read(pages.file(file).toFile()));
+    }
+
+    public static void assertFadedBlue(BufferedImage image) {
+        Color mixed = new Color(image.getRGB(3, 1));
+        assertEquals(127, mixed.getRed(), 1);
+        assertEquals(255, mixed.getBlue());
+    }
+}

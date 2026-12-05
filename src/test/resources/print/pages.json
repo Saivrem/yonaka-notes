@@ -1,0 +1,35 @@
+[
+  {
+    "width": 32,
+    "height": 48,
+    "resolution": {
+      "xNumerator": 237,
+      "xDenominator": 2,
+      "yNumerator": 355,
+      "yDenominator": 3,
+      "unit": 3
+    }
+  },
+  {
+    "width": 32,
+    "height": 48,
+    "resolution": {
+      "xNumerator": 237,
+      "xDenominator": 2,
+      "yNumerator": 355,
+      "yDenominator": 3,
+      "unit": 3
+    }
+  },
+  {
+    "width": 150,
+    "height": 300,
+    "resolution": {
+      "xNumerator": 150,
+      "xDenominator": 1,
+      "yNumerator": 150,
+      "yDenominator": 1,
+      "unit": 2
+    }
+  }
+]

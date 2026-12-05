@@ -1,0 +1,207 @@
+package org.dustyroom.notes.fe;
+
+import java.awt.Color;
+import java.awt.event.MouseEvent;
+import java.beans.PropertyChangeListener;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javax.swing.JMenuItem;
+import javax.swing.JRootPane;
+import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.support.editor.EditorComponents;
+import org.dustyroom.notes.support.editor.Edt;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@RequiredArgsConstructor
+class FileSession implements AutoCloseable {
+    final EditorTestBase base;
+    final Path directory;
+    JRootPane root;
+    NotebookFiles files;
+    PageCanvas page;
+    Path source;
+    Path destination;
+    String error;
+    int errors;
+    int prompts;
+    int openDialogs;
+    int saveDialogs;
+    SaveDecision decision = SaveDecision.CANCEL;
+    boolean repeatQuit;
+    private boolean disabledForTest;
+    CountDownLatch quit = new CountDownLatch(1);
+
+    void launch() throws Exception {
+        Edt.run(() -> install(null));
+    }
+
+    void install(RecentNotebooks history) {
+        root = new JRootPane();
+        quit = new CountDownLatch(1);
+        if (history == null) {
+            files = base.installEditor(root, this::chooseOpen, this::chooseSave,
+                    this::reportError, this::confirm, quit::countDown);
+        } else {
+            files = NotebookWindow.installEditor(root, base.createAppearance(), history, this::chooseOpen,
+                    this::chooseSave, this::reportError, this::confirm, quit::countDown);
+        }
+        page = EditorComponents.find(root, PageCanvas.class);
+        page.setSize(page.getPreferredSize());
+    }
+
+    private void reportError(String message) {
+        error = message;
+        errors++;
+    }
+
+    private Path chooseOpen() {
+        openDialogs++;
+        return source;
+    }
+
+    private Path chooseSave() {
+        saveDialogs++;
+        return destination;
+    }
+
+    private SaveDecision confirm() {
+        prompts++;
+        if (repeatQuit) {
+            repeatQuit = false;
+            files.requestQuit();
+        }
+        return decision;
+    }
+
+    Path path(String name) {
+        return directory.resolve(name);
+    }
+
+    void chooseSource(String filename) {
+        source = filename == null ? null : path(filename);
+    }
+
+    void chooseDestination(String filename) {
+        destination = filename == null ? null : path(filename);
+    }
+
+    void clickFile(int index, String label) {
+        JMenuItem item = files.getItem(index);
+        assertEquals(label, item.getText());
+        item.doClick(0);
+    }
+
+    void open() throws Exception {
+        busy(() -> clickFile(1, "Open…"));
+    }
+
+    void save() throws Exception {
+        busy(() -> clickFile(2, "Save"));
+    }
+
+    void saveAs() throws Exception {
+        busy(() -> clickFile(3, "Save As…"));
+    }
+
+    void busy(Runnable command) throws Exception {
+        busy(command, false);
+    }
+
+    void busy(Runnable command, boolean quitWhileBusy) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        PropertyChangeListener listener = event -> {
+            if (files.isEnabled()) {
+                done.countDown();
+            }
+        };
+        try {
+            Edt.run(() -> {
+                files.addPropertyChangeListener("enabled", listener);
+                command.run();
+                assertFalse(files.isEnabled());
+                if (quitWhileBusy) {
+                    files.requestQuit();
+                    assertEquals(1L, quit.getCount());
+                }
+            });
+            assertTrue(done.await(10, TimeUnit.SECONDS), "Editor command did not finish");
+        } finally {
+            Edt.run(() -> files.removePropertyChangeListener("enabled", listener));
+        }
+    }
+
+    void drawDot(int x, int y) throws Exception {
+        Edt.run(() -> {
+            page.setSize(page.getPreferredSize());
+            for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+                page.dispatchEvent(new MouseEvent(page, type, 0, 0, x, y, 1, false, MouseEvent.BUTTON1));
+            }
+        });
+    }
+
+    void launchWithInk() throws Exception {
+        launch();
+        drawDot(3, 4);
+    }
+
+    void assertInk(int expected, boolean modified) throws Exception {
+        Edt.run(() -> {
+            assertEquals(expected, page.page().getRGB(6, 8));
+            assertEquals(modified, page.getNotebook().isModified());
+        });
+    }
+
+    void assertSavedInk() throws Exception {
+        try (Notebook saved = TiffReader.open(destination)) {
+            assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(6, 8));
+        }
+    }
+
+    void assertErrorContains(String fragment) {
+        assertNotNull(error);
+        assertTrue(error.contains(fragment), error);
+    }
+
+    static void until(String description, Callable<Boolean> condition) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!Edt.call(condition)) {
+            assertTrue(System.nanoTime() < deadline, description);
+            Thread.sleep(20);
+        }
+    }
+
+    void awaitQuit() throws InterruptedException {
+        assertTrue(quit.await(10, TimeUnit.SECONDS), "Quit callback");
+    }
+
+    void disableCommands() throws Exception {
+        Edt.run(() -> {
+            files.setEnabled(false);
+            disabledForTest = true;
+        });
+    }
+
+    @Override
+    public void close() throws Exception {
+        if (files != null && quit.getCount() != 0) {
+            if (disabledForTest) {
+                Edt.run(() -> files.setEnabled(true));
+            }
+            until("Editor ready for quit", () -> files.isEnabled() || quit.getCount() == 0);
+            if (quit.getCount() == 0) {
+                return;
+            }
+            Edt.run(() -> {
+                decision = SaveDecision.DISCARD;
+                files.requestQuit();
+            });
+            awaitQuit();
+        }
+    }
+}

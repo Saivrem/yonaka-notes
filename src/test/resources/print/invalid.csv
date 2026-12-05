@@ -1,0 +1,5 @@
+case,widthMm,heightMm,dpi
+Subpixel width,0.001,10,72
+Zero resolution,10,10,0
+Too many pixels,210,297,2400
+Non-finite width,Infinity,20,300

@@ -1,0 +1,29 @@
+{
+  "image": "history/opaque.png",
+  "samples": {
+    "clear": {
+      "x": 42,
+      "y": 42,
+      "argb": 0
+    },
+    "restored": {
+      "x": 42,
+      "y": 42,
+      "argb": -16777216
+    }
+  },
+  "history": {
+    "restored": {
+      "pages": 1,
+      "current": 0,
+      "modified": false,
+      "undo": false,
+      "redo": true
+    }
+  },
+  "checkpointSamples": {
+    "restored": [
+      "restored"
+    ]
+  }
+}

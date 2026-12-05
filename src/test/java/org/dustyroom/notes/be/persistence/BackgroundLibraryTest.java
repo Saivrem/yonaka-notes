@@ -1,128 +1,90 @@
 package org.dustyroom.notes.be.persistence;
 
-import java.awt.Color;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import javax.imageio.ImageIO;
-import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.Paper;
-import org.dustyroom.notes.be.services.NotebookDocuments;
-import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.backgrounds.BackgroundDetails;
+import org.dustyroom.notes.support.backgrounds.BackgroundTestBase;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class BackgroundLibraryTest {
+class BackgroundLibraryTest extends BackgroundTestBase {
     @Test
-    void skipsOnlyUnreadableMetadataWhenListing(@TempDir Path directory) throws Exception {
-        BackgroundLibrary library = new BackgroundLibrary(directory);
-        Path good = Files.createFile(directory.resolve("good.png"));
-        Path broken = Files.createFile(directory.resolve("broken.png"));
-        Path metadata = directory.resolve("broken.png.properties");
-        Files.writeString(metadata, "title=\\uZZZZ");
+    void skipsOnlyUnreadableMetadataWhenListing() throws Exception {
+        BackgroundLibrary library = library("images");
+        Path metadata = install("broken.properties", "images/broken.png.properties");
+        Path good = Files.createFile(library.getDirectory().resolve("good.png"));
+        Path broken = Files.createFile(library.getDirectory().resolve("broken.png"));
 
         assertEquals(List.of(new BackgroundEntry(good, "good", "")), library.entries());
         assertThrows(IOException.class, () -> BackgroundLibrary.details(broken));
-        assertEquals("title=\\uZZZZ", Files.readString(metadata));
+        resources.assertBytes("backgrounds/broken.properties", metadata);
     }
 
     @Test
-    void importsOnceAndKeepsBothImageAndUnicodeNameInTiff(@TempDir Path directory) throws Exception {
-        BackgroundLibrary library = new BackgroundLibrary(directory.resolve("backgrounds"));
-        assertTrue(library.list().isEmpty());
-        Path source = directory.resolve("漢字 прописи.png");
-        ImageIO.write(RasterImages.filled(8, 4, Color.BLUE), "PNG", source.toFile());
-        library.importImage(source);
-        Path saved = library.list().getFirst();
-        assertArrayEquals(Files.readAllBytes(source), Files.readAllBytes(saved));
-        Files.delete(source);
+    void importsOnceAndKeepsBothImageAndUnicodeNameInTiff() throws Exception {
+        BackgroundLibrary library = library("backgrounds");
+        String name = "漢字 прописи";
+        assertImportedOnce(library, install("blue.png", name + ".png"));
+        BackgroundEntry entry = new BackgroundLibrary(library.getDirectory()).entries().getFirst();
+        Notebook book = withBackground(entry, 12, 10);
+        assertUndoRestoresBackground(book, name);
+        book.appendWithSamePaper();
+        assertEquals(name, book.paperName(1));
+        Path file = save(book, "book.tif", true);
+        Files.delete(entry.getFile());
 
-        Path target = directory.resolve("book.tif");
-        Path entry = new BackgroundLibrary(library.getDirectory()).list().getFirst();
-        String name = BackgroundLibrary.name(entry);
-        try (Notebook book = Notebook.blank(12, 10)) {
-            book.fitImagePaper(BackgroundLibrary.read(entry), name);
-            book.setPaper(0, Paper.DOTS);
-            assertNull(book.paperName(0));
-            book.undo();
-            assertEquals(name, book.paperName(0));
-            book.redo();
-            assertNull(book.paperName(0));
-            book.undo();
-            book.appendWithSamePaper();
-            assertEquals(name, book.paperName(1));
-            NotebookDocuments.save(book, target, true);
-        }
-        Files.delete(saved);
-        try (Notebook book = TiffReader.open(target)) {
-            assertEquals("漢字 прописи", book.paperName(0));
-            assertEquals("漢字 прописи", book.paperName(1));
-            assertEquals(Color.BLUE.getRGB(), book.readOriginal(1).getRGB(2, 2));
-            book.fitImagePaper(RasterImages.filled(3, 2, Color.RED), "A");
-            NotebookDocuments.save(book, target, false);
-        }
-        try (Notebook book = TiffReader.open(target)) {
-            assertEquals("A", book.paperName(0));
-            assertEquals(name, book.paperName(1));
-        }
+        Notebook reopened = openNotebook(file);
+        assertOriginal(reopened, 0, name, "blue.png");
+        assertOriginal(reopened, 1, name, "blue.png");
+        reopened.fitImagePaper(resources.image("backgrounds/replacement.png"), "A");
+        save(reopened, "book.tif", false);
+
+        Notebook edited = openNotebook(file);
+        assertOriginal(edited, 0, "A", "replacement.png");
+        assertOriginal(edited, 1, name, "blue.png");
     }
 
     @Test
-    void plainPairTravelsBetweenLibrariesAndSurvivesRemovalInSavedNotebook(@TempDir Path directory) throws Exception {
-        BackgroundLibrary library = new BackgroundLibrary(Files.createDirectory(directory.resolve("original")));
-        Path image = library.getDirectory().resolve("practice.png");
-        ImageIO.write(RasterImages.filled(640, 320, Color.BLUE), "PNG", image.toFile());
-        BackgroundEntry legacy = library.entries().getFirst();
-        assertEquals("practice", legacy.getTitle());
-        assertEquals("", legacy.getDescription());
-        byte[] originalImage = Files.readAllBytes(image);
-        String title = "かな · Урок";
-        String notes = "Строка 1\n行 2 = かな";
-        library.save(legacy, title, notes);
-        assertArrayEquals(originalImage, Files.readAllBytes(image));
-        assertThrows(IOException.class, () -> library.save(legacy, "Stale", ""));
-        assertThrows(IOException.class, () -> library.remove(legacy));
+    void plainPairTravelsBetweenLibrariesAndSurvivesRemovalInSavedNotebook() throws Exception {
+        BackgroundLibrary original = library("original");
+        Path image = install("guide.png", "original/practice.png");
+        BackgroundEntry legacy = original.entries().getFirst();
+        assertEquals(details("legacy"), BackgroundDetails.of(legacy));
+        BackgroundDetails edited = details("practice");
+        original.save(legacy, edited.getTitle(), edited.getDescription());
+        resources.assertBytes("backgrounds/guide.png", image);
+        assertThrows(IOException.class, () -> original.save(legacy, "Stale", ""));
+        assertThrows(IOException.class, () -> original.remove(legacy));
 
-        BackgroundLibrary copy = new BackgroundLibrary(directory.resolve("copied"));
+        BackgroundLibrary copy = library("copied");
         copy.importImage(image);
         BackgroundEntry imported = copy.entries().getFirst();
-        assertEquals(title, imported.getTitle());
-        assertEquals(notes, imported.getDescription());
-        BufferedImage preview = BackgroundLibrary.preview(imported.getFile(), 160);
-        assertEquals(160, preview.getWidth());
-        assertEquals(80, preview.getHeight());
+        assertEquals(edited, BackgroundDetails.of(imported));
+        assertPreview(imported, 160, 80);
+        Path file = save(withBackground(imported, 64, 32), "book.tif", true);
 
-        Path notebook = directory.resolve("book.tif");
-        try (Notebook book = Notebook.blank(64, 32)) {
-            book.fitImagePaper(BackgroundLibrary.read(imported.getFile()), imported.getTitle());
-            NotebookDocuments.save(book, notebook, true);
-        }
         copy.remove(imported);
         assertTrue(copy.entries().isEmpty());
         assertFalse(Files.exists(copy.getDirectory().resolve("practice.png.properties")));
-        try (Notebook reopened = TiffReader.open(notebook)) {
-            assertEquals(title, reopened.paperName(0));
-            assertEquals(Color.BLUE.getRGB(), reopened.readOriginal(0).getRGB(0, 0));
-        }
+        assertOriginal(openNotebook(file), 0, edited.getTitle(), "guide.png");
     }
 
     @Test
-    void rejectsUnreadableFilesAndNameCollisionsWithoutReplacingExistingImages(@TempDir Path directory) throws Exception {
-        BackgroundLibrary library = new BackgroundLibrary(directory.resolve("backgrounds"));
-        Path good = directory.resolve("Sheet.png");
-        Path duplicate = directory.resolve("sheet.gif");
-        Path bad = Files.writeString(directory.resolve("damaged.jpg"), "not an image");
-        BufferedImage blue = RasterImages.filled(2, 2, Color.BLUE);
-        ImageIO.write(blue, "PNG", good.toFile());
-        Files.copy(good, duplicate);
+    void rejectsUnreadableFilesAndNameCollisionsWithoutReplacingExistingImages() throws Exception {
+        BackgroundLibrary library = library("backgrounds");
+        Path good = install("blue.png", "Sheet.png");
+        Path duplicate = install("blue.png", "sheet.gif");
+        Path bad = install("damaged.jpg", "damaged.jpg");
+
         library.importImage(good);
         assertThrows(IOException.class, () -> library.importImage(duplicate));
         assertThrows(IOException.class, () -> library.importImage(bad));
-        assertEquals(List.of(library.getDirectory().resolve("Sheet.png")), library.list());
+        Path stored = library.getDirectory().resolve("Sheet.png");
+        assertEquals(List.of(stored), library.list());
+        resources.assertBytes("backgrounds/blue.png", stored);
     }
 }

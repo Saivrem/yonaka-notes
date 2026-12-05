@@ -7,23 +7,23 @@ import org.dustyroom.notes.support.persistence.PaperFixture;
 import org.dustyroom.notes.support.persistence.PersistenceTestBase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PaperStoreTest extends PersistenceTestBase {
-    @ParameterizedTest
-    @ValueSource(strings = {"paper/v1.sql", "paper/v1-null-page.sql"})
-    void loadsLegacyOverridesWithoutChangingTheVersionOneDatabase(String data) throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/persistence/paper/read-only.csv", numLinesToSkip = 1)
+    void loadsLegacyOverridesWithoutChangingTheVersionOneDatabase(String data, String expected) throws Exception {
         seed(getProfile().getDatabase(), data);
         PaperFixture fixture = getPaperFixture();
         byte[] original = fixture.readDatabaseBytes();
 
         NotebookPaper paper = getProfile().papers().loadLegacy(DOCUMENT);
 
-        PERSISTENCE.assertByExpected("paper/migrated.json", NotebookPaper.class, paper);
+        PERSISTENCE.assertByExpected(expected, NotebookPaper.class, paper);
         assertArrayEquals(original, fixture.readDatabaseBytes(), "SQLite v1 after loadLegacy");
     }
 
@@ -65,8 +65,8 @@ class PaperStoreTest extends PersistenceTestBase {
         fixture.assertStoredRows("after");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"paper/v3", "paper/v4", "paper/v42"})
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/persistence/paper/future-schemas.csv", numLinesToSkip = 1)
     void preservesNewerColumnsAndSchemaVersion(String fixture) throws Exception {
         PaperStore store = getProfile().papers();
         store.applyToNotebook(DOCUMENT, Paper.RULED);

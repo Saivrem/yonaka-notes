@@ -8,11 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @Value
-class InkPixels {
+public class InkPixels {
     List<Pixel> colors;
     List<Sample> samples;
 
-    void assertMatches(BufferedImage page, String state) {
+    public void assertMatches(BufferedImage page, String state) {
         assertNotNull(page, state);
         List<Pixel> actualColors = colors.stream()
                                          .map(pixel -> pixel.read(page))

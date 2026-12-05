@@ -1,0 +1,31 @@
+{
+  "surface": "white",
+  "width": 90,
+  "height": 40,
+  "gestures": {
+    "mouse": [
+      {"event":"press","x":10,"y":5},
+      {"event":"release","x":60,"y":5}
+    ],
+    "penDown": [
+      {"event":"down","x":10,"y":20,"pressure":0}
+    ],
+    "penStroke": [
+      {"event":"stroke","x":50,"y":20,"pressure":1},
+      {"event":"up","x":74,"y":20},
+      {"event":"stroke","x":85,"y":20,"pressure":1}
+    ]
+  },
+  "pixels": {
+    "gesture": {
+      "colors": [
+        {"x":30,"y":5,"argb":"ffffffff"},
+        {"x":10,"y":22,"argb":"ffffffff"},
+        {"x":65,"y":24,"argb":"ff000000"},
+        {"x":65,"y":25,"argb":"ffffffff"},
+        {"x":85,"y":20,"argb":"ffffffff"}
+      ],
+      "samples": []
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "image": "move/before.png",
+  "moves": {
+    "overlap": {
+      "x": 1,
+      "y": 2,
+      "width": 3,
+      "height": 1,
+      "dx": 2,
+      "dy": 0
+    },
+    "clip": {
+      "x": 3,
+      "y": 2,
+      "width": 3,
+      "height": 1,
+      "dx": 6,
+      "dy": 0
+    }
+  }
+}

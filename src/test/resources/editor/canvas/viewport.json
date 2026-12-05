@@ -1,0 +1,14 @@
+{
+  "surface": "transparent",
+  "width": 240,
+  "height": 320,
+  "gestures": {},
+  "pixels": {
+    "scrollMark": {
+      "colors": [
+        {"x":60,"y":60,"argb":"ff000000"}
+      ],
+      "samples": []
+    }
+  }
+}

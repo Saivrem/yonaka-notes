@@ -1,0 +1,5 @@
+case,mac,executable,bundleIcon
+macOS bundle,true,/Applications/Yonaka Notes.app/Contents/MacOS/Yonaka Notes,true
+macOS without launcher,true,,false
+Windows executable,false,Yonaka Notes.exe,false
+Other runtime,false,,false

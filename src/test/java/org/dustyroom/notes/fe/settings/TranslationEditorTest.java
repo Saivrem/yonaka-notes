@@ -1,7 +1,7 @@
 package org.dustyroom.notes.fe.settings;
 
 import java.nio.file.Path;
-import javax.swing.SwingUtilities;
+import org.dustyroom.notes.support.editor.Edt;
 import org.dustyroom.notes.be.i18n.TranslationFiles;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.support.languages.TranslationEditorFixture;
@@ -18,7 +18,7 @@ class TranslationEditorTest {
         Language original = TranslationFiles.read(LANGUAGES.copy("editor/original.json", directory.resolve("private.json")));
         Language unchanged = parseCatalog("editor/original.json");
         Language edited = parseCatalog("editor/edited.json");
-        SwingUtilities.invokeAndWait(() -> {
+        Edt.run(() -> {
             TranslationEditor editor = new TranslationEditor(original);
             TranslationEditorFixture fields = new TranslationEditorFixture(editor);
             fields.select("file.new", unchanged.getMessages().get("file.new"));

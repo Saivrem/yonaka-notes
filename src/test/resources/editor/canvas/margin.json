@@ -1,0 +1,42 @@
+{
+  "surface": "white",
+  "width": 8,
+  "height": 8,
+  "viewWidth": 12,
+  "viewHeight": 12,
+  "gestures": {
+    "outside": [
+      {"event":"press","x":0,"y":15},
+      {"event":"drag","x":3,"y":3},
+      {"event":"release","x":3,"y":3},
+      {"event":"secondary","x":3,"y":3}
+    ],
+    "crossEdge": [
+      {"event":"press","x":5,"y":5},
+      {"event":"drag","x":15,"y":5}
+    ],
+    "release": [
+      {"event":"release","x":5,"y":5}
+    ]
+  },
+  "pixels": {
+    "ignored": {
+      "colors": [
+        {"x":1,"y":1,"argb":"ffffffff"}
+      ],
+      "samples": []
+    },
+    "edge": {
+      "colors": [
+        {"x":7,"y":3,"argb":"ff000000"}
+      ],
+      "samples": []
+    },
+    "newPage": {
+      "colors": [
+        {"x":3,"y":3,"argb":"ffffffff"}
+      ],
+      "samples": []
+    }
+  }
+}

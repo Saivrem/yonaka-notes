@@ -1,0 +1,21 @@
+{
+  "surface": "blank",
+  "width": 64,
+  "height": 32,
+  "viewWidth": 64,
+  "viewHeight": 32,
+  "gestures": {
+    "highlight": [
+      {"event":"down","x":2,"y":12,"pressure":1},
+      {"event":"stroke","x":40,"y":12,"pressure":1}
+    ],
+    "finish": [
+      {"event":"up","x":70,"y":14}
+    ],
+    "erase": [
+      {"event":"down","x":24,"y":8,"pressure":1},
+      {"event":"up","x":24,"y":16}
+    ]
+  },
+  "pixels": {}
+}

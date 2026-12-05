@@ -1,141 +1,82 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
-import java.awt.event.MouseEvent;
-import java.nio.file.Path;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import javax.swing.*;
-import org.dustyroom.notes.be.io.TiffReader;
-import org.dustyroom.notes.support.editor.EditorComponents;
+import org.dustyroom.notes.support.editor.Edt;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class UnsavedNotebookTest extends EditorTestBase {
-    @TempDir Path directory;
-    private NotebookFiles files;
-    private PageCanvas page;
-    private Path openPath;
-    private Path savePath;
-    private SaveDecision decision = SaveDecision.CANCEL;
-    private int prompts;
-    private final CountDownLatch quit = new CountDownLatch(1);
-    private boolean repeatQuit;
-    private String error;
-
-    private void installAndDraw() {
-        JRootPane root = new JRootPane();
-        files = installEditor(root, () -> openPath, () -> savePath, message -> error = message,
-                () -> {
-                    prompts++;
-                    if (repeatQuit) {
-                        repeatQuit = false;
-                        files.requestQuit();
-                    }
-                    return decision;
-                }, quit::countDown);
-        page = EditorComponents.find(root, PageCanvas.class);
-        page.setSize(page.getPreferredSize());
-        for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
-            page.dispatchEvent(new MouseEvent(page, type, 0, 0, 3, 4, 1, false, MouseEvent.BUTTON1));
-        }
-    }
-
+class UnsavedNotebookTest extends FileWorkflowBase {
     @Test
     void cancelledActionsKeepInkAndDiscardCreatesACleanNotebook() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            installAndDraw();
-            files.getItem(0).doClick();
-            files.requestQuit();
-            files.getItem(1).doClick();
-            assertEquals(2, prompts);
-            openPath = directory.resolve("another.tif");
-            files.getItem(1).doClick();
-            assertEquals(3, prompts);
-            decision = SaveDecision.SAVE;
-            files.requestQuit(); // Cancel the save picker.
-            assertEquals(1L, quit.getCount());
-            assertTrue(page.getNotebook().isModified());
-            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
+        FileSession editor = editor();
+        editor.launchWithInk();
+        Edt.run(() -> editor.clickFile(0, "New Notebook"));
+        Edt.run(editor.files::requestQuit);
+        Edt.run(() -> editor.clickFile(1, "Open…"));
+        assertEquals(2, editor.prompts);
+        editor.chooseSource("another.tif");
+        Edt.run(() -> editor.clickFile(1, "Open…"));
+        assertEquals(3, editor.prompts);
 
-            decision = SaveDecision.DISCARD;
-            files.getItem(0).doClick();
-            assertFalse(page.getNotebook().isModified());
-            assertEquals(0, page.page().getRGB(6, 8));
-            files.requestQuit();
-            assertEquals(5, prompts);
-        });
-        assertTrue(quit.await(5, TimeUnit.SECONDS));
+        editor.decision = SaveDecision.SAVE;
+        Edt.run(editor.files::requestQuit);
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+
+        editor.decision = SaveDecision.DISCARD;
+        Edt.run(() -> editor.clickFile(0, "New Notebook"));
+        editor.assertInk(0, false);
+        Edt.run(editor.files::requestQuit);
+        editor.awaitQuit();
+        assertEquals(5, editor.prompts);
     }
 
     @Test
     void quitWaitsForSuccessfulSaveAndCanRetryAfterFailure() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            installAndDraw();
-            decision = SaveDecision.SAVE;
-            savePath = directory.resolve("missing/failed.tif");
-        });
-        runAndWait(() -> files.requestQuit());
-        SwingUtilities.invokeAndWait(() -> {
-            assertEquals(1L, quit.getCount());
-            assertTrue(page.getNotebook().isModified());
-            assertNotNull(error);
-            savePath = directory.resolve("retry.tif");
-        });
-        runAndWait(() -> files.requestQuit());
-        assertTrue(quit.await(5, TimeUnit.SECONDS));
-        assertEquals(Color.BLACK.getRGB(), TiffReader.open(savePath).getPage().getRGB(6, 8));
+        FileSession editor = editor();
+        editor.launchWithInk();
+        editor.decision = SaveDecision.SAVE;
+        editor.chooseDestination("missing/failed.tif");
+        editor.busy(editor.files::requestQuit, true);
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+        assertNotNull(editor.error);
+
+        editor.chooseDestination("retry.tif");
+        editor.busy(editor.files::requestQuit, true);
+        editor.awaitQuit();
+        editor.assertSavedInk();
     }
 
     @Test
     void repeatedQuitDuringConfirmationAndCleanupIsIgnored() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            installAndDraw();
-            repeatQuit = true;
-            files.requestQuit();
-            assertEquals(1, prompts);
-            assertTrue(files.isEnabled());
-            assertTrue(page.getNotebook().isModified());
+        FileSession editor = editor();
+        editor.launchWithInk();
+        editor.repeatQuit = true;
+        Edt.run(editor.files::requestQuit);
+        assertEquals(1, editor.prompts);
+        assertTrue(Edt.call(editor.files::isEnabled));
+        editor.assertInk(Color.BLACK.getRGB(), true);
 
-            decision = SaveDecision.DISCARD;
-            files.requestQuit();
-            files.requestQuit();
-            assertEquals(2, prompts);
-            assertFalse(files.isEnabled());
+        editor.decision = SaveDecision.DISCARD;
+        Edt.run(() -> {
+            editor.files.requestQuit();
+            editor.files.requestQuit();
+            assertFalse(editor.files.isEnabled());
         });
-        assertTrue(quit.await(5, TimeUnit.SECONDS));
+        editor.awaitQuit();
+        assertEquals(2, editor.prompts);
     }
 
     @Test
     void failedOpenAfterDiscardKeepsNotebookModified() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            installAndDraw();
-            decision = SaveDecision.DISCARD;
-            openPath = directory.resolve("missing.tif");
-        });
-        runAndWait(() -> files.getItem(1).doClick());
-        SwingUtilities.invokeAndWait(() -> {
-            assertTrue(page.getNotebook().isModified());
-            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
-            assertNotNull(error);
-        });
-    }
-
-    private void runAndWait(Runnable action) throws Exception {
-        CountDownLatch done = new CountDownLatch(1);
-        SwingUtilities.invokeAndWait(() -> {
-            files.addPropertyChangeListener("enabled", event -> {
-                if (files.isEnabled()) {
-                    done.countDown();
-                }
-            });
-            action.run();
-            assertFalse(files.isEnabled());
-            files.requestQuit();
-            assertEquals(1L, quit.getCount());
-        });
-        assertTrue(done.await(5, TimeUnit.SECONDS));
+        FileSession editor = editor();
+        editor.launchWithInk();
+        editor.decision = SaveDecision.DISCARD;
+        editor.chooseSource("missing.tif");
+        editor.busy(() -> editor.clickFile(1, "Open…"), true);
+        editor.assertInk(Color.BLACK.getRGB(), true);
+        assertNotNull(editor.error);
     }
 }

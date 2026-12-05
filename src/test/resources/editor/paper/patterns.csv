@@ -1,0 +1,5 @@
+previous,preset,centerWhite,verticalWhite,horizontalWhite
+PLAIN,GRID,false,false,false
+GRID,DOTS,false,true,true
+DOTS,RULED,false,true,false
+RULED,PLAIN,true,true,true

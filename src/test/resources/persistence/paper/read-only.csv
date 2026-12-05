@@ -1,0 +1,3 @@
+source,expected
+paper/v1.sql,paper/migrated.json
+paper/v1-null-page.sql,paper/migrated.json

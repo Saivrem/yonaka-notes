@@ -1,0 +1,24 @@
+{
+  "surface": "editor",
+  "gestures": {},
+  "pixels": {
+    "cleared": {
+      "colors": [
+        {"x":500,"y":800,"argb":"00000000"}
+      ],
+      "samples": []
+    },
+    "undone": {
+      "colors": [
+        {"x":500,"y":800,"argb":"ff0000ff"}
+      ],
+      "samples": []
+    },
+    "first": {
+      "colors": [
+        {"x":30,"y":30,"argb":"ffff0000"}
+      ],
+      "samples": []
+    }
+  }
+}

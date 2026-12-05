@@ -1,12 +1,12 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Container;
 import java.awt.Point;
 import javax.swing.*;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 
+import static org.dustyroom.notes.support.editor.EditorComponents.button;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InkColorControlsTest extends EditorTestBase {
@@ -45,27 +45,5 @@ class InkColorControlsTest extends EditorTestBase {
             assertEquals(0, page.page().getRGB(40, 60));
             assertTrue(page.redo.isEnabled());
         });
-    }
-
-    static AbstractButton button(Container root, String name) {
-        Component[] children = root instanceof JMenu menu ? menu.getMenuComponents() : root.getComponents();
-        for (Component child : children) {
-            if (child instanceof JButton picker && picker.getComponentPopupMenu() != null) {
-                AbstractButton found = button(picker.getComponentPopupMenu(), name);
-                if (found != null) {
-                    return found;
-                }
-            }
-            if (child instanceof AbstractButton item && name.equals(item.getAccessibleContext().getAccessibleName())) {
-                return item;
-            }
-            if (child instanceof Container nested) {
-                AbstractButton found = button(nested, name);
-                if (found != null) {
-                    return found;
-                }
-            }
-        }
-        return null;
     }
 }

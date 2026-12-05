@@ -10,6 +10,7 @@ import javax.imageio.ImageIO;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.io.TempDir;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.PrintResolution;
@@ -299,7 +300,7 @@ class PageSidebarTest extends EditorTestBase {
         navigate(files::appendPage);
         navigate(() -> files.changePaper(Paper.GRID));
         SwingUtilities.invokeAndWait(() -> {
-            InkColorControlsTest.button(root, "Apply to notebook").doClick();
+            EditorComponents.button(root, "Apply to notebook").doClick();
         });
         navigate(() -> files.changePaper(Paper.PLAIN));
         navigate(files::appendPage);

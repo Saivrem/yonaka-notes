@@ -1,4 +1,4 @@
-package org.dustyroom.notes.be.i18n;
+package org.dustyroom.notes.support.languages;
 
 import com.google.gson.JsonPrimitive;
 import com.google.gson.reflect.TypeToken;
@@ -11,35 +11,36 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.support.FixtureFiles;
 
 import static org.dustyroom.notes.support.FixtureFiles.LANGUAGES;
 import static org.junit.jupiter.api.Assertions.*;
 
-final class ShippedCatalogs {
+public final class ShippedCatalogs {
     private static final FixtureFiles BUNDLED = new FixtureFiles("/i18n/");
     private static final Pattern PLACEHOLDER = Pattern.compile("%(?:(\\d+)\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?([a-zA-Z%])");
-    static final Set<String> REQUIRED = Set.of("en-US", "ru-RU", "ja-JP");
+    public static final Set<String> REQUIRED = Set.of("en-US", "ru-RU", "ja-JP");
     private final Map<String, List<JsonPrimitive>> samples;
 
-    ShippedCatalogs() throws IOException {
+    public ShippedCatalogs() throws IOException {
         samples = LANGUAGES.json("format-arguments.json", new TypeToken<Map<String, List<JsonPrimitive>>>() {});
     }
 
-    static List<String> index() throws IOException {
+    public static List<String> index() throws IOException {
         try (BufferedReader index = BUNDLED.reader("languages.txt")) {
             return index.lines().toList();
         }
     }
 
-    static Language read(String filename) throws IOException {
+    public static Language read(String filename) throws IOException {
         try (BufferedReader catalog = BUNDLED.reader(filename)) {
             return I18n.parse(catalog);
         }
     }
 
-    void assertCompatible(Language language) {
+    public void assertCompatible(Language language) {
         Map<String, String> english = I18n.english().messages();
         Map<String, String> messages = language.messages();
         if (REQUIRED.contains(language.id())) {
@@ -55,7 +56,7 @@ final class ShippedCatalogs {
         });
     }
 
-    Object[] arguments(String key) {
+    public Object[] arguments(String key) {
         return samples.getOrDefault(key, List.of())
                       .stream()
                       .map(ShippedCatalogs::value)

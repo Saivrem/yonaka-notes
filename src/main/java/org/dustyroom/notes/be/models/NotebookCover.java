@@ -5,16 +5,14 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 public enum NotebookCover {
     PAGE(0), INDIGO(0x384C78), FOREST(0x346055), CLAY(0xA75641), OCHRE(0xAE803A),
     PLUM(0x79566F), GRAPHITE(0x495159);
 
     private final int rgb;
-
-    NotebookCover(int rgb) {
-        this.rgb = rgb;
-    }
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

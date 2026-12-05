@@ -20,6 +20,7 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,11 +36,11 @@ class ImagePaperTest extends EditorTestBase {
         try (Notebook notebook = new Notebook(RasterImages.blank(120, 160))) {
             PageCanvas canvas = new PageCanvas(notebook);
             SwingUtilities.invokeAndWait(() -> {
-                NotebookFiles files = new NotebookFiles(canvas, profile, profile.recent(), () -> null, () -> target, message -> fail(message),
+                NotebookFiles files = new NotebookFiles(canvas, profile(), profile().recent(), () -> null, () -> target, message -> fail(message),
                         () -> NotebookFiles.Decision.CANCEL, () -> {});
                 PageMenu menu = new PageMenu(canvas, files, () -> source);
                 canvas.addPropertyChangeListener("page", event -> imported.countDown());
-                InkColorControlsTest.button(menu, Paper.IMAGE.toString()).doClick();
+                EditorComponents.button(menu, Paper.IMAGE.toString()).doClick();
             });
             assertTrue(imported.await(5, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
@@ -99,13 +100,13 @@ class ImagePaperTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> {
             Notebook notebook = new Notebook(RasterImages.blank(20, 20));
             PageCanvas canvas = new PageCanvas(notebook);
-            NotebookFiles files = new NotebookFiles(canvas, profile, profile.recent(), () -> null, () -> null, message -> failed.countDown(),
+            NotebookFiles files = new NotebookFiles(canvas, profile(), profile().recent(), () -> null, () -> null, message -> failed.countDown(),
                     () -> NotebookFiles.Decision.CANCEL, () -> {});
             PageMenu menu = new PageMenu(canvas, files, selected::get);
-            javax.swing.AbstractButton selector = InkColorControlsTest.button(menu, Paper.IMAGE.toString());
-            javax.swing.AbstractButton apply = InkColorControlsTest.button(menu, "Apply to notebook");
+            javax.swing.AbstractButton selector = EditorComponents.button(menu, Paper.IMAGE.toString());
+            javax.swing.AbstractButton apply = EditorComponents.button(menu, "Apply to notebook");
             selector.doClick();
-            assertTrue(InkColorControlsTest.button(menu, Paper.PLAIN.toString()).isSelected());
+            assertTrue(EditorComponents.button(menu, Paper.PLAIN.toString()).isSelected());
             assertFalse(notebook.isModified());
 
             BufferedImage guide = RasterImages.filled(20, 20, Color.RED);

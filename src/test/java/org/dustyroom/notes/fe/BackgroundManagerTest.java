@@ -10,6 +10,7 @@ import javax.swing.*;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary.Entry;
 import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -45,7 +46,7 @@ class BackgroundManagerTest {
         SwingUtilities.invokeAndWait(() -> {
             EditorComponents.find(root, JTextField.class).setText("Урок");
             EditorComponents.find(root, JTextArea.class).setText("かな");
-            AbstractButton save = InkColorControlsTest.button(root, "Save");
+            AbstractButton save = EditorComponents.button(root, "Save");
             assertTrue(save.isEnabled());
             save.doClick();
         });

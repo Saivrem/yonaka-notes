@@ -7,6 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.*;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

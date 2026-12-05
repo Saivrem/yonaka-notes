@@ -19,6 +19,7 @@ import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

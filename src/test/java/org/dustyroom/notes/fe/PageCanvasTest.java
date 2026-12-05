@@ -15,6 +15,7 @@ import org.dustyroom.notes.be.services.PaperRenderer;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 
 import static java.awt.event.MouseEvent.*;

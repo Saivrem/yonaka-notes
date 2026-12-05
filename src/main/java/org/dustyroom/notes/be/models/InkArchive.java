@@ -20,8 +20,11 @@ import java.util.zip.CheckedInputStream;
 import java.util.zip.CheckedOutputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /** Session-only native raster samples. Each direction can be read independently. */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class InkArchive {
     final Path file;
     private final List<ColorModel> formats = new ArrayList<>();
@@ -29,11 +32,6 @@ final class InkArchive {
     private long midpoint;
     private long beforeChecksum;
     private long afterChecksum;
-
-    private InkArchive(Path file, int count) {
-        this.file = file;
-        this.count = count;
-    }
 
     static InkArchive write(Collection<InkEdit.Tile> tiles) throws IOException {
         InkArchive archive = new InkArchive(Files.createTempFile("yonaka-undo-", ".bin"), tiles.size());

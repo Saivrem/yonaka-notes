@@ -1,4 +1,4 @@
-package org.dustyroom.notes.be.persistence;
+package org.dustyroom.notes.support.persistence;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,11 +13,19 @@ import org.dustyroom.notes.support.ProfileTestBase;
 
 import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 
-abstract class PersistenceTestBase extends ProfileTestBase {
-    static final UUID DOCUMENT = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    static final UUID COPY = UUID.fromString("00000000-0000-0000-0000-000000000002");
+public abstract class PersistenceTestBase extends ProfileTestBase {
+    protected static final UUID DOCUMENT = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    protected static final UUID COPY = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
-    static void seed(Path database, String name) throws IOException, SQLException {
+    protected final PaperFixture paperFixture() {
+        return resource(PaperFixture.class, () -> new PaperFixture(profile()));
+    }
+
+    protected final SettingsFixture settingsFixture() {
+        return resource(SettingsFixture.class, () -> new SettingsFixture(profile()));
+    }
+
+    protected static void seed(Path database, String name) throws IOException, SQLException {
         try (InputStream input = PERSISTENCE.open(name);
              Connection connection = SqliteUtils.connect(database);
              Statement statement = connection.createStatement()) {

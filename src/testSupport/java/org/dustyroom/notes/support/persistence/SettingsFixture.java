@@ -1,4 +1,4 @@
-package org.dustyroom.notes.be.persistence;
+package org.dustyroom.notes.support.persistence;
 
 import com.google.gson.reflect.TypeToken;
 import java.io.ByteArrayInputStream;
@@ -20,22 +20,25 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.InvalidPreferencesFormatException;
 import java.util.prefs.Preferences;
 import org.dustyroom.notes.be.models.NotebookPaper;
+import org.dustyroom.notes.be.persistence.LocalSettings;
+import org.dustyroom.notes.be.persistence.NotebookProfile;
+import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
-import static org.dustyroom.notes.be.persistence.PersistenceTestBase.*;
+import static org.dustyroom.notes.support.persistence.PersistenceTestBase.*;
 import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
 import static org.junit.jupiter.api.Assertions.*;
 
-final class SettingsFixture {
+public final class SettingsFixture {
     private final NotebookProfile profile;
     private final Path home;
 
-    SettingsFixture(NotebookProfile profile) {
+    public SettingsFixture(NotebookProfile profile) {
         this.profile = profile;
-        home = RecentNotebooks.databaseBeside(profile.database());
+        home = profile.directory().resolve("home.sqlite3");
     }
 
-    void load() throws Exception {
+    public void load() throws Exception {
         profile.papers().load(DOCUMENT);
         seed(profile.database(), "reset/settings.sql");
         seed(home, "home/legacy.sql");
@@ -59,20 +62,20 @@ final class SettingsFixture {
         node.flush();
     }
 
-    void rejectDeletes() throws Exception {
+    public void rejectDeletes() throws Exception {
         seed(home, "home/reject-delete.sql");
     }
 
-    void replaceLegacyEntry() throws Exception {
+    public void replaceLegacyEntry() throws Exception {
         seed(home, "home/legacy-replace.sql");
     }
 
-    void reset() throws IOException, BackingStoreException {
+    public void reset() throws IOException, BackingStoreException {
         LocalSettings.reset(profile.database(), profile.preferences());
     }
 
-    void assertState(String name) throws Exception {
-        assertEquals(PERSISTENCE.json("reset/" + name + ".json", State.class), readState(), name);
+    public void assertState(String name) throws Exception {
+        PERSISTENCE.assertByExpected("reset/" + name + ".json", State.class, readState());
         for (Map.Entry<String, String> entry : userFiles().entrySet()) {
             try (InputStream original = PERSISTENCE.open(entry.getValue())) {
                 assertArrayEquals(original.readAllBytes(), Files.readAllBytes(profile.directory().resolve(entry.getKey())),

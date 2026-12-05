@@ -12,8 +12,11 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import org.dustyroom.notes.be.services.InkMove;
 import org.dustyroom.notes.be.utils.RasterImages;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /** Pixel changes for one gesture, clear or move. */
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class InkEdit {
     static final int TILE = 32;
     final long before;
@@ -24,11 +27,6 @@ final class InkEdit {
     private volatile boolean spilling;
     private volatile boolean discarded;
     private volatile InkArchive archive;
-
-    InkEdit(long before, long after) {
-        this.before = before;
-        this.after = after;
-    }
 
     void capture(BufferedImage page, int x, int y) {
         int left = x / TILE * TILE;

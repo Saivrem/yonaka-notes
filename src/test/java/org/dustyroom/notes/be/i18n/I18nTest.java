@@ -3,6 +3,8 @@ package org.dustyroom.notes.be.i18n;
 import java.io.IOException;
 import java.util.List;
 import org.dustyroom.notes.be.models.i18n.Language;
+import org.dustyroom.notes.support.languages.CatalogTestBase;
+import org.dustyroom.notes.support.languages.ShippedCatalogs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;

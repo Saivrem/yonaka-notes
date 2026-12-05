@@ -2,6 +2,8 @@ package org.dustyroom.notes.be.persistence;
 
 import java.io.IOException;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.support.persistence.PersistenceTestBase;
+import org.dustyroom.notes.support.persistence.SettingsFixture;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -9,9 +11,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class LocalSettingsTest extends PersistenceTestBase {
     @Test
     void clearsSettingsAndHistoryAndPreservesUserFiles() throws Exception {
-        SettingsFixture settings = new SettingsFixture(profile);
+        SettingsFixture settings = settingsFixture();
         settings.load();
-        profile.recent().savePage(DOCUMENT, 4);
+        profile().recent().savePage(DOCUMENT, 4);
         settings.assertState("populated");
 
         settings.reset();
@@ -20,9 +22,9 @@ class LocalSettingsTest extends PersistenceTestBase {
 
     @Test
     void failureClearingRecentRollsBackBothDatabasesAndPreservesPreferences() throws Exception {
-        SettingsFixture settings = new SettingsFixture(profile);
+        SettingsFixture settings = settingsFixture();
         settings.load();
-        profile.recent().savePage(DOCUMENT, 4);
+        profile().recent().savePage(DOCUMENT, 4);
         settings.rejectDeletes();
 
         assertThrows(IOException.class, settings::reset);
@@ -31,21 +33,21 @@ class LocalSettingsTest extends PersistenceTestBase {
 
     @Test
     void oldClientsCanReplaceHistoryWithoutLosingSavedPage() throws Exception {
-        SettingsFixture settings = new SettingsFixture(profile);
+        SettingsFixture settings = settingsFixture();
         settings.load();
-        assertEquals(0, profile.recent().savedPage(DOCUMENT));
+        assertEquals(0, profile().recent().savedPage(DOCUMENT));
 
-        profile.recent().savePage(DOCUMENT, 4);
-        assertEquals(4, profile.recent().savedPage(DOCUMENT));
+        profile().recent().savePage(DOCUMENT, 4);
+        assertEquals(4, profile().recent().savedPage(DOCUMENT));
         settings.replaceLegacyEntry();
         settings.assertState("populated");
     }
 
     @Test
     void resettingOneProfilePreservesTheOtherWithTheSameDocument() throws Exception {
-        SettingsFixture first = new SettingsFixture(profile);
+        SettingsFixture first = settingsFixture();
         first.load();
-        profile.recent().savePage(DOCUMENT, 4);
+        profile().recent().savePage(DOCUMENT, 4);
 
         NotebookProfile other = newProfile("second");
         SettingsFixture second = new SettingsFixture(other);

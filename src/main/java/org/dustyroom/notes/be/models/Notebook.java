@@ -16,6 +16,8 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffLayers;
 import org.dustyroom.notes.be.io.TiffReader;
@@ -23,6 +25,7 @@ import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
 import org.dustyroom.notes.be.utils.RasterImages;
 
+@Accessors(fluent = true)
 public final class Notebook implements AutoCloseable {
     public static final int NEW_PAGE_DENSITY = 2;
     static final long HISTORY_BUDGET = 64L * 1024 * 1024;
@@ -34,10 +37,13 @@ public final class Notebook implements AutoCloseable {
     private final Set<NotebookSheet> cached = new HashSet<>();
     private final Deque<Step> undo = new ArrayDeque<>();
     private final Deque<Step> redo = new ArrayDeque<>();
+    @Getter
     private NotebookInfo info = new NotebookInfo(UUID.randomUUID(), "", "");
+    @Getter
     private Paper defaultPaper = Paper.PLAIN;
     private Path source;
     private int current;
+    @Getter
     private volatile BufferedImage page;
     private boolean modified;
     private long sequence;
@@ -77,10 +83,6 @@ public final class Notebook implements AutoCloseable {
 
     public PrintResolution resolution(int index) {
         return sheets.get(index).resolution;
-    }
-
-    public NotebookInfo info() {
-        return info;
     }
 
     public void loadInfo(NotebookInfo metadata) {
@@ -126,10 +128,6 @@ public final class Notebook implements AutoCloseable {
 
     private StoredPage directory(int index, long offset) {
         return offset == 0 ? null : new StoredPage(source, index, offset);
-    }
-
-    public Paper defaultPaper() {
-        return defaultPaper;
     }
 
     public StoredPage storedBackground(int index) {
@@ -278,10 +276,6 @@ public final class Notebook implements AutoCloseable {
 
     public BufferedImage cachedPage(int index) {
         return sheets.get(index).ink.image;
-    }
-
-    public BufferedImage page() {
-        return page;
     }
 
     public int pageCount() {

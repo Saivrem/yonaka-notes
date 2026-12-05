@@ -30,9 +30,10 @@ import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import static org.dustyroom.notes.fe.InkColorControlsTest.button;
+import static org.dustyroom.notes.support.editor.EditorComponents.button;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HomePanelTest extends EditorTestBase {

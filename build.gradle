@@ -43,6 +43,12 @@ if (os.startsWith('mac')) {
 ext.includesStylusNative = nativePlatform != null
 
 dependencies {
+    def lombok = 'org.projectlombok:lombok:1.18.48'
+    compileOnly lombok
+    annotationProcessor lombok
+    testCompileOnly lombok
+    testAnnotationProcessor lombok
+
     implementation('com.google.code.gson:gson:2.15.0') { transitive = false }
     implementation 'com.formdev:flatlaf:3.8'
     runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
@@ -75,6 +81,7 @@ tasks.register('languageIndex') {
     }
 }
 sourceSets.main.resources.srcDir(languageIndex)
+sourceSets.test.java.srcDir('src/testSupport/java')
 tasks.named('processResources') {
     dependsOn tasks.named('languageIndex')
     from('LICENSE') { into 'META-INF' }

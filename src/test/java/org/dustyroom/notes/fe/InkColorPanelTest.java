@@ -10,6 +10,7 @@ import javax.swing.*;
 import javax.swing.colorchooser.AbstractColorChooserPanel;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -73,13 +74,13 @@ class InkColorPanelTest extends EditorTestBase {
             int index = tools.getComponentZOrder(width);
             JButton color = (JButton) tools.getComponent(index + 1);
             assertEquals("Clear page ink", ((JButton) tools.getComponent(index + 2)).getToolTipText());
-            InkColorControlsTest.button(root, "Red").doClick(0);
+            EditorComponents.button(root, "Red").doClick(0);
             assertEquals(new InkSwatch(new Color(0x9f423a)), color.getIcon());
-            InkColorControlsTest.button(root, "Eraser").doClick(0);
+            EditorComponents.button(root, "Eraser").doClick(0);
             assertFalse(color.isEnabled());
-            InkColorControlsTest.button(root, "Selection").doClick(0);
+            EditorComponents.button(root, "Selection").doClick(0);
             assertFalse(color.isEnabled());
-            InkColorControlsTest.button(root, "Pen").doClick(0);
+            EditorComponents.button(root, "Pen").doClick(0);
             assertTrue(color.isEnabled());
             try {
                 for (String language : List.of("en-US", "ru-RU", "ja-JP")) {

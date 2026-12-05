@@ -19,6 +19,7 @@ import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.fe.i18n.UiText;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 

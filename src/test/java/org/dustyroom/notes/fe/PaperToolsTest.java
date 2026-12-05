@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.Paper;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,7 +27,7 @@ class PaperToolsTest extends EditorTestBase {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
                 canvas.setSize(canvas.getPreferredSize());
                 canvas.addPropertyChangeListener("page", event -> changed.countDown());
-                InkColorControlsTest.button(root, preset.toString()).doClick();
+                EditorComponents.button(root, preset.toString()).doClick();
             });
             assertTrue(changed.await(5, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
@@ -100,7 +101,7 @@ class PaperToolsTest extends EditorTestBase {
     }
 
     private static void selectTool(JRootPane root, String name) {
-        InkColorControlsTest.button(root, name).doClick();
+        EditorComponents.button(root, name).doClick();
     }
 
     private static BufferedImage painted(PageCanvas canvas) {

@@ -1,6 +1,7 @@
-package org.dustyroom.notes.fe;
+package org.dustyroom.notes.support.languages;
 
 import java.awt.Point;
+import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
 import javax.swing.JMenu;
@@ -10,15 +11,16 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.fe.i18n.UiText;
 
-import static org.dustyroom.notes.fe.InkColorControlsTest.button;
+import static org.dustyroom.notes.support.editor.EditorComponents.button;
 import static org.junit.jupiter.api.Assertions.*;
 
-final class TranslatedNotebook {
-    record Labels(String file, String newNotebook, String page, String help, String about, String undo,
+public final class TranslatedNotebook {
+    public record Labels(String file, String newNotebook, String page, String help, String about, String undo,
                   String eraser, String clear, String brush) {}
 
     private final JRootPane root;
-    private final PageCanvas canvas;
+    private final Supplier<Notebook> currentNotebook;
+    private final Action undo;
     private final Notebook notebook;
     private final AbstractButton clear;
     private final AbstractButton brush;
@@ -26,10 +28,11 @@ final class TranslatedNotebook {
     private final Point point = new Point(10, 10);
     private final int ink;
 
-    TranslatedNotebook(JRootPane root, Labels english) {
+    public TranslatedNotebook(JRootPane root, Supplier<Notebook> currentNotebook, Action undo, Labels english) {
         this.root = root;
-        canvas = EditorComponents.find(root, PageCanvas.class);
-        notebook = canvas.notebook();
+        this.currentNotebook = currentNotebook;
+        this.undo = undo;
+        notebook = currentNotebook.get();
         notebook.draw(point, point, 4);
         ink = pixel();
         clear = button(root, english.clear());
@@ -39,19 +42,19 @@ final class TranslatedNotebook {
         brush.doClick(0);
     }
 
-    void switchTo(String id, Labels expected) {
+    public void switchTo(String id, Labels expected) {
         I18n.select(id);
         UiText.refresh();
         assertLabels(expected);
-        assertSame(notebook, canvas.notebook());
+        assertSame(notebook, currentNotebook.get());
         assertTrue(notebook.isModified());
         assertEquals(ink, pixel());
     }
 
-    void clearAndUndo() {
+    public void clearAndUndo() {
         clear.doClick(0);
         assertEquals(0, pixel());
-        canvas.undo.actionPerformed(null);
+        undo.actionPerformed(null);
         assertEquals(ink, pixel());
     }
 
@@ -60,7 +63,7 @@ final class TranslatedNotebook {
         JMenu file = menu.getMenu(0);
         JMenu help = menu.getMenu(menu.getMenuCount() - 1);
         Labels actual = new Labels(file.getText(), file.getItem(0).getText(), menu.getMenu(3).getText(),
-                help.getText(), help.getItem(0).getText(), (String) canvas.undo.getValue(Action.NAME),
+                help.getText(), help.getItem(0).getText(), (String) undo.getValue(Action.NAME),
                 eraser.getAccessibleContext().getAccessibleName(), clear.getToolTipText(), brush.getToolTipText());
         assertEquals(expected, actual);
         assertSame(brush, button(root, expected.brush()));

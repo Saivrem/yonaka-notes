@@ -10,6 +10,7 @@ import javax.swing.*;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,8 +24,8 @@ class DrawingToolsTest extends EditorTestBase {
             installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             page.setSize(page.getPreferredSize());
-            InkColorControlsTest.button(root, "Ink brush").doClick();
-            InkColorControlsTest.button(root, "Blue").doClick();
+            EditorComponents.button(root, "Ink brush").doClick();
+            EditorComponents.button(root, "Blue").doClick();
             EditorComponents.find(root, JSlider.class).setValue(8);
             int blue = page.penColor().getRGB();
             page.beginStroke(new Point(10, 20), 0);
@@ -68,7 +69,7 @@ class DrawingToolsTest extends EditorTestBase {
             Point center = new Point(40, 40);
             page.beginStroke(center, 1);
             page.endStroke(center);
-            InkColorControlsTest.button(root, "Highlighter").doClick();
+            EditorComponents.button(root, "Highlighter").doClick();
             assertEquals(25, page.opacity());
             assertEquals(50, page.tool().maximumOpacity);
             assertEquals(Color.YELLOW, page.penColor());
@@ -79,10 +80,10 @@ class DrawingToolsTest extends EditorTestBase {
             page.endStroke(left);
             assertEquals(0xff404000, page.page().getRGB(80, 80));
             assertEquals(0x40ffff00, page.page().getRGB(60, 80));
-            InkColorControlsTest.button(root, "Pencil").doClick();
+            EditorComponents.button(root, "Pencil").doClick();
             assertEquals(100, page.opacity());
             page.setOpacity(70);
-            InkColorControlsTest.button(root, "Blue").doClick();
+            EditorComponents.button(root, "Blue").doClick();
             Point pencil = new Point(20, 20);
             page.dispatchEvent(new MouseEvent(page, MouseEvent.MOUSE_PRESSED, 0, 0, 20, 20, 1, false, MouseEvent.BUTTON1));
             page.dispatchEvent(new MouseEvent(page, MouseEvent.MOUSE_RELEASED, 0, 0, 20, 20, 1, false, MouseEvent.BUTTON1));
@@ -100,10 +101,10 @@ class DrawingToolsTest extends EditorTestBase {
             assertEquals(0, page.page().getRGB(60, 80));
             edit.getItem(1).doClick();
             edit.getItem(1).doClick();
-            InkColorControlsTest.button(root, "Highlighter").doClick();
+            EditorComponents.button(root, "Highlighter").doClick();
             assertEquals(25, page.opacity());
             assertEquals(Color.YELLOW, page.penColor());
-            InkColorControlsTest.button(root, "Pencil").doClick();
+            EditorComponents.button(root, "Pencil").doClick();
             assertEquals(70, page.opacity());
             assertEquals(new Color(65, 102, 151), page.penColor());
         });

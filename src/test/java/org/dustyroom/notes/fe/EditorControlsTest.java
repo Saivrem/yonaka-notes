@@ -13,6 +13,7 @@ import javax.imageio.ImageIO;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.dustyroom.notes.be.persistence.BackgroundLibrary;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.io.TempDir;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
@@ -57,7 +58,7 @@ class EditorControlsTest extends EditorTestBase {
             installEditor(root);
             PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
             for (String name : List.of("Undo", "Redo")) {
-                AbstractButton button = InkColorControlsTest.button(toolbar, name);
+                AbstractButton button = EditorComponents.button(toolbar, name);
                 assertEquals(new Dimension(38, 38), button.getPreferredSize());
                 assertEquals(24, button.getIcon().getIconWidth());
                 assertEquals(24, button.getIcon().getIconHeight());
@@ -75,15 +76,15 @@ class EditorControlsTest extends EditorTestBase {
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         NotebookFiles files = (NotebookFiles) root.getJMenuBar().getMenu(0);
-        JMenu paperMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Paper");
+        JMenu paperMenu = (JMenu) EditorComponents.button(root.getJMenuBar(), "Paper");
         JPopupMenu choices = picker.getComponentPopupMenu();
         clickAndWait(page, (JMenuItem) choices.getComponent(1));
         SwingUtilities.invokeAndWait(() -> {
-            assertNotNull(InkColorControlsTest.button(choices, "Import background…"));
+            assertNotNull(EditorComponents.button(choices, "Import background…"));
             assertEquals(Paper.DOTS, page.notebook().paper(0));
-            assertTrue(InkColorControlsTest.button(paperMenu, "Dots").isSelected());
+            assertTrue(EditorComponents.button(paperMenu, "Dots").isSelected());
         });
-        clickAndWait(page, InkColorControlsTest.button(paperMenu, "Grid"));
+        clickAndWait(page, EditorComponents.button(paperMenu, "Grid"));
         clickAndWait(page, root.getJMenuBar().getMenu(1).getItem(0));
         SwingUtilities.invokeAndWait(() -> assertEquals("Dots ▾", picker.getText()));
         clickAndWait(page, root.getJMenuBar().getMenu(1).getItem(1));
@@ -115,8 +116,8 @@ class EditorControlsTest extends EditorTestBase {
             NotebookFiles files = installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             PaperPicker picker = new PaperPicker(page, files, library);
-            JMenu user = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "My backgrounds");
-            assertNotNull(InkColorControlsTest.button(picker.getComponentPopupMenu(), "Manage backgrounds…"));
+            JMenu user = (JMenu) EditorComponents.button(picker.getComponentPopupMenu(), "My backgrounds");
+            assertNotNull(EditorComponents.button(picker.getComponentPopupMenu(), "Manage backgrounds…"));
             JPopupMenu popup = user.getPopupMenu();
             popup.addContainerListener(new ContainerAdapter() {
                 @Override
@@ -151,7 +152,7 @@ class EditorControlsTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> installEditor(root));
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
-        JMenu worksheets = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
+        JMenu worksheets = (JMenu) EditorComponents.button(picker.getComponentPopupMenu(), "Worksheets");
         JMenu languages = (JMenu) worksheets.getItem(0);
         JMenu kana = (JMenu) languages.getItem(0);
         clickAndWait(page, kana.getItem(0));
@@ -169,8 +170,8 @@ class EditorControlsTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> installEditor(root));
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         PaperPicker picker = EditorComponents.find(root, PaperPicker.class);
-        JMenu toolbar = (JMenu) InkColorControlsTest.button(picker.getComponentPopupMenu(), "Worksheets");
-        JMenu pageMenu = (JMenu) InkColorControlsTest.button(root.getJMenuBar(), "Worksheets");
+        JMenu toolbar = (JMenu) EditorComponents.button(picker.getComponentPopupMenu(), "Worksheets");
+        JMenu pageMenu = (JMenu) EditorComponents.button(root.getJMenuBar(), "Worksheets");
         SwingUtilities.invokeAndWait(() -> {
             for (JMenu worksheets : List.of(toolbar, pageMenu)) {
                 assertEquals(3, worksheets.getItemCount());
@@ -181,10 +182,10 @@ class EditorControlsTest extends EditorTestBase {
         });
         List<String> labels = List.of("Cornell notes", "Isometric dots", "Guitar tablature", "Manuscript paper");
         for (String label : labels) {
-            assertNotNull(InkColorControlsTest.button(toolbar, label));
-            assertNotNull(InkColorControlsTest.button(pageMenu, label));
+            assertNotNull(EditorComponents.button(toolbar, label));
+            assertNotNull(EditorComponents.button(pageMenu, label));
             JMenu menu = label.equals("Manuscript paper") ? pageMenu : toolbar;
-            clickAndWait(page, InkColorControlsTest.button(menu, label));
+            clickAndWait(page, EditorComponents.button(menu, label));
             assertEquals(label, page.notebook().paperName(0));
             BufferedImage original = page.notebook().readOriginal(0);
             assertEquals(960, original.getWidth());

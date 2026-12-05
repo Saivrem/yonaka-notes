@@ -8,6 +8,7 @@ import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +21,7 @@ class ClearPageTest extends EditorTestBase {
             installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
             Notebook book = page.notebook();
-            AbstractButton clear = InkColorControlsTest.button(root, "Clear page ink");
+            AbstractButton clear = EditorComponents.button(root, "Clear page ink");
             clear.doClick();
             assertFalse(book.isModified());
             book.page().setRGB(30, 30, Color.RED.getRGB());

@@ -5,6 +5,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +23,7 @@ class InkSelectionTest extends EditorTestBase {
                     page.page().setRGB(x, y, Color.RED.getRGB());
                 }
             }
-            InkColorControlsTest.button(root, "Selection").doClick();
+            EditorComponents.button(root, "Selection").doClick();
             drag(page, new Point(10, 10), new Point(25, 25));
             assertFalse(page.notebook().isModified());
             Point inside = new Point(17, 17);

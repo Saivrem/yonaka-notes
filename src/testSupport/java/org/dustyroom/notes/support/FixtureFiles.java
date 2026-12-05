@@ -10,7 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 public final class FixtureFiles {
+    public static final FixtureFiles ROOT = new FixtureFiles("/");
     public static final FixtureFiles LANGUAGES = new FixtureFiles("/languages/");
     public static final FixtureFiles PERSISTENCE = new FixtureFiles("/persistence/");
     private static final Gson JSON = new Gson();
@@ -41,6 +44,10 @@ public final class FixtureFiles {
         try (BufferedReader input = reader(name)) {
             return JSON.fromJson(input, type);
         }
+    }
+
+    public <T> void assertByExpected(String name, Class<T> type, T actual) throws IOException {
+        assertEquals(json(name, type), actual, name);
     }
 
     public Path copy(String name, Path target) throws IOException {

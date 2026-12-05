@@ -20,6 +20,7 @@ import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.utils.RasterImages;
 import java.awt.image.MultiResolutionImage;
 import javax.swing.ImageIcon;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

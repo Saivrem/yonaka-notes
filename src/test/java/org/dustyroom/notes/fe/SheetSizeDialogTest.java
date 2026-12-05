@@ -3,6 +3,7 @@ package org.dustyroom.notes.fe;
 import java.awt.Component;
 import java.util.List;
 import javax.swing.*;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,8 +14,8 @@ class SheetSizeDialogTest {
         SwingUtilities.invokeAndWait(() -> {
             SheetSizeDialog form = new SheetSizeDialog();
             JComboBox<?> format = EditorComponents.find(form, JComboBox.class);
-            AbstractButton portrait = InkColorControlsTest.button(form, "Portrait");
-            AbstractButton landscape = InkColorControlsTest.button(form, "Landscape");
+            AbstractButton portrait = EditorComponents.button(form, "Portrait");
+            AbstractButton landscape = EditorComponents.button(form, "Landscape");
             JTextField width = (JTextField) field(form, "Width, mm");
             JTextField height = (JTextField) field(form, "Height, mm");
             JTextField dpi = (JTextField) field(form, "Resolution, DPI");

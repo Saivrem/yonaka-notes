@@ -1,5 +1,6 @@
 package org.dustyroom.notes.support.languages;
 
+import java.awt.Container;
 import java.awt.Point;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
@@ -16,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public final class TranslatedNotebook {
     private final JRootPane root;
+    private final Container toolbar;
     private final Supplier<Notebook> currentNotebook;
     private final Action undo;
     private final Notebook notebook;
@@ -25,16 +27,17 @@ public final class TranslatedNotebook {
     private final Point point = new Point(10, 10);
     private final int ink;
 
-    public TranslatedNotebook(JRootPane root, Supplier<Notebook> currentNotebook, Action undo, Labels english) {
+    public TranslatedNotebook(JRootPane root, Container toolbar, Supplier<Notebook> currentNotebook, Action undo, Labels english) {
         this.root = root;
+        this.toolbar = toolbar;
         this.currentNotebook = currentNotebook;
         this.undo = undo;
         notebook = currentNotebook.get();
         notebook.draw(point, point, 4);
         ink = pixel();
-        clear = button(root, english.getClear());
-        brush = button(root, english.getBrush());
-        eraser = button(root, english.getEraser());
+        clear = button(toolbar, english.getClear());
+        brush = button(toolbar, english.getBrush());
+        eraser = button(toolbar, english.getEraser());
         assertLabels(english);
         brush.doClick(0);
     }
@@ -63,9 +66,9 @@ public final class TranslatedNotebook {
                 help.getText(), help.getItem(0).getText(), (String) undo.getValue(Action.NAME),
                 eraser.getAccessibleContext().getAccessibleName(), clear.getToolTipText(), brush.getToolTipText());
         assertEquals(expected, actual);
-        assertSame(brush, button(root, expected.getBrush()));
-        assertSame(clear, button(root, expected.getClear()));
-        assertSame(eraser, button(root, expected.getEraser()));
+        assertSame(brush, button(toolbar, expected.getBrush()));
+        assertSame(clear, button(toolbar, expected.getClear()));
+        assertSame(eraser, button(toolbar, expected.getEraser()));
     }
 
     private int pixel() {

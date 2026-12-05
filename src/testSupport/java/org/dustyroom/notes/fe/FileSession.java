@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
 
@@ -42,17 +43,35 @@ class FileSession implements AutoCloseable {
     }
 
     void install(RecentNotebooks history) {
-        root = new JRootPane();
-        quit = new CountDownLatch(1);
-        if (history == null) {
-            files = base.installEditor(root, this::chooseOpen, this::chooseSave,
-                    this::reportError, this::confirm, quit::countDown);
-        } else {
-            files = NotebookWindow.installEditor(root, base.createAppearance(), history, this::chooseOpen,
-                    this::chooseSave, this::reportError, this::confirm, quit::countDown);
-        }
+        Appearance appearance = base.createAppearance();
+        RecentNotebooks recent = history == null ? appearance.profile.recent() : history;
+        installApplication(appearance, recent).showEditor();
         page = EditorComponents.find(root, PageCanvas.class);
         page.setSize(page.getPreferredSize());
+    }
+
+    NotebookScreens installApplication(Appearance appearance, RecentNotebooks recent) {
+        return installApplication(appearance, new NotebookLibrary(recent, appearance.profile.getPreferences()));
+    }
+
+    NotebookScreens installApplication(Appearance appearance, NotebookLibrary library) {
+        root = new JRootPane();
+        quit = new CountDownLatch(1);
+        NotebookScreens screens = new NotebookScreens(root, appearance, library,
+                this::chooseOpen, this::chooseSave, this::reportError, this::confirm, quit::countDown, this::reportError);
+        files = screens.getFiles();
+        return screens;
+    }
+
+    void start(NotebookScreens screens, StartupFiles requests) {
+        NotebookDraft draft = new NotebookDraft(directory);
+        screens.start(new NotebookLaunch(draft, files.library, files.papers, requests), requests);
+    }
+
+    void startDraft(NotebookDraft draft) {
+        files.profile.getPreferences().put("notebookFolder", path("library").toString());
+        NotebookLaunch launch = new NotebookLaunch(draft, files.library, files.papers, new StartupFiles());
+        files.startLaunch(launch, () -> {});
     }
 
     private void reportError(String message) {

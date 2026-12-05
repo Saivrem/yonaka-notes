@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.StoredPage;
 
 final class PageSidebar extends JPanel {
     private final PageCanvas canvas;
@@ -18,6 +17,7 @@ final class PageSidebar extends JPanel {
     private final Map<Integer, PageThumbnail> previews = new HashMap<>();
     private Notebook notebook;
     private int generation;
+    private boolean refreshPending;
     private boolean updating;
     private boolean loading;
 
@@ -52,6 +52,11 @@ final class PageSidebar extends JPanel {
         UiText.accessible(append, "page.blank");
         append.addActionListener(event -> files.appendPage());
         canvas.addPropertyChangeListener("page", event -> refresh());
+        canvas.addPropertyChangeListener("enabled", event -> {
+            if (canvas.isEnabled() && refreshPending) {
+                refresh();
+            }
+        });
         canvas.addPropertyChangeListener("notebookPaper", event -> {
             previews.clear();
             generation++;
@@ -69,14 +74,26 @@ final class PageSidebar extends JPanel {
             pages.setEnabled(files.isEnabled());
             append.setEnabled(files.isEnabled());
             if (files.isEnabled()) {
-                SwingUtilities.invokeLater(this::refresh);
+                SwingUtilities.invokeLater(this::restoreSelection);
             }
         });
-        refresh();
+        // An editor prepared while Open is in flight receives the real document in the page event.
+        if (canvas.isEnabled()) {
+            refresh();
+        }
+    }
+
+    private void restoreSelection() {
+        if (canvas.isEnabled() && notebook != null && pages.getSelectedIndex() != notebook.currentIndex()) {
+            refresh();
+        } else {
+            loadVisible();
+        }
     }
 
     private void refresh() {
-        if (!canvas.isEnabled()) {
+        refreshPending = !canvas.isEnabled();
+        if (refreshPending) {
             return;
         }
         updating = true;

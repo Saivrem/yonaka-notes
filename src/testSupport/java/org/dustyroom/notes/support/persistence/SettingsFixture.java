@@ -170,7 +170,7 @@ public final class SettingsFixture {
                 profile.recent().savedPage(DOCUMENT), recentPaths());
     }
 
-    private List<String> recentPaths() throws SQLException, IOException {
+    public List<String> recentPaths() throws SQLException, IOException {
         try (Connection connection = SqliteUtils.connectReadOnly(home);
              Statement sql = connection.createStatement();
              ResultSet rows = sql.executeQuery(query("recent-paths"))) {

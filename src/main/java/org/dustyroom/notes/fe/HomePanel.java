@@ -13,10 +13,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.event.DocumentListener;
 import org.dustyroom.notes.be.i18n.I18n;
@@ -27,13 +25,10 @@ import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.fe.i18n.UiText;
 
-final class HomePanel extends JPanel implements AutoCloseable {
+final class HomePanel extends JPanel {
     private final RecentNotebooks store;
-    private final Supplier<Path> notebookFolder;
     private final NotebookFiles files;
     private final Consumer<String> error;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().daemon().name("home-files").factory());
     private List<RecentNotebook> entries = new ArrayList<>();
     private final HomeCards books = new HomeCards();
     private final JPanel library = new JPanel(new BorderLayout(0, 16));
@@ -62,11 +57,10 @@ final class HomePanel extends JPanel implements AutoCloseable {
     private boolean loading;
     private int generation;
 
-    HomePanel(NotebookFiles files, RecentNotebooks store, Supplier<Path> notebookFolder, Consumer<String> error) {
+    HomePanel(NotebookFiles files, Consumer<String> error) {
         super(new BorderLayout(16, 16));
         this.files = files;
-        this.notebookFolder = notebookFolder;
-        this.store = store;
+        this.store = files.library.getStore();
         this.error = error;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
         JLabel heading = new JLabel("Yonaka Notes ・ 夜中");
@@ -313,26 +307,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
 
     private boolean folderRefreshPending;
 
-    void installReset(JMenu help, Appearance appearance) {
-        if (help.getItemCount() > 0) {
-            help.addSeparator();
-        }
-        JMenuItem reset = help.add(UiText.item("help.reset"));
-        files.addPropertyChangeListener("enabled", event -> reset.setEnabled(files.isEnabled()));
-        reset.addActionListener(event -> {
-            String[] options = {I18n.text("ui.cancel"), I18n.text("help.resetAction")};
-            int choice = JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this),
-                    I18n.text("help.resetMessage"), I18n.text("help.reset"),
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
-            if (choice == 1 && files.isEnabled()) {
-                busy(() -> {
-                    appearance.clearLocalSettings();
-                    return null;
-                }, ignored -> appearance.applyDefaults());
-            }
-        });
-    }
-
     void folderChanged() {
         folderRefreshPending = true;
         if (active && !showingDetails) {
@@ -341,6 +315,10 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     void enter() {
+        enter(files.library.list());
+    }
+
+    void enter(CompletableFuture<List<RecentNotebook>> listing) {
         folderRefreshPending = false;
         active = true;
         showLibrary();
@@ -349,7 +327,7 @@ final class HomePanel extends JPanel implements AutoCloseable {
         int request = ++generation;
         Point position = scroll.getViewport().getViewPosition();
         Path selection = selected == null ? null : selected.getPath();
-        submit(() -> store.entries(notebookFolder.get()), entries -> {
+        receive(listing, entries -> {
             if (!active || request != generation) return;
             this.entries = new ArrayList<>(entries);
             selected = entries.stream()
@@ -370,12 +348,6 @@ final class HomePanel extends JPanel implements AutoCloseable {
         active = false;
         showLibrary();
         generation++;
-    }
-
-    void remember(NotebookDocument document, boolean opened) {
-        if (document.getPath() != null) {
-            submit(() -> { store.remember(document.getPath(), document.getId(), opened); return null; }, ignored -> {});
-        }
     }
 
     private void openSelected() {
@@ -431,29 +403,27 @@ final class HomePanel extends JPanel implements AutoCloseable {
     }
 
     private <T> void submit(Callable<T> operation, Consumer<T> success, Runnable finished) {
-        worker.execute(() -> {
-            T result;
-            try {
-                result = operation.call();
-            } catch (Exception failure) {
-                SwingUtilities.invokeLater(() -> {
-                    boolean report = active || editingFile;
-                    finished.run();
-                    String message = I18n.text("home.error", failure.getMessage());
-                    if (report) {
-                        error.accept(message);
-                    } else {
-                        notice.setText(message);
-                    }
-                });
-                return;
-            }
-            SwingUtilities.invokeLater(() -> {
-                finished.run();
-                success.accept(result);
-            });
-        });
+        receive(files.library.submit(operation), success, finished);
     }
 
-    public void close() { worker.close(); }
+    private <T> void receive(CompletableFuture<T> result, Consumer<T> success, Runnable finished) {
+        result.whenCompleteAsync((value, failure) -> {
+            boolean report = active || editingFile;
+            finished.run();
+            if (failure == null) {
+                success.accept(value);
+            } else {
+                reportFailure(failure.getCause(), report);
+            }
+        }, SwingUtilities::invokeLater);
+    }
+
+    void reportFailure(Throwable failure, boolean report) {
+        String message = I18n.text("home.error", failure.getMessage());
+        if (report) {
+            error.accept(message);
+        } else {
+            notice.setText(message);
+        }
+    }
 }

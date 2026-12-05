@@ -10,6 +10,10 @@ abstract class FileWorkflowBase extends EditorTestBase {
         return resource(WindowSteps.class, () -> new WindowSteps(editor()));
     }
 
+    final StartupSteps startup() {
+        return resource(StartupSteps.class, () -> new StartupSteps(editor()));
+    }
+
     final DraftSteps drafts() {
         return resource(DraftSteps.class, () -> new DraftSteps(editor()));
     }

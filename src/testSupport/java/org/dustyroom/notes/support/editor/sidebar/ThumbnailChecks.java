@@ -40,6 +40,12 @@ public final class ThumbnailChecks {
         assertEquals(right ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(63, 42));
     }
 
+    public static int centerPixel(Icon icon) {
+        assertNotNull(icon);
+        BufferedImage image = render(icon, 1);
+        return image.getRGB(image.getWidth() / 2, image.getHeight() / 2);
+    }
+
     public static <T> Icon previewIcon(JList<T> pages, int index) {
         Component cell = pages.getCellRenderer().getListCellRendererComponent(pages, pages.getModel().getElementAt(index),
                 index, pages.isSelectedIndex(index), false);

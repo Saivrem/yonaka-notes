@@ -32,7 +32,8 @@ abstract class EditorLanguageBase extends EditorTestBase {
         installEditor(root);
         PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
         own(canvas.getNotebook());
-        return new TranslatedNotebook(root, canvas::getNotebook, canvas.undo, labels.get(language));
+        PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
+        return new TranslatedNotebook(root, toolbar, canvas::getNotebook, canvas.undo, labels.get(language));
     }
 
     final Labels labels(String language) {

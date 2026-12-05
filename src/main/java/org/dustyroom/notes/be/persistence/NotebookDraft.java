@@ -33,6 +33,12 @@ public final class NotebookDraft implements AutoCloseable {
         return false;
     }
 
+    public void checkDocumentPath(Path path) throws IOException {
+        if (reserved(path)) {
+            throw new IOException(I18n.text("draft.reserved"));
+        }
+    }
+
     private void acquire() throws IOException {
         if (owner != null) {
             return;

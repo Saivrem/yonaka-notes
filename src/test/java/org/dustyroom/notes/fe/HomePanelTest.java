@@ -15,6 +15,16 @@ class HomePanelTest extends FileWorkflowBase {
     }
 
     @Test
+    void firstStrokeUpdatesTheThumbnailInASecondNotebookCreatedFromHome() throws Exception {
+        HomePanelSteps home = home();
+        home.launch();
+        home.openNewNotebook();
+        home.tryReturnHome();
+        home.openNewNotebook();
+        home.assertFirstStrokeChangesThumbnail();
+    }
+
+    @Test
     void homeProtectsUnsavedInkAndReopensAnEditedNotebook() throws Exception {
         HomePanelSteps home = home();
         home.launch();

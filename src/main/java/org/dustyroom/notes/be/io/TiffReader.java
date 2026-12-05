@@ -11,6 +11,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import java.util.List;
 import java.util.HashMap;
@@ -21,10 +23,8 @@ import org.dustyroom.notes.be.persistence.PaperStore;
 import javax.imageio.stream.FileImageInputStream;
 import org.dustyroom.notes.be.models.Notebook;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffReader {
-    private TiffReader() {
-    }
-
     public static Notebook open(Path path) throws IOException {
         return open(path, null);
     }

@@ -32,7 +32,7 @@ class PaperToolsTest extends EditorTestBase {
             assertTrue(changed.await(5, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
-                assertEquals(preset, canvas.notebook().paper(0));
+                assertEquals(preset, canvas.getNotebook().paper(0));
                 BufferedImage before = painted(canvas);
                 int plain = Color.WHITE.getRGB();
                 assertEquals(preset == Paper.PLAIN, before.getRGB(24, 24) == plain);

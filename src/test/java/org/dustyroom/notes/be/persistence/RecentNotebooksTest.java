@@ -2,6 +2,7 @@ package org.dustyroom.notes.be.persistence;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import org.dustyroom.notes.support.persistence.DeleteFixture;
 import org.dustyroom.notes.support.persistence.PersistenceTestBase;
 import org.dustyroom.notes.support.persistence.RecentFixture;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,40 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RecentNotebooksTest extends PersistenceTestBase {
+    @Test
+    void deleteRollsBackBothDatabasesWhenImportCleanupFails() throws Exception {
+        DeleteFixture deletion = getDeleteFixture();
+        RecentNotebook card = deletion.prepare();
+
+        deletion.assertDeleteRejectedByTrigger(card);
+        deletion.assertRestored(card);
+        deletion.delete(card);
+        deletion.assertDeleted(card);
+    }
+
+    @Test
+    void failedCommitRestoresTheStagedTiffAndAllowsTheSameCardToRetry() throws Exception {
+        DeleteFixture deletion = getDeleteFixture();
+        RecentNotebook card = deletion.prepare();
+        DeleteFixture independent = newDeleteFixture("other");
+        RecentNotebook otherCard = independent.prepare();
+
+        deletion.assertDeleteFailsAtCommit(card);
+        deletion.assertRestored(card);
+        deletion.delete(card);
+        deletion.assertDeleted(card);
+        independent.assertRestored(otherCard);
+    }
+
+    @Test
+    void reportsTheRetainedTiffWhenAnotherFileOccupiesTheOriginalPathDuringRollback() throws Exception {
+        DeleteFixture deletion = getDeleteFixture();
+        RecentNotebook card = deletion.prepare();
+
+        IOException failure = deletion.replaceOriginalWhileCommitIsBlocked(card);
+        deletion.assertBothFilesRecoverable(card, failure);
+    }
+
     @Test
     void readingTheInitialPageLeavesAnUnusedProfileWithoutAHomeDatabase() throws Exception {
         RecentFixture history = getRecentFixture();

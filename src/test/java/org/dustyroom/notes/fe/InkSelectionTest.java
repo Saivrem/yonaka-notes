@@ -25,7 +25,7 @@ class InkSelectionTest extends EditorTestBase {
             }
             EditorComponents.button(root, "Selection").doClick();
             drag(page, new Point(10, 10), new Point(25, 25));
-            assertFalse(page.notebook().isModified());
+            assertFalse(page.getNotebook().isModified());
             Point inside = new Point(17, 17);
             Point shifted = new Point(37, 17);
             page.beginStroke(inside, 1);
@@ -37,12 +37,12 @@ class InkSelectionTest extends EditorTestBase {
             Object binding = page.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(KeyStroke.getKeyStroke("ESCAPE"));
             page.getActionMap().get(binding).actionPerformed(null);
             page.endStroke(shifted);
-            assertFalse(page.notebook().isModified());
+            assertFalse(page.getNotebook().isModified());
             assertEquals(Color.RED.getRGB(), paint(page).getRGB(17, 17));
             drag(page, inside, shifted);
             assertEquals(Color.RED.getRGB(), page.page().getRGB(74, 34));
             root.getJMenuBar().getMenu(1).getItem(0).doClick();
-            assertFalse(page.notebook().isModified());
+            assertFalse(page.getNotebook().isModified());
             assertEquals(Color.RED.getRGB(), page.page().getRGB(34, 34));
             assertEquals(0, page.page().getRGB(74, 34));
         });

@@ -91,7 +91,7 @@ class NotebookWindowTest extends EditorTestBase {
         AtomicReference<BufferedImage> loaded = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             loaded.set(currentPage(root));
-            assertEquals(Paper.RULED, EditorComponents.find(root, PageCanvas.class).notebook().getDefaultPaper());
+            assertEquals(Paper.RULED, EditorComponents.find(root, PageCanvas.class).getNotebook().getDefaultPaper());
             assertEquals(7, loaded.get().getWidth());
             assertEquals(3, loaded.get().getHeight());
             assertEquals(Color.GREEN.getRGB(), loaded.get().getRGB(6, 2));
@@ -187,7 +187,7 @@ class NotebookWindowTest extends EditorTestBase {
         clickAndWait(root, 1, "Open…");
         SwingUtilities.invokeAndWait(() -> {
             assertNull(warning.get());
-            assertEquals(0, EditorComponents.find(root, PageCanvas.class).notebook().currentIndex());
+            assertEquals(0, EditorComponents.find(root, PageCanvas.class).getNotebook().currentIndex());
         });
     }
 

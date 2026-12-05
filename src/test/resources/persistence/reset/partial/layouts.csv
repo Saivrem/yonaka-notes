@@ -1,0 +1,5 @@
+layout,paper,home
+Preferences only,false,false
+Legacy paper only,true,false
+Legacy home only,false,true
+Both legacy stores,true,true

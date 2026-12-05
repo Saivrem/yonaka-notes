@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import com.formdev.flatlaf.util.SystemInfo;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -42,13 +44,11 @@ import javax.swing.JScrollPane;
 import javax.swing.WindowConstants;
 import org.dustyroom.notes.be.services.NotebookFactory;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class NotebookWindow {
     private static final URI PROJECT = URI.create("https://github.com/Saivrem/yonaka-notes");
     private static final Image BRAND_IMAGE = new ImageIcon(Objects.requireNonNull(
             NotebookWindow.class.getResource("/org/dustyroom/notes/branding/yonaka-notes.png"))).getImage();
-
-    private NotebookWindow() {
-    }
 
     static int menuShortcutMask() {
         return GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
@@ -129,7 +129,7 @@ public final class NotebookWindow {
         JButton back = UiText.button("home.back");
         sidebar.add(back, BorderLayout.NORTH);
         HomePanel home = new HomePanel(files, files.recent, notebookFolder, error);
-        files.attachHome(home);
+        files.setHome(home);
         CardLayout layout = new CardLayout();
         JPanel screens = new JPanel(layout);
         root.setContentPane(screens);
@@ -259,8 +259,8 @@ public final class NotebookWindow {
         edit.add(toolbar.ink);
         menu.add(edit);
         JMenu view = UiText.menu("menu.view");
-        view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.percent()));
-        view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.percent()));
+        view.add(UiText.item("zoom.window")).addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.getPercent()));
+        view.add(UiText.item("zoom.width")).addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.getPercent()));
         view.add(UiText.item("zoom.actual")).addActionListener(event -> workspace.setZoom(ZoomMode.MANUAL, 100));
         view.addSeparator();
         view.add(appearance.themeMenu());

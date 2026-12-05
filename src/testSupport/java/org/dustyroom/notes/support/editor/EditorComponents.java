@@ -5,11 +5,11 @@ import java.awt.Container;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JMenu;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class EditorComponents {
-    private EditorComponents() {
-    }
-
     public static <T extends Component> T find(Container root, Class<T> type) {
         for (Component child : root.getComponents()) {
             if (type.isInstance(child)) {

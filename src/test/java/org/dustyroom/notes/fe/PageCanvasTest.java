@@ -193,7 +193,7 @@ class PageCanvasTest extends EditorTestBase {
 
     private static void assertCanvasMatchesPage(PageCanvas canvas) {
         pointer(canvas, MouseEvent.MOUSE_EXITED, MouseEvent.NOBUTTON, -1, -1);
-        Notebook notebook = canvas.notebook();
+        Notebook notebook = canvas.getNotebook();
         int width = canvas.getWidth();
         int height = canvas.getHeight();
         BufferedImage expected = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);

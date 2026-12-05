@@ -1,0 +1,1 @@
+SELECT annotation FROM paper;

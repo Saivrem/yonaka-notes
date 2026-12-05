@@ -30,7 +30,7 @@ class PageWorkspaceTest {
             javax.swing.JTextField percent = EditorComponents.find(zoom, javax.swing.JTextField.class);
             percent.setText("150%");
             percent.postActionEvent();
-            assertEquals(ZoomMode.MANUAL, workspace.mode());
+            assertEquals(ZoomMode.MANUAL, workspace.getMode());
             percent.setText("0");
             percent.postActionEvent();
             assertEquals("150%", percent.getText());

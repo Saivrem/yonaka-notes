@@ -1,5 +1,8 @@
 package org.dustyroom.notes.fe;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -15,7 +18,9 @@ final class PageWorkspace extends JPanel implements Scrollable {
 
     private static final int MARGIN = 9;
     private final PageCanvas page;
+    @Getter(AccessLevel.PACKAGE)
     private ZoomMode mode = ZoomMode.FIT_WIDTH;
+    @Getter(AccessLevel.PACKAGE)
     private int percent = 100;
 
     PageWorkspace(PageCanvas page) {
@@ -26,14 +31,6 @@ final class PageWorkspace extends JPanel implements Scrollable {
             revalidate();
             repaint();
         });
-    }
-
-    ZoomMode mode() {
-        return mode;
-    }
-
-    int percent() {
-        return percent;
     }
 
     void setZoom(ZoomMode mode, int percent) {

@@ -20,7 +20,7 @@ class ClearPageTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> {
             installEditor(root);
             PageCanvas page = EditorComponents.find(root, PageCanvas.class);
-            Notebook book = page.notebook();
+            Notebook book = page.getNotebook();
             AbstractButton clear = EditorComponents.button(root, "Clear page ink");
             clear.doClick();
             assertFalse(book.isModified());
@@ -36,7 +36,7 @@ class ClearPageTest extends EditorTestBase {
             assertEquals(0, book.getPage().getRGB(500, 800));
         });
         Path path = directory.resolve("cleared.tif");
-        NotebookDocuments.save(EditorComponents.find(root, PageCanvas.class).notebook(), path, true);
+        NotebookDocuments.save(EditorComponents.find(root, PageCanvas.class).getNotebook(), path, true);
         try (Notebook reopened = TiffReader.open(path)) {
             assertEquals(Color.RED.getRGB(), reopened.getPage().getRGB(30, 30));
             assertEquals(Paper.GRID, reopened.paper(1));

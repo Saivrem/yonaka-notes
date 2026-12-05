@@ -6,6 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.stream.Collectors;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.i18n.TranslationFiles;
 import org.dustyroom.notes.be.models.i18n.Language;
@@ -13,9 +15,8 @@ import org.dustyroom.notes.be.models.i18n.Language;
 import static org.dustyroom.notes.support.FixtureFiles.LANGUAGES;
 import static org.junit.jupiter.api.Assertions.*;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CatalogChecks {
-    private CatalogChecks() {}
-
     public static Language parseCatalog(String file) throws IOException {
         try (Reader input = LANGUAGES.reader(file)) {
             return I18n.parse(input);

@@ -51,7 +51,7 @@ class DrawingToolsTest extends EditorTestBase {
         PageCanvas page = EditorComponents.find(root, PageCanvas.class);
         int[] expected = page.page().getRGB(0, 0, 140, 140, null, 0, 140);
         Path file = directory.resolve("brush.tif");
-        try (Notebook notebook = page.notebook()) {
+        try (Notebook notebook = page.getNotebook()) {
             NotebookDocuments.save(notebook, file, true);
         }
         try (Notebook reopened = TiffReader.open(file)) {
@@ -71,7 +71,7 @@ class DrawingToolsTest extends EditorTestBase {
             page.endStroke(center);
             EditorComponents.button(root, "Highlighter").doClick();
             assertEquals(25, page.opacity());
-            assertEquals(50, page.tool().getMaximumOpacity());
+            assertEquals(50, page.getTool().getMaximumOpacity());
             assertEquals(Color.YELLOW, page.penColor());
             Point left = new Point(20, 40);
             Point right = new Point(60, 40);
@@ -112,7 +112,7 @@ class DrawingToolsTest extends EditorTestBase {
         Path file = directory.resolve("tools.tif");
         int pencil = page.page().getRGB(40, 40);
         assertNotEquals(0, pencil);
-        NotebookDocuments.save(page.notebook(), file, true);
+        NotebookDocuments.save(page.getNotebook(), file, true);
         BufferedImage composite = ImageIO.read(file.toFile());
         assertEquals(0xffffffbf, composite.getRGB(60, 80));
         assertEquals(0xff404000, composite.getRGB(80, 80));

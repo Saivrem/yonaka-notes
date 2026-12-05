@@ -1,17 +1,17 @@
 package org.dustyroom.notes.fe;
 
+import lombok.RequiredArgsConstructor;
+import lombok.AccessLevel;
+
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import javax.swing.*;
 import org.dustyroom.notes.be.i18n.I18n;
 
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class ThumbnailList extends JList<Integer> {
     private final NotebookFiles files;
     private int pressed = -1;
-
-    ThumbnailList(NotebookFiles files) {
-        this.files = files;
-    }
 
     static Rectangle trashBounds(Rectangle cell) {
         return new Rectangle(cell.x + cell.width - 27, cell.y + cell.height - 26, 24, 24);

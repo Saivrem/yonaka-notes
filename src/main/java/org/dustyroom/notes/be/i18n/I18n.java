@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.i18n;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.i18n.Language;
 import org.dustyroom.notes.be.io.TranslationJson;
 
@@ -16,9 +18,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class I18n {
-    private I18n() {}
-
     private static final System.Logger LOG = System.getLogger(I18n.class.getName());
     private static final Map<String, Language> BUNDLED = load();
     private static final Map<String, Language> LANGUAGES = new LinkedHashMap<>(BUNDLED);

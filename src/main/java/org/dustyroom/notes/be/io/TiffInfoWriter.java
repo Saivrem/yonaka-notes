@@ -6,13 +6,14 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Objects;
 import javax.imageio.stream.FileImageOutputStream;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.NotebookInfo;
 import static java.nio.file.StandardCopyOption.*;
 
 /** Updates tag 700 in a staged copy, retaining the original pixels, private tags and directory offsets. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffInfoWriter {
-    private TiffInfoWriter() {}
-
     public static void save(Path path, NotebookInfo expected, NotebookInfo replacement) throws IOException {
         Path file = path.toRealPath();
         BasicFileAttributes before = Files.readAttributes(file, BasicFileAttributes.class);

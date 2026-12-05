@@ -2,6 +2,7 @@
   "home.size": [1.25, 1310720],
   "home.pages": [3],
   "home.error": ["disk full"],
+  "home.retainedTiff": ["notes.tif", "destination exists"],
   "translations.rename": ["Custom English"],
   "translations.replace": ["Custom English"],
   "file.replace": ["chapter"],

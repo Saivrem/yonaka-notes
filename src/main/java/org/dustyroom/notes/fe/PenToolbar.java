@@ -72,7 +72,7 @@ final class PenToolbar extends JPanel {
         addColor(page, "ink.blue", new Color(65, 102, 151));
         ink.add(UiText.item("ink.custom")).addActionListener(event -> chooseColor.run());
         ink.add(UiText.item("ink.opacity")).addActionListener(event -> {
-            JSpinner value = new JSpinner(new SpinnerNumberModel(page.opacity(), 0, page.tool().getMaximumOpacity(), 1));
+            JSpinner value = new JSpinner(new SpinnerNumberModel(page.opacity(), 0, page.getTool().getMaximumOpacity(), 1));
             if (JOptionPane.showConfirmDialog(this, value, I18n.text("ink.percent"), JOptionPane.OK_CANCEL_OPTION)
                     == JOptionPane.OK_OPTION) {
                 page.setOpacity((int) value.getValue());
@@ -81,7 +81,7 @@ final class PenToolbar extends JPanel {
 
         EnumMap<DrawingTool, JMenuItem> choices = new EnumMap<>(DrawingTool.class);
         Runnable refresh = () -> {
-            DrawingTool tool = page.tool();
+            DrawingTool tool = page.getTool();
             picker.setIcon(new ToolIcon(tool));
             String toolKey = key(tool);
             UiText.bind(picker, "description", button -> {
@@ -89,7 +89,7 @@ final class PenToolbar extends JPanel {
                 button.setToolTipText(text);
                 button.getAccessibleContext().setAccessibleName(text);
             });
-            width.setEnabled(!page.selecting() && page.isEnabled());
+            width.setEnabled(!page.isSelecting() && page.isEnabled());
             width.repaint();
             ink.setEnabled(width.isEnabled() && files.isEnabled() && tool != DrawingTool.ERASER);
             color.setEnabled(ink.isEnabled());
@@ -101,7 +101,7 @@ final class PenToolbar extends JPanel {
                     button.getAccessibleContext().setAccessibleName(I18n.text("ink.currentColor", hex)));
             select.setEnabled(page.isEnabled());
             picker.setEnabled(page.isEnabled());
-            choices.forEach((choice, item) -> item.setSelected(!page.selecting() && choice == tool));
+            choices.forEach((choice, item) -> item.setSelected(!page.isSelecting() && choice == tool));
         };
         for (DrawingTool tool : DrawingTool.values()) {
             String name = key(tool);

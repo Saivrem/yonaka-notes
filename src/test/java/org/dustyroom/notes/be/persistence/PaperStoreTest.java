@@ -14,9 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PaperStoreTest extends PersistenceTestBase {
-    @Test
-    void loadsLegacyOverridesWithoutChangingTheVersionOneDatabase() throws Exception {
-        seed(getProfile().getDatabase(), "paper/v1.sql");
+    @ParameterizedTest
+    @ValueSource(strings = {"paper/v1.sql", "paper/v1-null-page.sql"})
+    void loadsLegacyOverridesWithoutChangingTheVersionOneDatabase(String data) throws Exception {
+        seed(getProfile().getDatabase(), data);
         PaperFixture fixture = getPaperFixture();
         byte[] original = fixture.readDatabaseBytes();
 
@@ -65,7 +66,7 @@ class PaperStoreTest extends PersistenceTestBase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"paper/v3", "paper/v4"})
+    @ValueSource(strings = {"paper/v3", "paper/v4", "paper/v42"})
     void preservesNewerColumnsAndSchemaVersion(String fixture) throws Exception {
         PaperStore store = getProfile().papers();
         store.applyToNotebook(DOCUMENT, Paper.RULED);

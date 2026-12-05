@@ -1,6 +1,6 @@
 package org.dustyroom.notes.be.persistence;
 
-import java.io.IOException;
+import java.util.List;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.persistence.PersistenceTestBase;
 import org.dustyroom.notes.support.persistence.SettingsFixture;
@@ -11,11 +11,20 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LocalSettingsTest extends PersistenceTestBase {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/persistence/reset/partial/layouts.csv", numLinesToSkip = 1)
+    void clearsOnlyTheExistingLegacyStores(String layout, boolean paperExists, boolean homeExists) throws Exception {
+        SettingsFixture settings = settingsInPathWithPunctuation();
+        settings.loadPartial(paperExists, homeExists);
+
+        settings.reset();
+        settings.assertPartialReset(paperExists, homeExists);
+    }
+
     @Test
     void clearsSettingsAndHistoryAndPreservesUserFiles() throws Exception {
         SettingsFixture settings = getSettingsFixture();
-        settings.load();
-        getProfile().recent().savePage(DOCUMENT, 4);
+        settings.loadWithSavedPage(4);
         settings.assertState("populated");
 
         settings.reset();
@@ -25,12 +34,27 @@ class LocalSettingsTest extends PersistenceTestBase {
     @Test
     void failureClearingRecentRollsBackBothDatabasesAndPreservesPreferences() throws Exception {
         SettingsFixture settings = getSettingsFixture();
-        settings.load();
-        getProfile().recent().savePage(DOCUMENT, 4);
-        settings.rejectDeletes();
+        settings.loadWithSavedPage(4);
+        List<String> original = settings.readDatabaseRows();
 
-        assertThrows(IOException.class, settings::reset);
+        settings.assertResetRejectedByTrigger();
+        assertEquals(original, settings.readDatabaseRows());
         settings.assertState("populated");
+        settings.reset();
+        settings.assertState("cleared");
+    }
+
+    @Test
+    void failedCommitRestoresClearedPreferencesAndBothDatabasesBeforeRetry() throws Exception {
+        SettingsFixture settings = getSettingsFixture();
+        settings.loadWithSavedPage(4);
+        List<String> original = settings.readDatabaseRows();
+
+        settings.assertResetFailsAtCommit();
+        assertEquals(original, settings.readDatabaseRows());
+        settings.assertState("populated");
+        settings.reset();
+        settings.assertState("cleared");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -38,7 +62,7 @@ class LocalSettingsTest extends PersistenceTestBase {
     void oldClientsCanReplaceHistoryWithoutLosingSavedPage(String layout, boolean withPositionTable, int initialPage)
             throws Exception {
         SettingsFixture settings = getSettingsFixture();
-        settings.load(withPositionTable);
+        settings.loadLegacy(withPositionTable);
         assertEquals(initialPage, getProfile().recent().savedPage(DOCUMENT));
 
         getProfile().recent().savePage(DOCUMENT, 4);
@@ -50,14 +74,12 @@ class LocalSettingsTest extends PersistenceTestBase {
     @Test
     void resettingOneProfilePreservesTheOtherWithTheSameDocument() throws Exception {
         SettingsFixture first = getSettingsFixture();
-        first.load();
-        getProfile().recent().savePage(DOCUMENT, 4);
+        first.loadWithSavedPage(4);
 
         NotebookProfile other = newProfile("second");
         SettingsFixture second = new SettingsFixture(other);
-        second.load();
+        second.loadWithSavedPage(2);
         other.papers().applyToNotebook(DOCUMENT, Paper.GRID);
-        other.recent().savePage(DOCUMENT, 2);
 
         first.assertState("populated");
         first.reset();

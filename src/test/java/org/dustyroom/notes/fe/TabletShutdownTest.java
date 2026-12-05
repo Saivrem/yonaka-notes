@@ -33,7 +33,7 @@ class TabletShutdownTest extends EditorTestBase {
                     });
             PageCanvas canvas = EditorComponents.find(frame.getRootPane(), PageCanvas.class);
             Point point = new Point(1, 1);
-            canvas.notebook().draw(point, point, 4);
+            canvas.getNotebook().draw(point, point, 4);
             files.requestQuit();
             assertTrue(Arrays.stream(frame.getWindowListeners()).anyMatch(TabletInput.class::isInstance));
             assertEquals(1L, closed.getCount());

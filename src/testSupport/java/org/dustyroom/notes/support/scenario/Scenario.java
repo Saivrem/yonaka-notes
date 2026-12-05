@@ -2,18 +2,12 @@ package org.dustyroom.notes.support.scenario;
 
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor(staticName = "start")
 public final class Scenario<C> {
     private final ScenarioFactory<C> factory;
     private final List<ScenarioStep<C>> steps = new ArrayList<>();
-
-    private Scenario(ScenarioFactory<C> factory) {
-        this.factory = factory;
-    }
-
-    public static <C> Scenario<C> start(ScenarioFactory<C> factory) {
-        return new Scenario<>(factory);
-    }
 
     public Scenario<C> then(ScenarioStep<C> action) {
         steps.add(action);

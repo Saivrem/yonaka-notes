@@ -1,5 +1,7 @@
 package org.dustyroom.notes.fe.i18n;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 
 import javax.swing.*;
@@ -10,9 +12,8 @@ import java.util.Locale;
 import java.awt.Window;
 import java.util.function.Consumer;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class UiText {
-    private UiText() {}
-
     private static final List<TranslationBinding<?>> bindings = new ArrayList<>();
 
     public static <T> void bind(T owner, String property, Consumer<T> update) {

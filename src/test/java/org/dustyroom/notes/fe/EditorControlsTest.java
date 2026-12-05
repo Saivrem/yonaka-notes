@@ -80,7 +80,7 @@ class EditorControlsTest extends EditorTestBase {
         clickAndWait(page, (JMenuItem) choices.getComponent(1));
         SwingUtilities.invokeAndWait(() -> {
             assertNotNull(EditorComponents.button(choices, "Import background…"));
-            assertEquals(Paper.DOTS, page.notebook().paper(0));
+            assertEquals(Paper.DOTS, page.getNotebook().paper(0));
             assertTrue(EditorComponents.button(paperMenu, "Dots").isSelected());
         });
         clickAndWait(page, EditorComponents.button(paperMenu, "Grid"));
@@ -132,9 +132,9 @@ class EditorControlsTest extends EditorTestBase {
         SwingUtilities.invokeAndWait(() -> {
             PaperPicker picker = (PaperPicker) root.getClientProperty("libraryPicker");
             assertEquals("Renamed sheet ▾", picker.getText());
-            assertEquals(Paper.IMAGE, page.notebook().paper(0));
+            assertEquals(Paper.IMAGE, page.getNotebook().paper(0));
             assertTrue(page.undo.isEnabled());
-            page.notebook().close();
+            page.getNotebook().close();
         });
     }
 
@@ -150,9 +150,9 @@ class EditorControlsTest extends EditorTestBase {
         clickAndWait(page, kana.getItem(0));
         SwingUtilities.invokeAndWait(() -> {
             assertEquals("あいうえお ▾", picker.getText());
-            assertEquals(Paper.IMAGE, page.notebook().paper(0));
+            assertEquals(Paper.IMAGE, page.getNotebook().paper(0));
             assertTrue(page.undo.isEnabled());
-            page.notebook().close();
+            page.getNotebook().close();
         });
     }
 
@@ -178,8 +178,8 @@ class EditorControlsTest extends EditorTestBase {
             assertNotNull(EditorComponents.button(pageMenu, label));
             JMenu menu = label.equals("Manuscript paper") ? pageMenu : toolbar;
             clickAndWait(page, EditorComponents.button(menu, label));
-            assertEquals(label, page.notebook().paperName(0));
-            BufferedImage original = page.notebook().readOriginal(0);
+            assertEquals(label, page.getNotebook().paperName(0));
+            BufferedImage original = page.getNotebook().readOriginal(0);
             assertEquals(960, original.getWidth());
             assertEquals(1280, original.getHeight());
             assertEquals(0, original.getRGB(0, 0));
@@ -190,7 +190,7 @@ class EditorControlsTest extends EditorTestBase {
             page.endStroke(new Point(120, 44));
         });
         Path file = directory.resolve("music.tif");
-        try (Notebook notebook = page.notebook()) {
+        try (Notebook notebook = page.getNotebook()) {
             NotebookDocuments.save(notebook, file, true);
         }
         BufferedImage composite = ImageIO.read(file.toFile());

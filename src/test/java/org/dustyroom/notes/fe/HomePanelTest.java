@@ -133,11 +133,11 @@ class HomePanelTest extends EditorTestBase {
                 canvas.endStroke(dot);
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertFalse(home.isVisible());
-                assertTrue(canvas.notebook().isModified());
+                assertTrue(canvas.getNotebook().isModified());
                 answer.set(SaveDecision.SAVE);
                 button(root.getContentPane(), "← Home").doClick(0);
                 assertFalse(home.isVisible());
-                assertTrue(canvas.notebook().isModified());
+                assertTrue(canvas.getNotebook().isModified());
                 destination.set(directory.resolve("absent/file.tiff"));
                 button(root.getContentPane(), "← Home").doClick(0);
                 return null;
@@ -192,7 +192,7 @@ class HomePanelTest extends EditorTestBase {
             until(() -> !home.isVisible());
             edt(() -> {
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
-                assertEquals("漢字", canvas.notebook().getInfo().getTitle());
+                assertEquals("漢字", canvas.getNotebook().getInfo().getTitle());
                 canvas.beginStroke(new Point(20, 20), 1);
                 canvas.endStroke(new Point(20, 20));
                 answer.set(SaveDecision.DISCARD);

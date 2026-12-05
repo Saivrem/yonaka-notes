@@ -32,6 +32,7 @@ import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
 
 final class PageCanvas extends JComponent {
+    @Getter(AccessLevel.PACKAGE)
     private Notebook notebook;
     private Point previous;
     static final int DEFAULT_WIDTH = 2;
@@ -40,6 +41,7 @@ final class PageCanvas extends JComponent {
     private double previousWidth;
     @Getter(AccessLevel.PACKAGE)
     private boolean nativeInput;
+    @Getter(AccessLevel.PACKAGE)
     private DrawingTool tool = DrawingTool.PEN;
     private final EnumMap<DrawingTool, Color> colors = new EnumMap<>(DrawingTool.class);
     private final EnumMap<DrawingTool, Integer> opacities = new EnumMap<>(DrawingTool.class);
@@ -52,15 +54,8 @@ final class PageCanvas extends JComponent {
     private BufferedImage paperDisplay;
 
     private final InkSelection selection = new InkSelection();
+    @Getter(AccessLevel.PACKAGE)
     private boolean selecting;
-
-    DrawingTool tool() {
-        return tool;
-    }
-
-    boolean selecting() {
-        return selecting;
-    }
 
     double previewWidth() {
         return InkPen.width(tool, penWidth, 1);
@@ -214,10 +209,6 @@ final class PageCanvas extends JComponent {
         inkDisplay = null;
         firePropertyChange("ink", false, true);
         repaint();
-    }
-
-    Notebook notebook() {
-        return notebook;
     }
 
     @Override

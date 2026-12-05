@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.io;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 import java.io.IOException;
 import java.nio.ByteOrder;
@@ -14,6 +16,7 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 
 /** Classic TIFF directory links. ImageIO handles all pixel encoding and decoding. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffLayers {
     static final int RASTER_DENSITY = 65000;
     static final int PAPER_NAME = 65002;
@@ -24,8 +27,6 @@ public final class TiffLayers {
     static final String INK = FORMAT + "Ink";
 
     static final String ORIGINAL = FORMAT + "Original ";
-
-    private TiffLayers() { }
 
     public static List<TiffPage> read(Path path) throws IOException {
         try (FileImageInputStream in = new FileImageInputStream(path.toFile())) {

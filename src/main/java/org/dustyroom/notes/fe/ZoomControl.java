@@ -35,14 +35,14 @@ final class ZoomControl extends JPanel implements FocusListener {
             choices.add(item);
             menu.add(item);
         }
-        window.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.percent()));
-        width.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.percent()));
+        window.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.getPercent()));
+        width.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.getPercent()));
         manual.addActionListener(event -> {
             percent.requestFocusInWindow();
             percent.selectAll();
         });
         modes.addActionListener(event -> {
-            switch (workspace.mode()) {
+            switch (workspace.getMode()) {
                 case FIT_WINDOW -> window.setSelected(true);
                 case FIT_WIDTH -> width.setSelected(true);
                 case MANUAL -> manual.setSelected(true);
@@ -84,8 +84,8 @@ final class ZoomControl extends JPanel implements FocusListener {
     }
 
     private void refresh() {
-        long value = workspace.mode() == ZoomMode.MANUAL
-                ? workspace.percent() : Math.round(workspace.displayScale() * 100);
+        long value = workspace.getMode() == ZoomMode.MANUAL
+                ? workspace.getPercent() : Math.round(workspace.displayScale() * 100);
         String formatted = "%d%%".formatted(value);
         if (!formatted.equals(percent.getText())) {
             percent.setText(formatted);

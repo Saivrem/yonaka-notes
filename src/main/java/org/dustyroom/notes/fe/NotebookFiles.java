@@ -1,5 +1,8 @@
 package org.dustyroom.notes.fe;
 
+import lombok.AccessLevel;
+import lombok.Setter;
+
 import java.util.concurrent.Future;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
@@ -55,6 +58,7 @@ final class NotebookFiles extends JMenu {
     final NotebookProfile profile;
     final PaperStore papers;
     private Path currentPath;
+    @Setter(AccessLevel.PACKAGE)
     private HomePanel home;
     private boolean onHome;
 
@@ -92,7 +96,7 @@ final class NotebookFiles extends JMenu {
             checkpoint.restart();
             return;
         }
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         if (!notebook.isModified() && !hasDraft) {
             return;
         }
@@ -121,10 +125,6 @@ final class NotebookFiles extends JMenu {
         });
     }
 
-    void attachHome(HomePanel panel) {
-        home = panel;
-    }
-
     void setOnHome(boolean value) {
         onHome = value;
         page.setEnabled(!value);
@@ -148,7 +148,7 @@ final class NotebookFiles extends JMenu {
                 return;
             }
             boolean forward = Boolean.TRUE.equals(event.getNewValue());
-            Notebook notebook = page.notebook();
+            Notebook notebook = page.getNotebook();
             run(forward ? "edit.redo" : "edit.undo", currentPath, () -> {
                 if (forward) {
                     notebook.redo();
@@ -163,7 +163,7 @@ final class NotebookFiles extends JMenu {
         addItem("file.new", () -> leave(() -> discardThen(() -> {
             replace(NotebookFactory.createBlank());
             currentPath = null;
-            firePropertyChange("documentOpened", null, new NotebookDocument(null, page.notebook().getId()));
+            firePropertyChange("documentOpened", null, new NotebookDocument(null, page.getNotebook().getId()));
         }))).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
         addItem("file.open", () -> open(chooseOpen.get()))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
@@ -187,8 +187,8 @@ final class NotebookFiles extends JMenu {
         if (draft != null && !onHome && currentPath == null) {
             page.finishStroke();
             checkpoint.stop();
-            if (page.notebook().isModified() || hasDraft) {
-                Notebook notebook = page.notebook();
+            if (page.getNotebook().isModified() || hasDraft) {
+                Notebook notebook = page.getNotebook();
                 run("op.save", null, () -> {
                     draft.write(notebook, null);
                     draft.close();
@@ -204,7 +204,7 @@ final class NotebookFiles extends JMenu {
         checkpoint.stop();
         setEnabled(false);
         page.setEnabled(false);
-        release(page.notebook());
+        release(page.getNotebook());
         cleanup.execute(() -> {
             if (home != null) {
                 home.close();
@@ -233,7 +233,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         page.finishStroke();
-        if (!page.notebook().isModified() && !hasDraft) {
+        if (!page.getNotebook().isModified() && !hasDraft) {
             action.run();
             return;
         }
@@ -315,7 +315,7 @@ final class NotebookFiles extends JMenu {
         if (path == null || !isEnabled()) {
             return;
         }
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         run("op.image", path, () -> {
             BufferedImage image = library.importImage(path);
             Path imported = library.getDirectory().resolve(path.getFileName());
@@ -343,7 +343,7 @@ final class NotebookFiles extends JMenu {
     }
 
     private void applyBackground(Path path, String name, Callable<BufferedImage> load) {
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         run("op.image", path, () -> {
             notebook.fitImagePaper(load.call(), name);
             return notebook;
@@ -360,7 +360,7 @@ final class NotebookFiles extends JMenu {
     }
 
     void adjustImage() {
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         int index = notebook.currentIndex();
         if (!isEnabled() || notebook.paper(index) != Paper.IMAGE) {
             return;
@@ -381,7 +381,7 @@ final class NotebookFiles extends JMenu {
         if (path == null || !isEnabled()) {
             return;
         }
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         run("op.create", path, () -> {
             notebook.appendImage(BackgroundLibrary.read(path));
             return notebook;
@@ -445,7 +445,7 @@ final class NotebookFiles extends JMenu {
     }
 
     private void replace(Notebook notebook) {
-        Notebook previous = page.notebook();
+        Notebook previous = page.getNotebook();
         page.showNotebook(notebook);
         release(previous);
     }
@@ -455,7 +455,7 @@ final class NotebookFiles extends JMenu {
     }
 
     void selectPage(int index) {
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         if (isEnabled() && index >= 0 && index != notebook.currentIndex()) {
             run("op.load", currentPath, () -> {
                 notebook.select(index);
@@ -465,7 +465,7 @@ final class NotebookFiles extends JMenu {
     }
 
     void deletePage(int index) {
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         if (isEnabled() && notebook.pageCount() > 1) {
             run("page.delete", currentPath, () -> {
                 notebook.deletePage(index);
@@ -480,7 +480,7 @@ final class NotebookFiles extends JMenu {
 
     void appendSizedPage(SheetSize size) {
         if (size != null && isEnabled()) {
-            Notebook notebook = page.notebook();
+            Notebook notebook = page.getNotebook();
             run("op.append", currentPath, () -> {
                 notebook.append(size);
                 return notebook;
@@ -489,7 +489,7 @@ final class NotebookFiles extends JMenu {
     }
 
     void appendPage(boolean samePaper) {
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         if (isEnabled()) {
             run("op.append", currentPath, () -> {
                 if (samePaper) {
@@ -503,7 +503,7 @@ final class NotebookFiles extends JMenu {
     }
 
     void changePaper(Paper preset) {
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         int index = notebook.currentIndex();
         if (!isEnabled() || preset == notebook.paper(index)) {
             return;
@@ -516,7 +516,7 @@ final class NotebookFiles extends JMenu {
 
     void applyPaperToNotebook() {
         if (isEnabled()) {
-            Notebook notebook = page.notebook();
+            Notebook notebook = page.getNotebook();
             notebook.applyPaper(notebook.paper(notebook.currentIndex()));
             page.firePropertyChange("notebookPaper", false, true);
             page.showNotebook(notebook);
@@ -553,7 +553,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
 
-        Notebook notebook = page.notebook();
+        Notebook notebook = page.getNotebook();
         run("op.save", target, () -> {
             checkDocumentPath(target);
             NotebookDocuments.save(notebook, target, copy);

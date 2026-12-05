@@ -25,7 +25,7 @@ class LanguageSwitchTest extends EditorTestBase {
                 JRootPane root = new JRootPane();
                 installEditor(root);
                 PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
-                TranslatedNotebook editor = new TranslatedNotebook(root, canvas::notebook, canvas.undo, labels.get("en-US"));
+                TranslatedNotebook editor = new TranslatedNotebook(root, canvas::getNotebook, canvas.undo, labels.get("en-US"));
                 editor.switchTo("ru-RU", labels.get("ru-RU"));
                 editor.switchTo("ja-JP", labels.get("ja-JP"));
                 editor.clearAndUndo();

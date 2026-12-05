@@ -57,12 +57,12 @@ class UnsavedNotebookTest extends EditorTestBase {
             decision = SaveDecision.SAVE;
             files.requestQuit(); // Cancel the save picker.
             assertEquals(1L, quit.getCount());
-            assertTrue(page.notebook().isModified());
+            assertTrue(page.getNotebook().isModified());
             assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
 
             decision = SaveDecision.DISCARD;
             files.getItem(0).doClick();
-            assertFalse(page.notebook().isModified());
+            assertFalse(page.getNotebook().isModified());
             assertEquals(0, page.page().getRGB(6, 8));
             files.requestQuit();
             assertEquals(5, prompts);
@@ -80,7 +80,7 @@ class UnsavedNotebookTest extends EditorTestBase {
         runAndWait(() -> files.requestQuit());
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(1L, quit.getCount());
-            assertTrue(page.notebook().isModified());
+            assertTrue(page.getNotebook().isModified());
             assertNotNull(error);
             savePath = directory.resolve("retry.tif");
         });
@@ -97,7 +97,7 @@ class UnsavedNotebookTest extends EditorTestBase {
             files.requestQuit();
             assertEquals(1, prompts);
             assertTrue(files.isEnabled());
-            assertTrue(page.notebook().isModified());
+            assertTrue(page.getNotebook().isModified());
 
             decision = SaveDecision.DISCARD;
             files.requestQuit();
@@ -117,7 +117,7 @@ class UnsavedNotebookTest extends EditorTestBase {
         });
         runAndWait(() -> files.getItem(1).doClick());
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(page.notebook().isModified());
+            assertTrue(page.getNotebook().isModified());
             assertEquals(Color.BLACK.getRGB(), page.page().getRGB(6, 8));
             assertNotNull(error);
         });

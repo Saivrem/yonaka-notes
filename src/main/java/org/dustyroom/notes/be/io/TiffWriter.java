@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.io;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 import java.awt.image.BufferedImage;
 import java.awt.color.ICC_ColorSpace;
@@ -28,10 +30,8 @@ import org.dustyroom.notes.be.models.Notebook;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffWriter {
-    private TiffWriter() {
-    }
-
     public static void save(BufferedImage page, Path destination) throws IOException {
         if (Files.exists(destination) && TiffReader.pageCount(destination) > 1) {
             throw new IOException(I18n.text("error.singleRaster"));

@@ -28,6 +28,7 @@
     "home.deleteConfirm": "ディスクから削除",
     "home.deleteWarning": "このTIFFファイルとノートのローカル設定を完全に削除しますか？",
     "home.changed": "ノートが変更されました。ホームを更新してからもう一度お試しください。",
+    "home.retainedTiff": "TIFF ファイルは %1$s に残っています。%2$s",
     "home.details": "詳細",
     "home.notebookDetails": "ノートの詳細",
     "home.close": "閉じる",

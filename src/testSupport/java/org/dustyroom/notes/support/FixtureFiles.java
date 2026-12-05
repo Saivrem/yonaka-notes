@@ -1,5 +1,7 @@
 package org.dustyroom.notes.support;
 
+import lombok.RequiredArgsConstructor;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -18,6 +20,7 @@ import org.dustyroom.notes.support.persistence.NotebookPaperDeserializer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@RequiredArgsConstructor
 public final class FixtureFiles {
     public static final FixtureFiles ROOT = new FixtureFiles("/");
     public static final FixtureFiles LANGUAGES = new FixtureFiles("/languages/");
@@ -26,10 +29,6 @@ public final class FixtureFiles {
             .registerTypeAdapter(NotebookPaper.class, new NotebookPaperDeserializer())
             .create();
     private final String directory;
-
-    public FixtureFiles(String directory) {
-        this.directory = directory;
-    }
 
     public InputStream open(String name) throws IOException {
         String path = directory + name;

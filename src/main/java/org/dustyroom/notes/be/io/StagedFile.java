@@ -5,10 +5,11 @@ import java.io.Writer;
 import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StagedFile {
-    private StagedFile() {}
-
     public static void write(Path target, FileContent content, CopyOption... moveOptions) throws IOException {
         Path temporary = Files.createTempFile(target.toAbsolutePath().getParent(), ".yonaka-", ".tmp");
         try {

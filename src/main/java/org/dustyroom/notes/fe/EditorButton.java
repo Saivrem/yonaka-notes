@@ -2,12 +2,13 @@ package org.dustyroom.notes.fe;
 
 import java.awt.*;
 import javax.swing.*;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.fe.i18n.UiText;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class EditorButton {
     static final int TOOL_HEIGHT = 38;
-
-    private EditorButton() {}
 
     static void size(JButton button, int width) {
         button.setMargin(new Insets(2, 2, 2, 2));

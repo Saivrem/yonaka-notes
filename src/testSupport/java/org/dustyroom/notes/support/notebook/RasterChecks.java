@@ -7,14 +7,15 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.List;
 import javax.imageio.ImageIO;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.support.FixtureFiles;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RasterChecks {
-    private RasterChecks() {}
-
     static void assertPages(FixtureFiles resources, List<String> pages, Notebook notebook) throws IOException {
         assertEquals(pages.size(), notebook.pageCount());
         for (int index = 0; index < pages.size(); index++) {

@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.io;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import com.google.gson.reflect.TypeToken;
 import org.dustyroom.notes.be.models.i18n.Language;
 
@@ -7,9 +9,8 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TranslationJson {
-    private TranslationJson() {}
-
     private static final TypeToken<TranslationCatalog> CATALOG = TypeToken.get(TranslationCatalog.class);
 
     public static Language read(Reader input) {

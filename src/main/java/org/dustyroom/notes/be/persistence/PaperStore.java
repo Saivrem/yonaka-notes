@@ -1,18 +1,19 @@
 package org.dustyroom.notes.be.persistence;
 
-import org.dustyroom.notes.be.i18n.I18n;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.*;
-import java.util.HashMap;
-import java.util.Map;
+import java.sql.SQLException;
 import java.util.UUID;
-import org.dustyroom.notes.be.models.Paper;
+import lombok.AccessLevel;
+import lombok.Getter;
+import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.NotebookPaper;
-import org.dustyroom.notes.be.utils.SqliteUtils;
+import org.dustyroom.notes.be.models.Paper;
+import org.jooq.DSLContext;
 
 public final class PaperStore {
+    @Getter(AccessLevel.PACKAGE)
     private final SqliteDatabase database;
     private final PaperRepository repository;
 
@@ -31,16 +32,8 @@ public final class PaperStore {
                 : Path.of(override).toAbsolutePath();
     }
 
-    void attach(Connection home) throws SQLException, IOException {
-        try (Connection initialized = database.open()) {
-            SqliteUtils.update(home, "ATTACH DATABASE ? AS settings", database.getPath().toString());
-        }
-    }
-
-    void forgetAttached(Connection home, String id) throws SQLException {
-        SqliteUtils.update(home, "DELETE FROM settings.imports WHERE document=?", id);
-        SqliteUtils.update(home, "DELETE FROM settings.paper WHERE document=?", id);
-        SqliteUtils.update(home, "DELETE FROM settings.notebook_paper WHERE document=?", id);
+    void forgetAttached(DSLContext sql, UUID id) {
+        repository.forgetAttached(sql, id);
     }
 
     public boolean exists() {
@@ -48,75 +41,40 @@ public final class PaperStore {
     }
 
     public UUID findImport(String hash) throws IOException {
-        try (Connection connection = database.openReadOnly();
-             PreparedStatement query = SqliteUtils.prepare(connection, "SELECT document FROM imports WHERE sha256=?", hash);
-             ResultSet row = query.executeQuery()) {
-            return row.next() ? UUID.fromString(row.getString(1)) : null;
+        try {
+            return repository.findImport(hash);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.legacyId"), failure);
         }
     }
 
     public UUID identify(String hash) throws IOException {
-        try (Connection connection = database.open()) {
-            SqliteUtils.update(connection, "INSERT INTO imports (sha256, document) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                    hash, UUID.randomUUID().toString());
-            try (PreparedStatement query = SqliteUtils.prepare(connection, "SELECT document FROM imports WHERE sha256=?", hash);
-                 ResultSet row = query.executeQuery()) {
-                if (!row.next()) {
-                    throw new SQLException("Missing import identity");
-                }
-                return UUID.fromString(row.getString(1));
-            }
+        try {
+            return repository.identify(hash);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.identify"), failure);
         }
     }
 
     public NotebookPaper load(UUID id) throws IOException {
-        try (Connection connection = database.open()) {
-            return readPaper(connection, id, true);
+        try {
+            return repository.load(id);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.loadPaper"), failure);
         }
     }
 
     public NotebookPaper loadLegacy(UUID id) throws IOException {
-        try (Connection connection = database.openReadOnly()) {
-            return readPaper(connection, id, SqliteSchema.userVersion(connection) >= 2);
+        try {
+            return repository.loadLegacy(id);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.legacyPaper"), failure);
         }
     }
 
-    private static NotebookPaper readPaper(Connection connection, UUID id, boolean hasDefault) throws SQLException {
-        Paper defaultPaper = Paper.PLAIN;
-        if (hasDefault) {
-            try (PreparedStatement query = SqliteUtils.prepare(connection,
-                    "SELECT preset FROM notebook_paper WHERE document=?", id.toString());
-                 ResultSet row = query.executeQuery()) {
-                if (row.next()) {
-                    defaultPaper = Paper.valueOf(row.getString(1));
-                }
-            }
-        }
-        Map<Integer, Paper> pages = new HashMap<>();
-        try (PreparedStatement query = SqliteUtils.prepare(connection,
-                "SELECT page, preset FROM paper WHERE document=?", id.toString());
-             ResultSet rows = query.executeQuery()) {
-            while (rows.next()) {
-                pages.put(rows.getInt(1), Paper.valueOf(rows.getString(2)));
-            }
-        }
-        return new NotebookPaper(defaultPaper, pages);
-    }
-
     public void set(UUID id, int page, Paper preset) throws IOException {
-        try (Connection connection = database.open()) {
-            SqliteUtils.update(connection, """
-                    INSERT INTO paper (document, page, preset) VALUES (?, ?, ?)
-                    ON CONFLICT(document, page) DO UPDATE SET preset=excluded.preset
-                    """, id.toString(), page, preset.name());
+        try {
+            repository.set(id, page, preset);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.savePaper"), failure);
         }
@@ -131,28 +89,16 @@ public final class PaperStore {
     }
 
     public void copy(UUID original, UUID copy) throws IOException {
-        try (Connection connection = database.open()) {
-            SqliteUtils.inTransaction(connection, () -> {
-                SqliteUtils.update(connection, """
-                        INSERT INTO notebook_paper (document, preset)
-                        SELECT ?, preset FROM notebook_paper WHERE document=?
-                        """, copy.toString(), original.toString());
-                SqliteUtils.update(connection, """
-                        INSERT INTO paper (document, page, preset)
-                        SELECT ?, page, preset FROM paper WHERE document=?
-                        """, copy.toString(), original.toString());
-            });
+        try {
+            repository.copy(original, copy);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.copyPaper"), failure);
         }
     }
 
     public void forget(UUID id) throws IOException {
-        try (Connection connection = database.open()) {
-            SqliteUtils.inTransaction(connection, () -> {
-                SqliteUtils.update(connection, "DELETE FROM paper WHERE document=?", id.toString());
-                SqliteUtils.update(connection, "DELETE FROM notebook_paper WHERE document=?", id.toString());
-            });
+        try {
+            repository.forget(id);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.removePaper"), failure);
         }

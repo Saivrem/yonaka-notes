@@ -47,7 +47,7 @@ final class PaperPicker extends JButton {
         setComponentPopupMenu(menu);
         addActionListener(event -> menu.show(this, getWidth() - menu.getPreferredSize().width, getHeight()));
         Runnable refresh = () -> {
-            Notebook notebook = page.notebook();
+            Notebook notebook = page.getNotebook();
             int index = notebook.currentIndex();
             Paper paper = notebook.paper(index);
             if (paper == Paper.IMAGE) {

@@ -81,8 +81,8 @@ final class PageSidebar extends JPanel {
         }
         updating = true;
         try {
-            if (notebook != canvas.notebook()) {
-                notebook = canvas.notebook();
+            if (notebook != canvas.getNotebook()) {
+                notebook = canvas.getNotebook();
                 previews.clear();
                 generation++;
             }

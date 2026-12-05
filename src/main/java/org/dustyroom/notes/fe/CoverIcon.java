@@ -9,22 +9,21 @@ import lombok.Value;
 @Value
 class CoverIcon implements Icon {
     BufferedImage image;
-    int width;
-    int height;
+    int iconWidth;
+    int iconHeight;
 
-    public int getIconWidth() { return width; }
-    public int getIconHeight() { return height; }
+    @Override
     public void paintIcon(Component component, Graphics graphics, int x, int y) {
         if (image == null) return;
-        double scale = Math.min((double) width / image.getWidth(), (double) height / image.getHeight());
+        double scale = Math.min((double) iconWidth / image.getWidth(), (double) iconHeight / image.getHeight());
         int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
         int h = Math.max(1, (int) Math.round(image.getHeight() * scale));
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             g.setColor(UIManager.getColor("Panel.background"));
-            g.fillRect(x, y, width, height);
+            g.fillRect(x, y, iconWidth, iconHeight);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(image, x + (width-w)/2, y + (height-h)/2, w, h, null);
+            g.drawImage(image, x + (iconWidth-w)/2, y + (iconHeight-h)/2, w, h, null);
         } finally { g.dispose(); }
     }
 }

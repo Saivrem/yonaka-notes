@@ -144,7 +144,7 @@ class PageSidebarTest extends EditorTestBase {
         navigate(append::doClick);
         SwingUtilities.invokeAndWait(() -> {
             assertPage(2, 2);
-            assertTrue(canvas.notebook().isModified());
+            assertTrue(canvas.getNotebook().isModified());
             assertCanvas(false, false);
             assertPreview(list, 0, true, false);
             assertPreview(list, 1, false, false);
@@ -167,7 +167,7 @@ class PageSidebarTest extends EditorTestBase {
         navigate(() -> list.setSelectedIndex(0));
         navigate(() -> files.getItem(1).doClick());
         SwingUtilities.invokeAndWait(() -> {
-            assertFalse(canvas.notebook().isModified());
+            assertFalse(canvas.getNotebook().isModified());
             assertPage(2, 2);
             assertCanvas(false, true);
             assertPreview(list, 0, true, false);
@@ -224,32 +224,32 @@ class PageSidebarTest extends EditorTestBase {
         navigate(files::appendPage);
         navigate(() -> files.changePaper(Paper.GRID));
         navigate(files::appendPage);
-        SwingUtilities.invokeAndWait(() -> assertEquals(2, canvas.notebook().currentIndex()));
+        SwingUtilities.invokeAndWait(() -> assertEquals(2, canvas.getNotebook().currentIndex()));
         navigate(() -> clickTrash(0));
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(2, list.getModel().getSize());
-            assertEquals(Paper.GRID, canvas.notebook().paper(0));
-            assertEquals(Paper.PLAIN, canvas.notebook().paper(1));
+            assertEquals(Paper.GRID, canvas.getNotebook().paper(0));
+            assertEquals(Paper.PLAIN, canvas.getNotebook().paper(1));
             assertEquals(0, list.getSelectedIndex());
         });
         navigate(() -> deleteItem(root).doClick());
         SwingUtilities.invokeAndWait(() -> {
             clickTrash(0);
             assertEquals(1, list.getModel().getSize());
-            assertEquals(Paper.PLAIN, canvas.notebook().paper(0));
+            assertEquals(Paper.PLAIN, canvas.getNotebook().paper(0));
             assertFalse(deleteItem(root).isEnabled());
         });
         navigate(() -> root.getJMenuBar().getMenu(1).getItem(0).doClick());
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(Paper.GRID, canvas.notebook().paper(0));
+            assertEquals(Paper.GRID, canvas.getNotebook().paper(0));
             assertTrue(deleteItem(root).isEnabled());
         });
         navigate(() -> root.getJMenuBar().getMenu(1).getItem(0).doClick());
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(3, list.getModel().getSize());
             assertEquals(0, list.getSelectedIndex());
-            assertEquals(Paper.DOTS, canvas.notebook().paper(0));
-            canvas.notebook().close();
+            assertEquals(Paper.DOTS, canvas.getNotebook().paper(0));
+            canvas.getNotebook().close();
         });
     }
 
@@ -271,9 +271,9 @@ class PageSidebarTest extends EditorTestBase {
 
     private void assertPage(int number, int count) {
         assertEquals(count, list.getModel().getSize());
-        assertEquals(count, canvas.notebook().pageCount());
+        assertEquals(count, canvas.getNotebook().pageCount());
         assertEquals(number, list.getSelectedValue());
-        assertEquals(number - 1, canvas.notebook().currentIndex());
+        assertEquals(number - 1, canvas.getNotebook().currentIndex());
         assertEquals("Page %d / %d".formatted(number, count), position.getText());
     }
 
@@ -305,9 +305,9 @@ class PageSidebarTest extends EditorTestBase {
         navigate(() -> files.changePaper(Paper.PLAIN));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(Paper.GRID, canvas.notebook().paper(0));
-            assertEquals(Paper.PLAIN, canvas.notebook().paper(1));
-            assertEquals(Paper.GRID, canvas.notebook().paper(2));
+            assertEquals(Paper.GRID, canvas.getNotebook().paper(0));
+            assertEquals(Paper.PLAIN, canvas.getNotebook().paper(1));
+            assertEquals(Paper.GRID, canvas.getNotebook().paper(2));
         });
     }
 
@@ -326,17 +326,17 @@ class PageSidebarTest extends EditorTestBase {
                     () -> SaveDecision.CANCEL, () -> {});
             canvas = EditorComponents.find(root, PageCanvas.class);
             files.appendImage(null);
-            assertFalse(canvas.notebook().isModified());
+            assertFalse(canvas.getNotebook().isModified());
         });
         navigate(() -> files.appendImage(damaged));
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(1, errors.size());
-            assertEquals(1, canvas.notebook().pageCount());
-            assertFalse(canvas.notebook().isModified());
+            assertEquals(1, canvas.getNotebook().pageCount());
+            assertFalse(canvas.getNotebook().isModified());
         });
         navigate(() -> files.appendImage(source));
         SwingUtilities.invokeAndWait(() -> {
-            Notebook notebook = canvas.notebook();
+            Notebook notebook = canvas.getNotebook();
             assertEquals(1, notebook.currentIndex());
             assertEquals(2, notebook.pageCount());
             assertEquals(Paper.IMAGE, notebook.paper(1));
@@ -353,7 +353,7 @@ class PageSidebarTest extends EditorTestBase {
         });
         navigate(files::appendPage);
         Files.delete(source);
-        NotebookDocuments.save(canvas.notebook(), target, false);
+        NotebookDocuments.save(canvas.getNotebook(), target, false);
         try (Notebook reopened = TiffReader.open(target)) {
             assertEquals(3, reopened.pageCount());
             reopened.select(1);
@@ -380,9 +380,9 @@ class PageSidebarTest extends EditorTestBase {
         navigate(() -> files.changePaper(Paper.GRID));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(Paper.DOTS, canvas.notebook().paper(0));
-            assertEquals(Paper.GRID, canvas.notebook().paper(1));
-            assertEquals(Paper.PLAIN, canvas.notebook().paper(2));
+            assertEquals(Paper.DOTS, canvas.getNotebook().paper(0));
+            assertEquals(Paper.GRID, canvas.getNotebook().paper(1));
+            assertEquals(Paper.PLAIN, canvas.getNotebook().paper(2));
         });
     }
 
@@ -393,12 +393,12 @@ class PageSidebarTest extends EditorTestBase {
             files = installEditor(root);
             canvas = EditorComponents.find(root, PageCanvas.class);
             files.appendSizedPage(null);
-            assertEquals(1, canvas.notebook().pageCount());
+            assertEquals(1, canvas.getNotebook().pageCount());
         });
         navigate(() -> files.appendSizedPage(SheetSize.millimetres(25.4, 50.8, 150)));
         navigate(files::appendPage);
         SwingUtilities.invokeAndWait(() -> {
-            Notebook notebook = canvas.notebook();
+            Notebook notebook = canvas.getNotebook();
             assertEquals(2, notebook.currentIndex());
             assertNull(notebook.resolution(0));
             assertEquals(PrintResolution.dpi(150), notebook.resolution(1));

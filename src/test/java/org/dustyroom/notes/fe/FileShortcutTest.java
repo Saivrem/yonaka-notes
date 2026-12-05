@@ -80,7 +80,7 @@ class FileShortcutTest extends EditorTestBase {
                         return SaveDecision.CANCEL;
                     }, () -> fail("Unexpected quit"));
             PageCanvas canvas = EditorComponents.find(root, PageCanvas.class);
-            Notebook original = canvas.notebook();
+            Notebook original = canvas.getNotebook();
             Point point = new Point(10, 10);
             original.draw(point, point, 4);
             JMenuItem item = files.getItem(0);
@@ -92,13 +92,13 @@ class FileShortcutTest extends EditorTestBase {
                     key.getModifiers(), key.getKeyCode(), KeyEvent.CHAR_UNDEFINED);
             SwingUtilities.notifyAction(action, key, press, item, press.getModifiersEx());
             assertEquals(1, prompts.get());
-            assertSame(original, canvas.notebook());
+            assertSame(original, canvas.getNotebook());
             assertTrue(original.isModified());
 
             files.setEnabled(false);
             SwingUtilities.notifyAction(action, key, press, item, press.getModifiersEx());
             assertEquals(1, prompts.get());
-            assertSame(original, canvas.notebook());
+            assertSame(original, canvas.getNotebook());
         });
     }
 }

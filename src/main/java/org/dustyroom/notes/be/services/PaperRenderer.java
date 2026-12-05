@@ -2,15 +2,15 @@ package org.dustyroom.notes.be.services;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PaperRenderer {
     private static final int SPACING = 24;
     private static final Color GUIDE = new Color(170, 190, 208);
-
-    private PaperRenderer() {
-    }
 
     public static void paint(Graphics2D graphics, BufferedImage ink, BufferedImage background, Paper paper, int width, int height) {
         paint(graphics, ink, background, paper, width, height, 1);

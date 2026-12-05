@@ -32,7 +32,7 @@ final class DraftSteps {
     void launch() throws Exception {
         editor.chooseDestination("saved.tif");
         editor.launch();
-        Edt.run(() -> editor.files.startDraft(new NotebookDraft(editor.directory)));
+        Edt.run(() -> editor.startDraft(new NotebookDraft(editor.directory)));
         FileSession.until("idle after restoring draft", editor.files::isEnabled);
     }
 

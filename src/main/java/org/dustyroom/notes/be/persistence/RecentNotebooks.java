@@ -1,5 +1,7 @@
 package org.dustyroom.notes.be.persistence;
 
+import lombok.AccessLevel;
+import lombok.Getter;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -29,11 +31,11 @@ public final class RecentNotebooks {
     private static final int HIDDEN = -1;
     private static final int COVER_BATCH = 32;
     private final SqliteDatabase database;
-    private final RecentRepository repository;
+    @Getter(value = AccessLevel.PRIVATE, lazy = true)
+    private final RecentRepository repository = new RecentRepository(database);
 
     public RecentNotebooks(Path database) {
         this.database = new SqliteDatabase(database, SqliteSchema.HOME);
-        this.repository = new RecentRepository(this.database);
     }
 
     public static RecentNotebooks local() {
@@ -49,7 +51,7 @@ public final class RecentNotebooks {
             return 0;
         }
         try {
-            return repository.savedPage(id);
+            return getRepository().savedPage(id);
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
@@ -57,7 +59,7 @@ public final class RecentNotebooks {
 
     public void savePage(UUID id, int index) throws IOException {
         try {
-            repository.savePage(id, index);
+            getRepository().savePage(id, index);
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
@@ -67,7 +69,7 @@ public final class RecentNotebooks {
         Path file = path.toAbsolutePath().normalize();
         BufferedImage cover = thumbnail(file, TiffReader.details(file));
         try {
-            repository.remember(file, id, png(cover), opened);
+            getRepository().remember(file, id, png(cover), opened);
             return cover;
         } catch (SQLException failure) {
             throw new IOException(failure);
@@ -76,7 +78,7 @@ public final class RecentNotebooks {
 
     public void hide(RecentNotebook entry) throws IOException {
         try {
-            repository.hide(entry, HIDDEN);
+            getRepository().hide(entry, HIDDEN);
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
@@ -87,15 +89,15 @@ public final class RecentNotebooks {
         StagedNotebook file = new StagedNotebook(entry);
         try {
             database.transaction(settings, sql -> {
-                if (!repository.remove(sql, entry)) {
+                if (!getRepository().remove(sql, entry)) {
                     throw new IOException(I18n.text("home.changed"));
                 }
                 UUID id = entry.getId();
-                boolean shared = repository.copies(sql, id)
+                boolean shared = getRepository().copies(sql, id)
                         .stream()
                         .anyMatch(Files::isRegularFile);
                 if (!shared) {
-                    repository.forgetPosition(sql, id);
+                    getRepository().forgetPosition(sql, id);
                     if (settings != null) {
                         papers.forgetAttached(sql, id);
                     }
@@ -164,11 +166,11 @@ public final class RecentNotebooks {
                 if (id == null) {
                     id = UUID.randomUUID();
                 }
-                if (repository.discover(path, id, png(cover))) {
+                if (getRepository().discover(path, id, png(cover))) {
                     result.add(new RecentNotebook(path, id, cover, details, stamp));
                 } else {
                     // A concurrent scan, open or hide won the insert. Read the actual index row.
-                    addIndexed(result, repository.find(path), folder, known);
+                    addIndexed(result, getRepository().find(path), folder, known);
                 }
             }
         } catch (SQLException failure) {
@@ -188,10 +190,10 @@ public final class RecentNotebooks {
         List<RecentNotebook> entries = new ArrayList<>();
         try {
             // Snapshot the SQLite order, then release its read lock before processing TIFFs.
-            List<String> order = repository.orderedPaths(folder != null);
+            List<String> order = getRepository().orderedPaths(folder != null);
             for (int start = 0; start < order.size(); start += COVER_BATCH) {
                 List<String> paths = order.subList(start, Math.min(start + COVER_BATCH, order.size()));
-                Map<String, IndexedNotebook> rows = repository.entries(paths);
+                Map<String, IndexedNotebook> rows = getRepository().entries(paths);
                 for (String path : paths) {
                     addIndexed(entries, rows.get(path), folder, hidden);
                 }
@@ -224,8 +226,8 @@ public final class RecentNotebooks {
                 if (fileId != null && !fileId.equals(indexedId)) {
                     cover = thumbnail(path, details);
                     if (!stamp.equals(FileStamp.read(path))
-                            || !repository.replace(row, fileId, png(cover))) {
-                        row = repository.find(path);
+                            || !getRepository().replace(row, fileId, png(cover))) {
+                        row = getRepository().find(path);
                         continue;
                     }
                     indexedId = fileId;

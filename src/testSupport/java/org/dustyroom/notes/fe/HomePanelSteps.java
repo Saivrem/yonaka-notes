@@ -26,6 +26,7 @@ import static org.dustyroom.notes.support.FixtureFiles.ROOT;
 import static org.dustyroom.notes.support.editor.EditorComponents.button;
 import static org.dustyroom.notes.support.editor.EditorComponents.findLabel;
 import static org.dustyroom.notes.support.editor.EditorComponents.layout;
+import static org.dustyroom.notes.support.editor.sidebar.ThumbnailChecks.centerPixel;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class HomePanelSteps {
@@ -45,9 +46,16 @@ final class HomePanelSteps {
 
     void launch() throws Exception {
         Edt.run(() -> {
-            editor.install(new RecentNotebooks(editor.path("home.db")));
-            home = NotebookWindow.installHome(editor.root, editor.files, () -> editor.directory,
-                    message -> editor.error = message);
+            Appearance appearance = editor.base.createAppearance();
+            appearance.profile.getPreferences().put("notebookFolder", editor.directory.toString());
+            NotebookScreens screens = editor.installApplication(appearance, new RecentNotebooks(editor.path("home.db")));
+            editor.start(screens, new StartupFiles());
+        });
+        FileSession.until("Home ready", () -> {
+            home = EditorComponents.find(editor.root, HomePanel.class);
+            return home != null && button(home, "List").isEnabled() && editor.files.isEnabled();
+        });
+        Edt.run(() -> {
             home.setSize(960, 720);
             layout(home);
         });
@@ -92,12 +100,33 @@ final class HomePanelSteps {
         });
     }
 
+    void openNewNotebook() throws Exception {
+        Edt.run(() -> button(home, "New Notebook").doClick(0));
+    }
+
     void assertNewNotebookMenu() throws Exception {
+        openNewNotebook();
         Edt.run(() -> {
-            button(home, "New Notebook").doClick(0);
             assertFalse(home.isVisible());
             assertEquals("Page", editor.root.getJMenuBar().getMenu(3).getText());
             assertEquals("Help", editor.root.getJMenuBar().getMenu(4).getText());
+        });
+    }
+
+    void assertFirstStrokeChangesThumbnail() throws Exception {
+        SidebarPreviews previews = Edt.call(() -> new SidebarPreviews(editor.root));
+        previews.paintThenAwait(1);
+        Edt.run(() -> {
+            PageCanvas canvas = EditorComponents.find(editor.root, PageCanvas.class);
+            int blank = centerPixel(previews.icon(0));
+
+            canvas.setSize(canvas.getPreferredSize());
+            canvas.setPenWidth(32);
+            Point center = new Point(canvas.getWidth() / 2, canvas.getHeight() / 2);
+            canvas.beginStroke(center, 1);
+            canvas.endStroke(center);
+
+            assertNotEquals(blank, centerPixel(previews.icon(0)), "First stroke on the second notebook");
         });
     }
 
@@ -128,7 +157,8 @@ final class HomePanelSteps {
     void assertEditingUnsavedInk() throws Exception {
         Edt.run(() -> {
             assertFalse(home.isVisible());
-            assertTrue(editor.page.getNotebook().isModified());
+            PageCanvas page = EditorComponents.find(editor.root, PageCanvas.class);
+            assertTrue(page.getNotebook().isModified());
         });
     }
 

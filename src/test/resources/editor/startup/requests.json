@@ -1,0 +1,8 @@
+{
+  "library": [],
+  "direct": ["requested.tif"],
+  "missing": ["missing.tif"],
+  "queue": ["first.tif", "requested.tif"],
+  "reserved-first": ["draft-source.tif", "requested.tif"],
+  "saved-page": ["position.tif"]
+}

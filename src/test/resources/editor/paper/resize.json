@@ -1,0 +1,7 @@
+{
+  "narrow": {"width": 116, "height": 34},
+  "wider": {"width": 140, "height": 37},
+  "tall": {"width": 181, "height": 176},
+  "smaller": {"width": 121, "height": 116},
+  "smallest": {"width": 71, "height": 66}
+}

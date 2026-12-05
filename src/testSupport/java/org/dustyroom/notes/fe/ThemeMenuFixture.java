@@ -50,7 +50,7 @@ final class ThemeMenuFixture implements AutoCloseable {
     void openEditorMenu() throws Exception {
         Edt.run(() -> {
             JRootPane root = new JRootPane();
-            NotebookWindow.installEditor(root, appearance);
+            EditorTestBase.installEditor(root, appearance);
             book = EditorComponents.find(root, PageCanvas.class).getNotebook();
             JMenu view = root.getJMenuBar().getMenu(2);
             menu = (JMenu) view.getItem(view.getItemCount() - 1);

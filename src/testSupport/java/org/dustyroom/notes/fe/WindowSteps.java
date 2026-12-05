@@ -96,7 +96,7 @@ final class WindowSteps {
                     assertEquals(path, ((NotebookDocument) event.getNewValue()).getPath());
                     opened.countDown();
                 });
-                editor.files.startDraft(draft);
+                editor.startDraft(draft);
                 assertFalse(editor.files.isEnabled());
                 editor.files.requestOpen(path);
             });

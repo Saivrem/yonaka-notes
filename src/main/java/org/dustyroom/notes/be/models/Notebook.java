@@ -593,9 +593,7 @@ public final class Notebook implements AutoCloseable {
         BufferedImage original = readOriginal(current);
         BufferedImage paper;
         if (factor == 1) {
-            BufferedImage rendered = readBackground(current);
-            paper = new BufferedImage(rendered.getColorModel(), rendered.copyData(null),
-                    rendered.isAlphaPremultiplied(), null);
+            paper = RasterImages.copy(readBackground(current));
         } else {
             paper = PaperRenderer.renderImage(original, width, height, placement);
         }

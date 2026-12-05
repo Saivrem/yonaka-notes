@@ -10,6 +10,7 @@ import javax.swing.JList;
 import javax.swing.UIManager;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.dustyroom.notes.support.notebook.RasterChecks;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -38,6 +39,17 @@ public final class ThumbnailChecks {
         BufferedImage image = render(previewIcon(pages, index), 1);
         assertEquals(left ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(21, 42));
         assertEquals(right ? Color.BLACK.getRGB() : Color.WHITE.getRGB(), image.getRGB(63, 42));
+    }
+
+    public static void assertMatches(Icon expected, Icon actual) {
+        assertNotNull(actual);
+        RasterChecks.assertPixels(render(expected, 2), render(actual, 2), "Sidebar thumbnail");
+    }
+
+    public static int centerPixel(Icon icon) {
+        assertNotNull(icon);
+        BufferedImage image = render(icon, 1);
+        return image.getRGB(image.getWidth() / 2, image.getHeight() / 2);
     }
 
     public static <T> Icon previewIcon(JList<T> pages, int index) {

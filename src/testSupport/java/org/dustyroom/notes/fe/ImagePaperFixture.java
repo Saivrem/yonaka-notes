@@ -36,7 +36,8 @@ final class ImagePaperFixture {
         this.target = target;
         canvas.open();
         PageCanvas page = canvas.getPage();
-        files = new NotebookFiles(page, profile, profile.recent(), () -> null, () -> target, message -> {
+        NotebookLibrary library = new NotebookLibrary(profile.recent(), profile.getPreferences());
+        files = new NotebookFiles(page, profile, library, () -> null, () -> target, message -> {
             error = message;
             failed.countDown();
         }, () -> SaveDecision.CANCEL, () -> {});

@@ -15,11 +15,11 @@ import org.jooq.DSLContext;
 public final class PaperStore {
     @Getter(AccessLevel.PACKAGE)
     private final SqliteDatabase database;
-    private final PaperRepository repository;
+    @Getter(value = AccessLevel.PRIVATE, lazy = true)
+    private final PaperRepository repository = new PaperRepository(database);
 
     public PaperStore(Path database) {
         this.database = new SqliteDatabase(database, SqliteSchema.PAPER);
-        repository = new PaperRepository(this.database);
     }
 
     public static PaperStore local() {
@@ -33,7 +33,7 @@ public final class PaperStore {
     }
 
     void forgetAttached(DSLContext sql, UUID id) {
-        repository.forgetAttached(sql, id);
+        getRepository().forgetAttached(sql, id);
     }
 
     public boolean exists() {
@@ -42,7 +42,7 @@ public final class PaperStore {
 
     public UUID findImport(String hash) throws IOException {
         try {
-            return repository.findImport(hash);
+            return getRepository().findImport(hash);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.legacyId"), failure);
         }
@@ -50,7 +50,7 @@ public final class PaperStore {
 
     public UUID identify(String hash) throws IOException {
         try {
-            return repository.identify(hash);
+            return getRepository().identify(hash);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.identify"), failure);
         }
@@ -58,7 +58,7 @@ public final class PaperStore {
 
     public NotebookPaper load(UUID id) throws IOException {
         try {
-            return repository.load(id);
+            return getRepository().load(id);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.loadPaper"), failure);
         }
@@ -66,7 +66,7 @@ public final class PaperStore {
 
     public NotebookPaper loadLegacy(UUID id) throws IOException {
         try {
-            return repository.loadLegacy(id);
+            return getRepository().loadLegacy(id);
         } catch (SQLException | IllegalArgumentException failure) {
             throw new IOException(I18n.text("error.legacyPaper"), failure);
         }
@@ -74,7 +74,7 @@ public final class PaperStore {
 
     public void set(UUID id, int page, Paper preset) throws IOException {
         try {
-            repository.set(id, page, preset);
+            getRepository().set(id, page, preset);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.savePaper"), failure);
         }
@@ -82,7 +82,7 @@ public final class PaperStore {
 
     public void applyToNotebook(UUID id, Paper preset) throws IOException {
         try {
-            repository.applyToNotebook(id, preset);
+            getRepository().applyToNotebook(id, preset);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.applyPaper"), failure);
         }
@@ -90,7 +90,7 @@ public final class PaperStore {
 
     public void copy(UUID original, UUID copy) throws IOException {
         try {
-            repository.copy(original, copy);
+            getRepository().copy(original, copy);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.copyPaper"), failure);
         }
@@ -98,7 +98,7 @@ public final class PaperStore {
 
     public void forget(UUID id) throws IOException {
         try {
-            repository.forget(id);
+            getRepository().forget(id);
         } catch (SQLException failure) {
             throw new IOException(I18n.text("error.removePaper"), failure);
         }

@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import com.formdev.flatlaf.FlatPropertiesLaf;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -49,6 +50,13 @@ final class DisplayFixture implements AutoCloseable {
             palette.load(input);
         }
         Edt.run(() -> UIManager.setLookAndFeel(new FlatPropertiesLaf(name, palette)));
+    }
+
+    ResizeFrames resizeFrames(String theme) throws Exception {
+        theme(theme);
+        BufferedImage expected = FixtureFiles.ROOT.image("editor/paper/display-" + theme + ".png");
+        Map<String, Dimension> sizes = FixtureFiles.ROOT.jsonMap("editor/paper/resize.json", Dimension.class);
+        return Edt.call(() -> new ResizeFrames(canvas, expected, sizes));
     }
 
     void save(Path target) throws IOException {

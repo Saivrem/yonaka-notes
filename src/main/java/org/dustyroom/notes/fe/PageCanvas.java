@@ -20,6 +20,7 @@ import java.awt.image.BufferedImage;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.AbstractAction;
@@ -55,6 +56,7 @@ final class PageCanvas extends JComponent {
     @Getter(AccessLevel.PACKAGE)
     private boolean pagePainted;
 
+    final SheetResize resize = new SheetResize(this);
     private final InkSelection selection = new InkSelection();
     @Getter(AccessLevel.PACKAGE)
     private boolean selecting;
@@ -96,6 +98,7 @@ final class PageCanvas extends JComponent {
     }
 
     void selectInk() {
+        resize.finish();
         pointerAt(null);
         finishStroke();
         selecting = true;
@@ -128,6 +131,7 @@ final class PageCanvas extends JComponent {
     }
 
     private void replayInk(boolean forward) {
+        resize.finish();
         selection.reset();
         if (!notebook.replayActiveInk(forward)) {
             firePropertyChange("historyNavigation", null, forward);
@@ -149,6 +153,7 @@ final class PageCanvas extends JComponent {
     }
 
     void selectTool(DrawingTool selected) {
+        resize.finish();
         pointerAt(null);
         selecting = false;
         selection.reset();
@@ -167,6 +172,11 @@ final class PageCanvas extends JComponent {
         addPropertyChangeListener("ink", event -> updateHistory());
         addPropertyChangeListener("page", event -> updateHistory());
         addPropertyChangeListener("enabled", event -> updateHistory());
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                resize.finish();
+            }
+        });
         updateHistory();
         CanvasPointer pointer = new CanvasPointer(this);
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelSelection");
@@ -195,6 +205,7 @@ final class PageCanvas extends JComponent {
     }
 
     void showNotebook(Notebook notebook, boolean contentChanged) {
+        resize.finish();
         pointerAt(null);
         finishStroke();
         selection.reset();
@@ -210,6 +221,7 @@ final class PageCanvas extends JComponent {
     }
 
     void clearInk() {
+        resize.finish();
         finishStroke();
         notebook.clearInk();
         selection.reset();
@@ -255,6 +267,7 @@ final class PageCanvas extends JComponent {
     }
 
     void beginStroke(Point2D point, double pressure) {
+        resize.finish();
         finishStroke();
         if (isEnabled() && point.getX() >= 0 && point.getX() < getWidth()
                 && point.getY() >= 0 && point.getY() < getHeight()) {
@@ -383,7 +396,7 @@ final class PageCanvas extends JComponent {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        SheetDisplay.paint((Graphics2D) graphics, getWidth(), getHeight(), this::paintDocument);
+        resize.paint((Graphics2D) graphics, this::paintDocument);
         Rectangle cursor = cursorBounds();
         if (cursor != null) {
             graphics.setColor(Color.WHITE);

@@ -6,7 +6,7 @@ import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
+import java.awt.image.WritableRaster;
 import java.util.function.Consumer;
 import javax.swing.UIManager;
 import lombok.AccessLevel;
@@ -21,19 +21,24 @@ final class SheetDisplay {
             paintDocument.accept(target);
             return;
         }
-        Rectangle visible = new Rectangle(width, height);
+        Rectangle visible = damage(target, width, height);
+        if (!visible.isEmpty()) {
+            paintDark(target, visible, target.getTransform().createTransformedShape(visible).getBounds(), paper, paintDocument);
+        }
+    }
+
+    static Rectangle damage(Graphics2D target, int width, int height) {
+        Rectangle bounds = new Rectangle(width, height);
         Rectangle clip = target.getClipBounds();
-        if (clip != null) {
-            visible = visible.intersection(clip);
-        }
-        if (visible.isEmpty()) {
-            return;
-        }
+        return clip == null ? bounds : bounds.intersection(clip);
+    }
+
+    static BufferedImage paintDark(Graphics2D target, Rectangle visible, Rectangle pixels, Color paper,
+                                   Consumer<Graphics2D> paintDocument) {
         // Render only damaged screen pixels, at the display's native (including Retina) resolution.
         AffineTransform transform = target.getTransform();
-        Rectangle pixels = transform.createTransformedShape(visible).getBounds();
         if (pixels.isEmpty()) {
-            return;
+            return null;
         }
         BufferedImage image = new BufferedImage(pixels.width, pixels.height, BufferedImage.TYPE_INT_RGB);
         Graphics2D buffer = image.createGraphics();
@@ -55,26 +60,38 @@ final class SheetDisplay {
         } catch (NoninvertibleTransformException ignored) {
             // A collapsed transform has no visible sheet area.
         }
+        return image;
     }
 
     static void tint(BufferedImage image, Color paper) {
-        int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        // Keep the raster trackable so Java2D can cache the finished image on the display device.
+        WritableRaster raster = image.getRaster();
+        int[] row = new int[image.getWidth()];
         int red = paper.getRed();
         int green = paper.getGreen();
         int blue = paper.getBlue();
-        for (int i = 0; i < pixels.length; i++) {
-            int rgb = pixels[i];
-            int r = rgb >> 16 & 255;
-            int g = rgb >> 8 & 255;
-            int b = rgb & 255;
-            // Decompose into white, black and chromatic contributions. Recolor only the neutrals.
-            int white = Math.min(r, Math.min(g, b));
-            int black = 255 - Math.max(r, Math.max(g, b));
-            int offset = black - white;
-            r += offset + (white * red + 127) / 255;
-            g += offset + (white * green + 127) / 255;
-            b += offset + (white * blue + 127) / 255;
-            pixels[i] = r << 16 | g << 8 | b;
+        int paperRgb = paper.getRGB() & 0xffffff;
+        for (int y = 0; y < image.getHeight(); y++) {
+            raster.getDataElements(0, y, row.length, 1, row);
+            for (int x = 0; x < row.length; x++) {
+                int rgb = row[x];
+                if ((rgb & 0xffffff) == 0xffffff) {
+                    row[x] = paperRgb;
+                    continue;
+                }
+                int r = rgb >> 16 & 255;
+                int g = rgb >> 8 & 255;
+                int b = rgb & 255;
+                // Decompose into white, black and chromatic contributions. Recolor only the neutrals.
+                int white = Math.min(r, Math.min(g, b));
+                int black = 255 - Math.max(r, Math.max(g, b));
+                int offset = black - white;
+                r += offset + (white * red + 127) / 255;
+                g += offset + (white * green + 127) / 255;
+                b += offset + (white * blue + 127) / 255;
+                row[x] = r << 16 | g << 8 | b;
+            }
+            raster.setDataElements(0, y, row.length, 1, row);
         }
     }
 }

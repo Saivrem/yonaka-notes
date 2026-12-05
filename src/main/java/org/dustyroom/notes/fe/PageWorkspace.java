@@ -37,6 +37,7 @@ final class PageWorkspace extends JPanel implements Scrollable {
         if (percent < 1 || percent > 1600) {
             throw new IllegalArgumentException("Zoom must be between 1% and 1600%");
         }
+        page.resize.finish();
         page.finishStroke();
         this.mode = mode;
         this.percent = percent;

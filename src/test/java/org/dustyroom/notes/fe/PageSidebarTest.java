@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.util.UUID;
+import javax.swing.Icon;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.editor.Edt;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,69 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 
 @Isolated("Switches paper colors to verify thumbnail contrast")
 class PageSidebarTest extends FileWorkflowBase {
+    @Test
+    void restoredPageAndSelectionAreReadyBeforeFirstPaintStartsTheThumbnails() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openSavedPair();
+        editor().open();
+        pages.assertView("savedPosition");
+        pages.assertFirstPaintStartsThumbnailLoading();
+        pages.assertView("reopened");
+    }
+
+    @Test
+    void selectingASheetWithAReadyThumbnailReusesItsPreview() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openSavedPair();
+        Icon first = pages.readyFirstThumbnail();
+        pages.select(0);
+        pages.assertFirstThumbnailReused(first);
+    }
+
+    @Test
+    void firstStrokeDuringThumbnailLoadingAppearsInTheSidebar() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openBlankNotebook();
+        pages.drawWhileLoading();
+        pages.assertLeftMarkOnly();
+    }
+
+    @Test
+    void undoDuringThumbnailLoadingRemovesOnlyTheLatestStroke() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openBlankNotebook();
+        pages.mark(21);
+        pages.mark(63);
+        pages.undoWhileLoading();
+        pages.assertLeftMarkOnly();
+    }
+
+    @Test
+    void selectingAnotherSheetDuringThumbnailLoadingKeepsEachPreviewWithItsSheet() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openSavedPair();
+        editor().open();
+        pages.selectFirstSheetWhileLoading();
+        pages.assertView("firstSheet");
+    }
+
+    @Test
+    void replacingTheNotebookDuringThumbnailLoadingShowsTheNewBlankSheet() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openBlankNotebook();
+        pages.mark(21);
+        pages.createNotebookWhileLoading();
+        pages.assertNewNotebookThumbnail();
+    }
+
+    @Test
+    void changingPaperDuringThumbnailLoadingShowsTheNewGrid() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openBlankNotebook();
+        pages.changePaperWhileLoading();
+        pages.assertChangedPaperThumbnail();
+    }
+
     @Test
     void thinLineSurvivesReductionOnTheActiveAndAnUncachedTiffPage() throws Exception {
         sidebar().launch();

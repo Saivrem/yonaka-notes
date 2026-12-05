@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -25,6 +26,7 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.be.services.NotebookFactory;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
 
@@ -32,7 +34,6 @@ import org.dustyroom.notes.support.editor.sidebar.SidebarView;
 
 import static org.dustyroom.notes.support.editor.sidebar.ThumbnailChecks.*;
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
-import static org.dustyroom.notes.support.editor.EditorComponents.layout;
 import static org.junit.jupiter.api.Assertions.*;
 
 @RequiredArgsConstructor
@@ -44,11 +45,13 @@ final class SidebarSteps {
     private PageCanvas canvas;
     private NotebookFiles files;
     private JRootPane root;
+    private SidebarPreviews previews;
 
     void launch() throws Exception {
         editor.launch();
         Edt.run(() -> {
             root = editor.root;
+            previews = new SidebarPreviews(root);
             canvas = editor.page;
             files = editor.files;
             PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
@@ -104,6 +107,9 @@ final class SidebarSteps {
 
     void assertView(String name) throws Exception {
         SidebarView expected = ROOT.jsonMap("editor/sidebar/views.json", SidebarView.class).get(name);
+        if (expected.getPreviews() != null) {
+            previews.paintThenAwait(expected.getPreviews().size());
+        }
         Edt.run(() -> {
             assertPage(expected.getPage(), expected.getCount());
             if (expected.getModified() != null) {
@@ -121,7 +127,97 @@ final class SidebarSteps {
         });
     }
 
+    Icon readyFirstThumbnail() throws Exception {
+        previews.paintThenAwait(2);
+        return Edt.call(() -> {
+            assertPage(2, 2);
+            assertPreview(list, 0, true, false);
+            assertPreview(list, 1, false, true);
+            return previews.icon(0);
+        });
+    }
+
+    void assertFirstThumbnailReused(Icon expected) throws Exception {
+        Edt.run(() -> {
+            assertPage(1, 2);
+            assertSame(expected, previews.icon(0), "First sheet before repaint");
+            assertPreview(list, 0, true, false);
+        });
+        previews.paintThenAwait(2);
+        Edt.run(() -> {
+            assertSame(expected, previews.icon(0), "First sheet after repaint");
+            assertPreview(list, 0, true, false);
+        });
+    }
+
+    void assertFirstPaintStartsThumbnailLoading() throws Exception {
+        Edt.run(() -> {
+            previews.assertWaitingForPaint();
+            previews.paint();
+            previews.assertWaitingForPaint();
+        });
+        previews.await(Edt.call(() -> canvas.getNotebook().currentIndex()));
+    }
+
+    void drawWhileLoading() throws Exception {
+        previews.changeAfterPaint(() -> drawDot(21));
+    }
+
+    void undoWhileLoading() throws Exception {
+        previews.changeAfterPaint(() -> canvas.undo.actionPerformed(null));
+    }
+
+    void selectFirstSheetWhileLoading() throws Exception {
+        previews.changeAfterPaint(() -> {
+            Notebook notebook = canvas.getNotebook();
+            notebook.select(0);
+            canvas.showNotebook(notebook, false);
+        });
+    }
+
+    void createNotebookWhileLoading() throws Exception {
+        previews.changeAfterPaint(() -> {
+            editor.decision = SaveDecision.DISCARD;
+            editor.clickFile(0, "New Notebook");
+        });
+    }
+
+    void changePaperWhileLoading() throws Exception {
+        previews.changeAfterPaint(() -> {
+            Notebook notebook = canvas.getNotebook();
+            notebook.setPaper(notebook.currentIndex(), Paper.GRID);
+            canvas.showNotebook(notebook);
+        });
+    }
+
+    void assertLeftMarkOnly() throws Exception {
+        previews.paintThenAwait(1);
+        Edt.run(() -> assertPreview(list, 0, true, false));
+    }
+
+    void assertNewNotebookThumbnail() throws Exception {
+        try (Notebook expected = NotebookFactory.createBlank()) {
+            assertBlankThumbnail(expected, Paper.PLAIN);
+        }
+    }
+
+    void assertChangedPaperThumbnail() throws Exception {
+        try (Notebook expected = Notebook.blank(84, 84)) {
+            assertBlankThumbnail(expected, Paper.GRID);
+        }
+    }
+
+    private void assertBlankThumbnail(Notebook expected, Paper paper) throws Exception {
+        previews.paintThenAwait(1);
+        Edt.run(() -> {
+            assertEquals(paper, canvas.getNotebook().paper(0));
+            PageThumbnail blank = new PageThumbnail(expected.getPage(), null, paper, expected.density(0));
+            assertMatches(blank, previews.icon(0));
+        });
+    }
+
     void assertMarkedPreview() throws Exception {
+        previews.paintThenAwait(2);
         Edt.run(() -> assertPreview(list, 1, false, true));
     }
 
@@ -144,10 +240,9 @@ final class SidebarSteps {
             book.append();
             BufferedImage source = ROOT.image("editor/sidebar/thin-line.png");
             book.getPage().setData(source.getRaster());
-            Edt.run(() -> {
-                canvas.showNotebook(book);
-                checkThinLine(previewIcon(list, 2));
-            });
+            Edt.run(() -> canvas.showNotebook(book));
+            previews.paintThenAwait(3);
+            Edt.run(() -> checkThinLine(previewIcon(list, 2)));
             NotebookDocuments.save(book, editor.path("thin-lines.tif"), true);
         }
     }
@@ -157,11 +252,10 @@ final class SidebarSteps {
             assertNull(reopened.cachedPage(2));
             Edt.run(() -> {
                 canvas.showNotebook(reopened);
-                root.setSize(960, 720);
-                layout(root);
+                previews.paint();
                 assertTrue(list.getLastVisibleIndex() >= 2);
             });
-            FileSession.until("Off-screen thumbnail", () -> previewIcon(list, 2) != null);
+            previews.await(2);
             Edt.run(() -> checkThinLine(previewIcon(list, 2)));
             assertNull(reopened.cachedPage(2));
         }

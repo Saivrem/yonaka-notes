@@ -17,6 +17,7 @@ import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.be.utils.RasterImages;
 import java.nio.file.Files;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.nio.file.Path;
@@ -162,8 +163,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         // Page navigation and file commands wait for the encoder. Pen input continues on the live raster.
-        BufferedImage ink = notebook.getPage();
-        BufferedImage snapshot = new BufferedImage(ink.getColorModel(), ink.copyData(null), ink.isAlphaPremultiplied(), null);
+        BufferedImage snapshot = RasterImages.copy(notebook.getPage());
         checkpointing = true;
         run("op.save", null, () -> {
             draft.write(notebook, snapshot);
@@ -512,7 +512,7 @@ final class NotebookFiles extends JMenu {
             run("op.load", currentPath, () -> {
                 notebook.select(index);
                 return notebook;
-            }, page::showNotebook);
+            }, selected -> page.showNotebook(selected, false));
         }
     }
 

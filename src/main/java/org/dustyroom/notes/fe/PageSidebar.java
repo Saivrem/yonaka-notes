@@ -2,7 +2,6 @@ package org.dustyroom.notes.fe;
 
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
-import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -19,7 +18,9 @@ final class PageSidebar extends JPanel {
     private int generation;
     private boolean refreshPending;
     private boolean updating;
-    private boolean loading;
+    private boolean painted;
+    private ThumbnailLoader loader;
+    private Rectangle pendingInk;
 
     PageSidebar(PageCanvas canvas, NotebookFiles files, JLabel position) {
         super(new BorderLayout());
@@ -51,7 +52,16 @@ final class PageSidebar extends JPanel {
         UiText.tooltip(append, "page.blank");
         UiText.accessible(append, "page.blank");
         append.addActionListener(event -> files.appendPage());
-        canvas.addPropertyChangeListener("page", event -> refresh());
+        canvas.addPropertyChangeListener("page", event -> {
+            painted = false;
+            generation++;
+            int index = canvas.getNotebook().currentIndex();
+            if (Boolean.TRUE.equals(event.getNewValue()) || previews.get(index) == null) {
+                previews.remove(index);
+            }
+            refresh();
+        });
+        canvas.addPropertyChangeListener("pagePainted", event -> SwingUtilities.invokeLater(this::afterPaint));
         canvas.addPropertyChangeListener("enabled", event -> {
             if (canvas.isEnabled() && refreshPending) {
                 refresh();
@@ -61,20 +71,16 @@ final class PageSidebar extends JPanel {
             previews.clear();
             generation++;
         });
-        canvas.addPropertyChangeListener("ink", event -> {
-            PageThumbnail thumbnail = previews.get(notebook.currentIndex());
-            if (thumbnail != null && event.getNewValue() instanceof Rectangle dirty) {
-                thumbnail.updateInk(notebook.getPage(), dirty);
-                pages.repaint();
-            } else {
-                updateActivePreview();
-            }
-        });
+        canvas.addPropertyChangeListener("ink", event -> inkChanged(event.getNewValue()));
         files.addPropertyChangeListener("enabled", event -> {
-            pages.setEnabled(files.isEnabled());
-            append.setEnabled(files.isEnabled());
-            if (files.isEnabled()) {
+            boolean enabled = files.isEnabled();
+            pages.setEnabled(enabled);
+            append.setEnabled(enabled);
+            if (enabled) {
                 SwingUtilities.invokeLater(this::restoreSelection);
+            } else {
+                // A background command may replace a TIFF, evict a layer or change the page order.
+                generation++;
             }
         });
         // An editor prepared while Open is in flight receives the real document in the page event.
@@ -113,29 +119,43 @@ final class PageSidebar extends JPanel {
             pages.setSelectedIndex(index);
             pages.ensureIndexIsVisible(index);
             UiText.text(position, "page.position", index + 1, count);
-            for (int neighbor : new int[]{index - 1, index + 1}) {
-                if (neighbor >= 0 && neighbor < count && !previews.containsKey(neighbor)) {
-                    BufferedImage ink = notebook.cachedPage(neighbor);
-                    if (ink != null) {
-                        cachePreview(neighbor, ink);
-                    }
-                }
-            }
-            updateActivePreview();
         } finally {
             updating = false;
         }
         loadVisible();
     }
 
-    private void updateActivePreview() {
-        cachePreview(notebook.currentIndex(), notebook.getPage());
-        pages.repaint();
+    private void afterPaint() {
+        if (painted || !canvas.isPagePainted() || notebook == null) {
+            return;
+        }
+        painted = true;
+        // The first layout now has a real viewport, including when reopening far down the list.
+        pages.ensureIndexIsVisible(pages.getSelectedIndex());
+        loadVisible();
     }
 
-    private void cachePreview(int index, BufferedImage ink) {
-        setPreview(index, new PageThumbnail(ink, notebook.cachedBackground(index), notebook.paper(index),
-                notebook.density(index)));
+    private void inkChanged(Object change) {
+        if (notebook == null || notebook != canvas.getNotebook()) {
+            return;
+        }
+        int index = notebook.currentIndex();
+        PageThumbnail thumbnail = previews.get(index);
+        if (change instanceof Rectangle dirty) {
+            if (thumbnail != null) {
+                thumbnail.updateInk(notebook.getPage(), dirty);
+                pages.repaint();
+                return;
+            }
+            if (loader != null && loader.getGeneration() == generation && loader.getIndex() == index) {
+                pendingInk = pendingInk == null ? new Rectangle(dirty) : pendingInk.union(dirty);
+                return;
+            }
+        } else if (loader != null && loader.getIndex() == index) {
+            generation++;
+        }
+        previews.remove(index);
+        loadVisible();
     }
 
     private void setPreview(int index, PageThumbnail preview) {
@@ -146,19 +166,19 @@ final class PageSidebar extends JPanel {
     }
 
     private void loadVisible() {
-        if (loading || updating || notebook == null || !canvas.isEnabled()) {
+        if (!painted || loader != null || updating || notebook == null || !canvas.isEnabled() || !pages.isEnabled()) {
             return;
         }
+        int active = notebook.currentIndex();
+        if (!previews.containsKey(active)) {
+            loadPreview(active);
+            return;
+        }
+
         int first = pages.getFirstVisibleIndex();
         int last = pages.getLastVisibleIndex();
         for (int index = first; index >= 0 && index <= last; index++) {
             if (!previews.containsKey(index)) {
-                BufferedImage cached = notebook.cachedPage(index);
-                if (cached != null) {
-                    cachePreview(index, cached);
-                    pages.repaint();
-                    continue;
-                }
                 loadPreview(index);
                 return;
             }
@@ -166,25 +186,29 @@ final class PageSidebar extends JPanel {
     }
 
     private void loadPreview(int index) {
-        ThumbnailLoader loader = new ThumbnailLoader(this, notebook, index, generation);
-        loading = true;
+        pendingInk = null;
+        loader = new ThumbnailLoader(this, notebook, index, generation);
         loader.execute();
     }
 
-    void previewLoaded(ThumbnailLoader loader) {
-        int index = loader.getIndex();
-        try {
-            if (loader.getGeneration() == generation && !previews.containsKey(index)) {
-                setPreview(index, loader.get());
+    void previewLoaded(ThumbnailLoader finished) {
+        int index = finished.getIndex();
+        if (finished.getGeneration() == generation && painted && canvas.isEnabled() && pages.isEnabled()) {
+            try {
+                PageThumbnail thumbnail = finished.get();
+                if (pendingInk != null) {
+                    thumbnail.updateInk(notebook.getPage(), pendingInk);
+                }
+                setPreview(index, thumbnail);
+            } catch (ExecutionException failure) {
+                previews.put(index, null);
+            } catch (InterruptedException failure) {
+                Thread.currentThread().interrupt();
             }
-        } catch (ExecutionException failure) {
-            previews.put(index, null);
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-        } finally {
-            loading = false;
             pages.repaint();
-            loadVisible();
         }
+        loader = null;
+        pendingInk = null;
+        loadVisible();
     }
 }

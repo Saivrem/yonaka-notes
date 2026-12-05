@@ -13,7 +13,6 @@ import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.i18n.I18n;
@@ -28,7 +27,6 @@ import static org.dustyroom.notes.support.editor.EditorComponents.button;
 import static org.dustyroom.notes.support.editor.EditorComponents.findLabel;
 import static org.dustyroom.notes.support.editor.EditorComponents.layout;
 import static org.dustyroom.notes.support.editor.sidebar.ThumbnailChecks.centerPixel;
-import static org.dustyroom.notes.support.editor.sidebar.ThumbnailChecks.previewIcon;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class HomePanelSteps {
@@ -116,11 +114,11 @@ final class HomePanelSteps {
     }
 
     void assertFirstStrokeChangesThumbnail() throws Exception {
+        SidebarPreviews previews = Edt.call(() -> new SidebarPreviews(editor.root));
+        previews.paintThenAwait(1);
         Edt.run(() -> {
             PageCanvas canvas = EditorComponents.find(editor.root, PageCanvas.class);
-            PageSidebar sidebar = EditorComponents.find(editor.root, PageSidebar.class);
-            JList<?> pages = EditorComponents.find(sidebar, JList.class);
-            int blank = centerPixel(previewIcon(pages, 0));
+            int blank = centerPixel(previews.icon(0));
 
             canvas.setSize(canvas.getPreferredSize());
             canvas.setPenWidth(32);
@@ -128,7 +126,7 @@ final class HomePanelSteps {
             canvas.beginStroke(center, 1);
             canvas.endStroke(center);
 
-            assertNotEquals(blank, centerPixel(previewIcon(pages, 0)), "First stroke on the second notebook");
+            assertNotEquals(blank, centerPixel(previews.icon(0)), "First stroke on the second notebook");
         });
     }
 

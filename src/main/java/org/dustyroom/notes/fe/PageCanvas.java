@@ -52,6 +52,8 @@ final class PageCanvas extends JComponent {
     private BufferedImage inkDisplay;
     private BufferedImage paperSource;
     private BufferedImage paperDisplay;
+    @Getter(AccessLevel.PACKAGE)
+    private boolean pagePainted;
 
     private final InkSelection selection = new InkSelection();
     @Getter(AccessLevel.PACKAGE)
@@ -189,15 +191,20 @@ final class PageCanvas extends JComponent {
     }
 
     void showNotebook(Notebook notebook) {
+        showNotebook(notebook, true);
+    }
+
+    void showNotebook(Notebook notebook, boolean contentChanged) {
         pointerAt(null);
         finishStroke();
         selection.reset();
         this.notebook = notebook;
+        pagePainted = false;
         paperSource = null;
         paperDisplay = null;
         inkSource = null;
         inkDisplay = null;
-        firePropertyChange("page", false, true);
+        firePropertyChange("page", null, contentChanged);
         revalidate();
         repaint();
     }
@@ -391,6 +398,10 @@ final class PageCanvas extends JComponent {
             } finally {
                 overlay.dispose();
             }
+        }
+        if (!pagePainted && !isPaintingForPrint() && graphics.hitClip(0, 0, getWidth(), getHeight())) {
+            pagePainted = true;
+            firePropertyChange("pagePainted", false, true);
         }
     }
 

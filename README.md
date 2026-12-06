@@ -34,6 +34,7 @@ Choose **Help → Report an issue** to open the new issue form for Yonaka Notes 
 | --- | --- |
 | Switch the library layout | Choose **Grid** or **List** on Home. Notes remembers your choice across launches. Resetting local settings restores Grid. |
 | Write, highlight or erase | Choose a tool after Home and Save on the toolbar. Drag the slider for stroke width and click the colour swatch for ink colour. |
+| Move handwriting | Choose the dashed rectangle in the tool picker. Drag around the ink, then drag inside the frame to move it. |
 | Undo or redo | Click the curved arrows beside the three fit buttons. |
 | Zoom | Choose **Fit Width**, **Fit Height** or **Fit Window** on the toolbar, or enter a percentage in the status bar. Use ⌘+/− (Ctrl+/− on Windows and Linux) to zoom. Hold the same modifier and scroll over the sheet to zoom around the pointer. |
 | Add or switch pages | Click **+** under the thumbnails to add a sheet. Click a thumbnail to select it. |

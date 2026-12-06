@@ -8,7 +8,11 @@ final class ToolChoice extends JMenuItem {
     private final ToolIcon glyph;
 
     ToolChoice(DrawingTool tool) {
-        glyph = new ToolIcon(tool);
+        this(new ToolIcon(tool));
+    }
+
+    ToolChoice(ToolIcon glyph) {
+        this.glyph = glyph;
         setPreferredSize(new Dimension(44, 44));
     }
 

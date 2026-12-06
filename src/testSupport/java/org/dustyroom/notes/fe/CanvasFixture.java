@@ -126,6 +126,25 @@ final class CanvasFixture {
         EditorComponents.button(root, button).doClick(0);
     }
 
+    void chooseSelection(String entry) {
+        AbstractButton picker = EditorComponents.button(root.getContentPane(), "Drawing tool: Pen");
+        if ("Edit".equals(entry)) {
+            EditorComponents.button(edit(), "Selection").doClick(0);
+        } else {
+            EditorComponents.button(picker.getComponentPopupMenu(), "Selection").doClick(0);
+        }
+        assertSame(ToolIcon.SELECTION, picker.getIcon());
+        assertEquals("Select and move ink", picker.getToolTipText());
+        assertEquals("Select and move ink", picker.getAccessibleContext().getAccessibleName());
+        assertTrue(EditorComponents.button(picker.getComponentPopupMenu(), "Selection").isSelected());
+    }
+
+    void resumeWriting() {
+        click("Pen");
+        assertFalse(page.isSelecting());
+        assertTrue(width().isEnabled());
+    }
+
     JSlider width() {
         return EditorComponents.find(root, JSlider.class);
     }

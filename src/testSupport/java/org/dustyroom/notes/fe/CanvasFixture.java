@@ -8,7 +8,6 @@ import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
@@ -127,6 +126,43 @@ final class CanvasFixture {
         EditorComponents.button(root, button).doClick(0);
     }
 
+    void chooseSelection(String entry) {
+        AbstractButton picker = EditorComponents.button(root.getContentPane(), "Drawing tool: Pen");
+        AbstractButton selection = EditorComponents.button(root.getContentPane(), "Select and move ink");
+        assertNull(EditorComponents.button(picker.getComponentPopupMenu(), "Selection"));
+        if ("Edit".equals(entry)) {
+            EditorComponents.button(edit(), "Selection").doClick(0);
+        } else {
+            selection.doClick(0);
+        }
+        assertSame(ToolIcon.SELECTION, selection.getIcon());
+        assertEquals("Select and move ink", selection.getToolTipText());
+        assertEquals("Select and move ink", selection.getAccessibleContext().getAccessibleName());
+        assertTrue(selection.isSelected());
+    }
+
+    void selectEraserAndActivateSelection() {
+        click("Eraser");
+        click("Select and move ink");
+    }
+
+    void assertPointerFocusPolicy(String name) {
+        AbstractButton button = EditorComponents.button(root.getContentPane(), name);
+        assertFalse(button.isRequestFocusEnabled());
+        assertTrue(button.isFocusable());
+    }
+
+    void assertSelectionActive() {
+        assertTrue(page.isSelecting());
+        assertTrue(EditorComponents.button(root.getContentPane(), "Select and move ink").isSelected());
+    }
+
+    void resumeWriting() {
+        click("Select and move ink");
+        assertFalse(page.isSelecting());
+        assertTrue(width().isEnabled());
+    }
+
     JSlider width() {
         return EditorComponents.find(root, JSlider.class);
     }
@@ -158,8 +194,7 @@ final class CanvasFixture {
 
     AbstractButton historyButton(int position) {
         PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
-        ZoomControl zoom = EditorComponents.find(toolbar, ZoomControl.class);
-        return (JButton) zoom.getParent().getComponent(position);
+        return EditorComponents.button(toolbar, position == 0 ? "Undo" : "Redo");
     }
 
     void assertInk(String state) {

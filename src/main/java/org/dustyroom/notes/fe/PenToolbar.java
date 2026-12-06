@@ -16,10 +16,24 @@ final class PenToolbar extends JPanel {
         return "tool." + tool.name().toLowerCase(Locale.ROOT);
     }
 
-    PenToolbar(PageCanvas page, NotebookFiles files, PageWorkspace workspace) {
+    PenToolbar(PageCanvas page, NotebookFiles files, PageWorkspace workspace, Runnable home) {
         super(new BorderLayout());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 3));
         add(tools, BorderLayout.WEST);
+        JButton back = button(ToolbarIcon.HOME, "home.back");
+        back.addActionListener(event -> files.goHome(home));
+        JButton save = button(ToolbarIcon.SAVE, "file.save");
+        save.addActionListener(event -> files.requestSave());
+        Runnable updateFiles = () -> {
+            back.setEnabled(files.isEnabled());
+            save.setEnabled(files.isEnabled() && page.isEnabled());
+        };
+        files.addPropertyChangeListener("enabled", event -> updateFiles.run());
+        page.addPropertyChangeListener("enabled", event -> updateFiles.run());
+        updateFiles.run();
+        tools.add(back);
+        tools.add(save);
+        tools.add(divider());
         JButton picker = new JButton("▾");
         EditorButton.size(picker, 48);
         tools.add(picker);
@@ -40,19 +54,28 @@ final class PenToolbar extends JPanel {
         };
         color.addActionListener(event -> chooseColor.run());
 
+        JToggleButton selection = new JToggleButton(ToolIcon.SELECTION);
+        selection.setRequestFocusEnabled(false);
+        EditorButton.size(selection, EditorButton.TOOL_HEIGHT);
+        UiText.accessible(selection, "ink.selectMove");
+        UiText.tooltip(selection, "ink.selectMove");
+        tools.add(selection);
+
         JButton clear = new JButton(new ClearInkIcon());
+        clear.setRequestFocusEnabled(false);
         EditorButton.size(clear, 48);
         UiText.tooltip(clear, "page.clear");
         UiText.accessible(clear, "page.clear");
         clear.addActionListener(event -> page.clearInk());
         tools.add(clear);
-        JSeparator divider = new JSeparator(SwingConstants.VERTICAL);
-        divider.setPreferredSize(new Dimension(1, 24));
-        tools.add(divider);
+        tools.add(divider());
         JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
         navigation.add(EditorButton.history(page.undo, false));
         navigation.add(EditorButton.history(page.redo, true));
-        navigation.add(new ZoomControl(workspace));
+        navigation.add(divider());
+        navigation.add(fit(workspace, ZoomMode.FIT_WIDTH, ToolbarIcon.WIDTH, "zoom.width"));
+        navigation.add(fit(workspace, ZoomMode.FIT_HEIGHT, ToolbarIcon.HEIGHT, "zoom.height"));
+        navigation.add(fit(workspace, ZoomMode.FIT_WINDOW, ToolbarIcon.WINDOW, "zoom.window"));
         tools.add(navigation);
         Runnable updateClear = () -> clear.setEnabled(page.isEnabled() && files.isEnabled());
         files.addPropertyChangeListener("enabled", event -> updateClear.run());
@@ -82,6 +105,8 @@ final class PenToolbar extends JPanel {
         EnumMap<DrawingTool, JMenuItem> choices = new EnumMap<>(DrawingTool.class);
         Runnable refresh = () -> {
             DrawingTool tool = page.getTool();
+            boolean selecting = page.isSelecting();
+            selection.setSelected(selecting);
             picker.setIcon(new ToolIcon(tool));
             String toolKey = key(tool);
             UiText.bind(picker, "description", button -> {
@@ -100,6 +125,7 @@ final class PenToolbar extends JPanel {
             UiText.bind(color, "accessible", button ->
                     button.getAccessibleContext().setAccessibleName(I18n.text("ink.currentColor", hex)));
             select.setEnabled(page.isEnabled());
+            selection.setEnabled(select.isEnabled());
             picker.setEnabled(page.isEnabled());
             choices.forEach((choice, item) -> item.setSelected(!page.isSelecting() && choice == tool));
         };
@@ -119,10 +145,43 @@ final class PenToolbar extends JPanel {
             page.selectInk();
             refresh.run();
         });
+        selection.addActionListener(event -> {
+            if (page.isSelecting()) {
+                page.selectTool(page.getTool());
+                refresh.run();
+            } else {
+                select.doClick(0);
+            }
+        });
         files.addPropertyChangeListener("enabled", event -> refresh.run());
         page.addPropertyChangeListener("penColor", event -> refresh.run());
         page.addPropertyChangeListener("enabled", event -> refresh.run());
         refresh.run();
+    }
+
+    private static JSeparator divider() {
+        JSeparator divider = new JSeparator(SwingConstants.VERTICAL);
+        divider.setPreferredSize(new Dimension(1, 24));
+        return divider;
+    }
+
+    private static JButton button(ToolbarIcon icon, String key) {
+        JButton button = new JButton(icon);
+        EditorButton.size(button, EditorButton.TOOL_HEIGHT);
+        UiText.tooltip(button, key);
+        UiText.accessible(button, key);
+        return button;
+    }
+
+    private static JToggleButton fit(PageWorkspace workspace, ZoomMode mode, ToolbarIcon icon, String key) {
+        JToggleButton button = new JToggleButton(icon);
+        EditorButton.size(button, EditorButton.TOOL_HEIGHT);
+        UiText.tooltip(button, key);
+        UiText.accessible(button, key);
+        button.setSelected(workspace.getMode() == mode);
+        button.addActionListener(event -> workspace.setZoom(mode, workspace.getPercent()));
+        workspace.addPropertyChangeListener("zoom", event -> button.setSelected(workspace.getMode() == mode));
+        return button;
     }
 
     private void addColor(PageCanvas page, String name, Color color) {

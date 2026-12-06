@@ -8,6 +8,8 @@ import org.dustyroom.notes.be.models.DrawingTool;
 
 @Value
 class ToolIcon implements Icon {
+    // Selection operates on existing ink and has no drawing tool.
+    static final ToolIcon SELECTION = new ToolIcon(null);
     DrawingTool tool;
 
     public int getIconWidth() { return 24; }
@@ -25,6 +27,11 @@ class ToolIcon implements Icon {
             pen.setColor(color);
             pen.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (tool) {
+                case null -> {
+                    pen.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                            10, new float[]{3, 2}, 0));
+                    pen.drawRect(3, 5, 18, 14);
+                }
                 case PEN -> {
                     outline(pen, 3, 21, 7, 9, 19, 3, 15, 16);
                     pen.drawLine(4, 20, 11, 13);

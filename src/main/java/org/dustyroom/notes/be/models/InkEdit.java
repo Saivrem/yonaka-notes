@@ -56,17 +56,18 @@ final class InkEdit {
         return !tiles.isEmpty();
     }
 
-    void prepareClear(BufferedImage page) {
+    void prepareClear(BufferedImage page, Rectangle region) {
         WritableRaster alpha = page.getAlphaRaster();
         double[] row = new double[TILE];
-        for (int y = 0; y < page.getHeight(); y += TILE) {
-            for (int x = 0; x < page.getWidth(); x += TILE) {
-                int width = Math.min(TILE, page.getWidth() - x);
-                int height = Math.min(TILE, page.getHeight() - y);
+        Rectangle area = region.intersection(page.getRaster().getBounds());
+        for (int y = area.y; y < area.getMaxY(); y += TILE) {
+            for (int x = area.x; x < area.getMaxX(); x += TILE) {
+                int width = Math.min(TILE, area.x + area.width - x);
+                int height = Math.min(TILE, area.y + area.height - y);
                 if (!hasInk(alpha, x, y, width, height, row)) {
                     continue;
                 }
-                InkTile tile = new InkTile(page, x, y);
+                InkTile tile = new InkTile(page, x, y, width, height);
                 WritableRaster blank = page.getColorModel().createCompatibleWritableRaster(width, height);
                 tile.setAfter(new BufferedImage(page.getColorModel(), blank, page.isAlphaPremultiplied(), null));
                 bytes += tile.bytes();

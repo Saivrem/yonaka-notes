@@ -68,6 +68,10 @@ final class InkSelection {
         frame = new Rectangle();
     }
 
+    Rectangle bounds() {
+        return new Rectangle(frame);
+    }
+
     boolean dragging() {
         return anchor != null;
     }

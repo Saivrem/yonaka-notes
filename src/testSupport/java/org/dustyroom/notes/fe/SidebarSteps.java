@@ -60,9 +60,8 @@ final class SidebarSteps {
             append = EditorComponents.find(actions, JButton.class);
             assertEquals("+", append.getText());
             BorderLayout layout = (BorderLayout) sidebar.getParent().getLayout();
-            JPanel editor = (JPanel) layout.getLayoutComponent(BorderLayout.CENTER);
-            JPanel status = (JPanel) ((BorderLayout) editor.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
-            position = (JLabel) ((BorderLayout) status.getLayout()).getLayoutComponent(BorderLayout.EAST);
+            JPanel status = (JPanel) layout.getLayoutComponent(BorderLayout.SOUTH);
+            position = EditorComponents.find(status, JLabel.class);
         });
     }
 

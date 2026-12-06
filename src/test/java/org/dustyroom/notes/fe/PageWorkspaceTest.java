@@ -6,6 +6,11 @@ import org.junit.jupiter.api.Test;
 
 class PageWorkspaceTest extends CanvasTestBase {
     @Test
+    void modifiedWheelZoomsAroundPointerFromFitHeight() throws Exception {
+        onCanvas("viewport", canvas -> new ViewportFixture(canvas.getPage()).wheelFromFitHeight(200, 480));
+    }
+
+    @Test
     void fitsWholeSheetAndKeepsManualZoomWhenResizing() throws Exception {
         onCanvas("viewport", canvas -> {
             ViewportFixture viewport = new ViewportFixture(canvas.getPage());

@@ -338,10 +338,14 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void clearInk() {
+        clearInk(page.getRaster().getBounds());
+    }
+
+    public void clearInk(Rectangle area) {
         finishGesture();
         BufferedImage target = editableInk();
         InkEdit clear = new InkEdit(active().getRevision(), ++sequence);
-        clear.prepareClear(target);
+        clear.prepareClear(target, area);
         applyPreparedEdit(target, clear);
     }
 

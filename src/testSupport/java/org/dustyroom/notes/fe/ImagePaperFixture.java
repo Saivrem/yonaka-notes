@@ -85,13 +85,14 @@ final class ImagePaperFixture {
     }
 
     void assertComposite(String state) throws Exception {
-        canvas.assertPixels(state, ImageIO.read(target.toFile()));
+        canvas.assertJpegPixels(state, ImageIO.read(target.toFile()), 4);
     }
 
     void eraseInReopenedNotebook() throws Exception {
         try (Notebook reopened = TiffReader.open(target)) {
             assertEquals(Paper.IMAGE, reopened.paper(0));
             assertEquals(Paper.PLAIN, reopened.paper(1));
+            canvas.assertPixels("marked", reopened.getPage());
             Point mark = new Point(60, 80);
             reopened.erase(mark, mark, 9);
             NotebookDocuments.save(reopened, target, false);

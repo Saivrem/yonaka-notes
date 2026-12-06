@@ -9,6 +9,7 @@ public class Labels {
     String page;
     String help;
     String about;
+    String reportIssue;
     String undo;
     String eraser;
     String clear;

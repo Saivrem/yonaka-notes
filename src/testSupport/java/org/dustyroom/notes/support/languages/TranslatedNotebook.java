@@ -63,7 +63,7 @@ public final class TranslatedNotebook {
         JMenu file = menu.getMenu(0);
         JMenu help = menu.getMenu(menu.getMenuCount() - 1);
         Labels actual = new Labels(file.getText(), file.getItem(0).getText(), menu.getMenu(3).getText(),
-                help.getText(), help.getItem(0).getText(), (String) undo.getValue(Action.NAME),
+                help.getText(), help.getItem(0).getText(), help.getItem(1).getText(), (String) undo.getValue(Action.NAME),
                 eraser.getAccessibleContext().getAccessibleName(), clear.getToolTipText(), brush.getToolTipText());
         assertEquals(expected, actual);
         assertSame(brush, button(toolbar, expected.getBrush()));

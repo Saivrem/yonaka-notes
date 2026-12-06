@@ -141,6 +141,16 @@ final class CanvasFixture {
         assertTrue(selection.isSelected());
     }
 
+    void selectEraserAndActivateSelection() {
+        click("Eraser");
+        click("Select and move ink");
+    }
+
+    void assertSelectionActive() {
+        assertTrue(page.isSelecting());
+        assertTrue(EditorComponents.button(root.getContentPane(), "Select and move ink").isSelected());
+    }
+
     void resumeWriting() {
         click("Select and move ink");
         assertFalse(page.isSelecting());

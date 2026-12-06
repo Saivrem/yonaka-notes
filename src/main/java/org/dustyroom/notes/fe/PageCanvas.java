@@ -223,8 +223,13 @@ final class PageCanvas extends JComponent {
     void clearInk() {
         resize.finish();
         finishStroke();
-        notebook.clearInk();
-        selection.reset();
+        Rectangle area = selection.bounds();
+        if (area.isEmpty()) {
+            notebook.clearInk();
+        } else {
+            notebook.clearInk(area);
+            selection.reset();
+        }
         inkDisplay = null;
         firePropertyChange("ink", false, true);
         repaint();

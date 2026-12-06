@@ -20,10 +20,14 @@ final class InkTile {
     private BufferedImage after;
 
     InkTile(BufferedImage page, int x, int y) {
+        this(page, x, y, Math.min(TILE, page.getWidth() - x), Math.min(TILE, page.getHeight() - y));
+    }
+
+    InkTile(BufferedImage page, int x, int y, int width, int height) {
         this.x = x;
         this.y = y;
-        width = Math.min(TILE, page.getWidth() - x);
-        height = Math.min(TILE, page.getHeight() - y);
+        this.width = width;
+        this.height = height;
         before = copy(page);
     }
 

@@ -1,11 +1,42 @@
 package org.dustyroom.notes.fe;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class InkSelectionTest extends CanvasTestBase {
+    @Test
+    void clearDropsFrameKeepsToolAndRestoresAllSelectedInkInOneUndo() throws Exception {
+        onCanvas("selection", canvas -> {
+            CanvasFiles.placeInk(canvas, "editor/images/red-square.png", 48, 48);
+            CanvasFiles.placeInk(canvas, "editor/images/red-square.png", 23, 24);
+            canvas.selectEraserAndActivateSelection();
+            canvas.gesture("select");
+            canvas.click("Clear page ink");
+            canvas.assertInk("partialClear");
+            canvas.assertSelectionActive();
+            canvas.assertRenderedPage();
+            canvas.editUndo();
+            canvas.assertInk("beforePartialClear");
+        });
+    }
+
+    @Test
+    void clearWithoutFrameClearsSheetAndKeepsSelectionTool() throws Exception {
+        onCanvas("selection", canvas -> {
+            CanvasFiles.placeInk(canvas, "editor/images/red-square.png", 48, 48);
+            CanvasFiles.placeInk(canvas, "editor/images/red-square.png", 23, 24);
+            canvas.selectEraserAndActivateSelection();
+            canvas.click("Clear page ink");
+            canvas.assertInk("fullClear");
+            canvas.assertSelectionActive();
+            canvas.editUndo();
+            canvas.assertInk("beforePartialClear");
+        });
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/editor/controls/selection-entry.csv", numLinesToSkip = 1)
     void selectionPreviewsCancelsAndCommitsThroughCanvas(String entry) throws Exception {

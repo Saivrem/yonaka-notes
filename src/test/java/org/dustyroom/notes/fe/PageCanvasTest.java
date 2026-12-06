@@ -83,6 +83,21 @@ class PageCanvasTest extends CanvasTestBase {
     }
 
     @Test
+    void jpenKeepsPenAndMouseStrokesSeparateWhenTheirPacketsInterleave() throws Exception {
+        onCanvas("jpen-pressure", canvas -> {
+            canvas.useJPen(9);
+            canvas.gesture("penWithMouseHover");
+            canvas.assertInk("penLine");
+            canvas.gesture("mouseTakesContact");
+            canvas.assertInk("separateLines");
+            canvas.undo();
+            canvas.assertInk("penLine");
+            canvas.undo();
+            canvas.assertInk("bothLinesCleared");
+        });
+    }
+
+    @Test
     void paintsCurrentInkDuringDrawingAndAfterEraseUndoAndRedo() throws Exception {
         onCanvas("repaint", canvas -> {
             canvas.assertRenderedPage();

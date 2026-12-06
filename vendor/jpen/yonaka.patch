@@ -53,16 +53,17 @@
  		@Override
 --- a/src/main/java/jpen/provider/osx/CocoaAccess.java
 +++ b/src/main/java/jpen/provider/osx/CocoaAccess.java
-@@ -42,7 +42,7 @@
+@@ -42,7 +42,8 @@
  	//  but we want radians, so...
  	protected static final float TILT_TO_RADIANS = 64 * RADIANS_PER_DEGREE;
  
 -	private boolean active = false;
 +	private volatile boolean active = false;
  	private CocoaProvider cocoaProvider = null;
++	private CocoaDevice tabletContact;
  
  	public CocoaAccess() {}
-@@ -52,8 +52,8 @@
+@@ -52,8 +53,8 @@
  
  	public void start() {
  		if (! active) {
@@ -72,7 +73,7 @@
  			// we need to monitor this regardless of whether the mouse is on the component, 
  			// or we'll likely miss transitions to stylus/eraser
  			setProximityEventsEnabled(true);
-@@ -212,40 +212,16 @@
+@@ -212,40 +213,18 @@
  	  int vendorPointingDeviceType // UInt16
  	) {
  
@@ -113,6 +114,8 @@
 +		invokeOnEventThread(() -> {
 +			if (!active)
 +				return;
++			if (!enteringProximity)
++				releaseTabletAtLastPoint((long)(eventTimeSeconds * 1000));
 +			if (!enteringProximity || pointingDeviceType == NSCursorPointingDevice)
 +				device = cocoaProvider.getDevice(PKind.Type.CURSOR);
 +			else if (pointingDeviceType == NSEraserPointingDevice)
@@ -123,7 +126,7 @@
  	}
  
  
-@@ -270,42 +246,18 @@
+@@ -270,42 +249,28 @@
  		invokeOnEventThread(new Runnable() {
  			public void run() {
  				
@@ -148,6 +151,16 @@
  					return;
  
  				long deviceTime = (long)(eventTimeSeconds*1000);
++				if (tabletContact != null) {
++					// JPen keeps one position for all devices. Ignore mouse motion during tablet contact.
++					if (!tabletEvent && type != NS_EVENT_TYPE_LeftMouseDown)
++						return;
++					// Only an explicit mouse-up carries the release position of the tablet stroke.
++					if (!tabletEvent || (pressure == 0 && type != NS_EVENT_TYPE_LeftMouseUp))
++						releaseTabletAtLastPoint(deviceTime);
++				}
++				if (tabletEvent)
++					tabletContact = pressure > 0 ? eventDevice : null;
  				
 -				switch (type) {
 -					case NS_EVENT_TYPE_LeftMouseDown:
@@ -174,7 +187,7 @@
  				levels.clear();
  								
  				levels.add(new PLevel(PLevel.Type.X, screenX));
-@@ -322,7 +274,28 @@
+@@ -322,7 +287,28 @@
  				levels.add(new PLevel(PLevel.Type.SIDE_PRESSURE, tangentialPressure));
  				// Cocoa tablet rotation is in degrees
  				levels.add(new PLevel(PLevel.Type.ROTATION, rotation*RADIANS_PER_DEGREE));
@@ -204,11 +217,21 @@
  			}
  		});
  	}
-@@ -368,7 +341,7 @@
+@@ -368,7 +354,17 @@
  		}
  	}
  
 -	private void scheduleButtonEvent(long deviceTime, PButton.Type type, boolean pressed) {
++	private void releaseTabletAtLastPoint(long deviceTime) {
++		if (tabletContact == null)
++			return;
++		levels.clear();
++		levels.add(new PLevel(PLevel.Type.PRESSURE, 0));
++		cocoaProvider.getPenManager().scheduleLevelEvent(tabletContact, deviceTime, levels);
++		scheduleButtonEvent(tabletContact, deviceTime, PButton.Type.LEFT, false);
++		tabletContact = null;
++	}
++
 +	private void scheduleButtonEvent(CocoaDevice device, long deviceTime, PButton.Type type, boolean pressed) {
  		cocoaProvider.getPenManager().scheduleButtonEvent(device, deviceTime, new PButton(type.ordinal(),pressed));
  	}

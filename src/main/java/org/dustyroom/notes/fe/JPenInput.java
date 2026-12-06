@@ -29,6 +29,8 @@ final class JPenInput extends PenAdapter implements PenOwner {
     private PenManager manager;
     private CocoaProvider provider;
     private boolean contact;
+    private boolean cursorContact;
+    private Point2D lastContact;
 
     void attach() {
         manager = new PenManager(this);
@@ -64,7 +66,12 @@ final class JPenInput extends PenAdapter implements PenOwner {
         double x = event.pen.getLevelValue(PLevel.Type.X);
         double y = event.pen.getLevelValue(PLevel.Type.Y);
         double pressure = event.pen.getLevelValue(PLevel.Type.PRESSURE);
-        boolean cursor = event.pen.getKind().getType() == PKind.Type.CURSOR;
+        // JPen keeps the previous pen kind while a button is held, even for a different device.
+        int source = event.getDevice().getKindTypeNumber();
+        if (source == PKind.Type.IGNORE.ordinal()) {
+            source = event.pen.getKind().typeNumber;
+        }
+        boolean cursor = source == PKind.Type.CURSOR.ordinal();
         boolean allowed = Boolean.TRUE.equals(penManagerHandle.retrievePenEventTag(event));
         SwingUtilities.invokeLater(() -> {
             if (manager == null) {
@@ -72,6 +79,8 @@ final class JPenInput extends PenAdapter implements PenOwner {
             }
             if (!allowed || !acceptsInput()) {
                 contact = pressure > 0;
+                cursorContact = cursor;
+                lastContact = null;
                 canvas.finishStroke();
                 canvas.pointerAt(null);
                 return;
@@ -83,6 +92,15 @@ final class JPenInput extends PenAdapter implements PenOwner {
 
     void sample(Point2D position, boolean cursor, double pressure) {
         boolean pressed = pressure > 0;
+        if (contact && cursor != cursorContact) {
+            if (!pressed) {
+                return;
+            }
+            if (lastContact != null) {
+                TabletInput.route(canvas, lastContact, PenPhase.UP, true, Double.NaN);
+            }
+            contact = false;
+        }
         PenPhase phase = PenPhase.MOVE;
         if (pressed && !contact) {
             phase = PenPhase.DOWN;
@@ -91,6 +109,8 @@ final class JPenInput extends PenAdapter implements PenOwner {
         }
         TabletInput.route(canvas, position, phase, pressed || contact, cursor ? Double.NaN : pressure);
         contact = pressed;
+        cursorContact = cursor;
+        lastContact = pressed ? position : null;
     }
 
     private boolean acceptsInput() {

@@ -17,7 +17,7 @@ import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.be.services.NotebookDocuments;
-import org.dustyroom.notes.be.utils.RasterImages;
+import java.util.concurrent.CompletionException;
 import java.nio.file.Files;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import java.nio.file.Path;
@@ -61,8 +61,7 @@ final class NotebookFiles extends JMenu {
 
     private NotebookDraft draft;
     private boolean hasDraft;
-    private boolean checkpointing;
-    private boolean quitAfterCheckpoint;
+    private CompletableFuture<Void> draftWrite = CompletableFuture.completedFuture(null);
     private final Timer checkpoint = new Timer(1200, event -> checkpoint());
 
     void setHome(HomePanel home) {
@@ -125,7 +124,11 @@ final class NotebookFiles extends JMenu {
         draft = launch.getDraft();
         checkpoint.setRepeats(false);
         page.addPropertyChangeListener("ink", event -> scheduleCheckpoint());
-        page.addPropertyChangeListener("page", event -> scheduleCheckpoint());
+        page.addPropertyChangeListener("page", event -> {
+            if (Boolean.TRUE.equals(event.getNewValue())) {
+                scheduleCheckpoint();
+            }
+        });
         setEnabled(false);
         page.setEnabled(false);
         CompletableFuture<Notebook> result = launch.getResult();
@@ -154,7 +157,7 @@ final class NotebookFiles extends JMenu {
         if (onHome || currentPath != null) {
             return;
         }
-        if (!isEnabled() || handlingCommand || page.gestureActive()) {
+        if (!draftWrite.isDone() || !isEnabled() || handlingCommand || page.gestureActive()) {
             checkpoint.restart();
             return;
         }
@@ -162,13 +165,29 @@ final class NotebookFiles extends JMenu {
         if (!notebook.isModified() && !hasDraft) {
             return;
         }
-        // Page navigation and file commands wait for the encoder. Pen input continues on the live raster.
-        BufferedImage snapshot = RasterImages.copy(notebook.getPage());
-        checkpointing = true;
-        run("op.save", null, () -> {
-            draft.write(notebook, snapshot);
-            return notebook;
-        }, ignored -> hasDraft = true);
+        Notebook snapshot = notebook.snapshot();
+        boolean previousDraft = hasDraft;
+        hasDraft = true;
+        draftWrite = CompletableFuture.runAsync(() -> {
+            try (snapshot) {
+                draft.write(snapshot, null);
+            } catch (IOException failure) {
+                throw new CompletionException(failure);
+            }
+        }, cleanup);
+        CompletableFuture<Void> writing = draftWrite;
+        writing.whenCompleteAsync((ignored, failure) -> {
+            if (failure != null && draftWrite == writing && page.getNotebook() == notebook && currentPath == null) {
+                hasDraft = previousDraft;
+                showError.accept(I18n.text("file.failure", I18n.text("op.save"),
+                        I18n.text("file.notebook"), failure.getCause().getMessage()));
+            }
+        }, SwingUtilities::invokeLater);
+    }
+
+    // Only document lifecycle operations wait, on their file worker, before replacing draft files.
+    private void awaitDraftWrite() {
+        draftWrite.handle((ignored, failure) -> null).join();
     }
 
     private void discardThen(Runnable proceed) {
@@ -178,6 +197,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         run("file.discard", null, () -> {
+            awaitDraftWrite();
             draft.discard();
             return true;
         }, ignored -> {
@@ -247,11 +267,7 @@ final class NotebookFiles extends JMenu {
     }
 
     void requestQuit() {
-        if (checkpointing) {
-            quitAfterCheckpoint = true;
-        } else {
-            handleCommand(this::confirmQuit);
-        }
+        handleCommand(this::confirmQuit);
     }
 
     private void confirmQuit() {
@@ -261,6 +277,7 @@ final class NotebookFiles extends JMenu {
             if (page.getNotebook().isModified() || hasDraft) {
                 Notebook notebook = page.getNotebook();
                 run("op.save", null, () -> {
+                    awaitDraftWrite();
                     draft.write(notebook, null);
                     draft.close();
                     return true;
@@ -483,6 +500,7 @@ final class NotebookFiles extends JMenu {
                     Notebook opened = NotebookDocuments.open(path, draft, papers, library.getStore());
                     try {
                         if (hasDraft) {
+                            awaitDraftWrite();
                             draft.discard();
                         }
                         return opened;
@@ -500,8 +518,8 @@ final class NotebookFiles extends JMenu {
     }
 
     private void showDocument(Path path, Notebook notebook) {
-        checkpoint.stop();
         replace(notebook);
+        checkpoint.stop();
         currentPath = path;
         firePropertyChange("documentOpened", null, new NotebookDocument(path, notebook.getId()));
     }
@@ -615,55 +633,74 @@ final class NotebookFiles extends JMenu {
             return;
         }
 
+        if (afterSave != null) {
+            page.finishStroke();
+        }
         Notebook notebook = page.getNotebook();
-        run("op.save", target, () -> {
-            if (draft != null) {
-                draft.checkDocumentPath(target);
-            }
-            NotebookDocuments.save(notebook, target, copy);
-            List<String> warnings = new ArrayList<>();
-            try {
-                library.getStore().savePage(notebook.getId(), notebook.currentIndex());
-            } catch (IOException failure) {
-                warnings.add(I18n.text("file.positionFailure", target.getFileName(), failure.getMessage()));
-            }
-            if (draft != null) {
-                try {
-                    draft.discard();
-                } catch (IOException failure) {
-                    warnings.add(I18n.text("file.draftCleanupFailure", target.getFileName(), failure.getMessage()));
+        Notebook snapshot = page.snapshotForSave();
+        setEnabled(false);
+        // Save-and-leave already has a confirmed destination for the user's work.
+        if (afterSave != null) {
+            page.setEnabled(false);
+        }
+        boolean newPath = !target.equals(currentPath);
+        new SwingTask<>(() -> writeDocument(snapshot, target, copy), finished -> {
+            finishTask("op.save", target, finished, () -> {
+                notebook.acceptSavedSnapshot(snapshot, cleanup);
+                checkpoint.stop();
+                hasDraft = false;
+                currentPath = target;
+            }, () -> release(snapshot), warnings -> {
+                firePropertyChange(newPath ? "documentOpened" : "documentSaved", null,
+                        new NotebookDocument(target, notebook.getId()));
+                if (!warnings.isEmpty()) {
+                    showError.accept(String.join("\n", warnings));
                 }
+                if (afterSave != null) {
+                    afterSave.run();
+                }
+            });
+        }).execute();
+    }
+
+    private List<String> writeDocument(Notebook snapshot, Path target, boolean copy) throws IOException {
+        if (draft != null) {
+            draft.checkDocumentPath(target);
+        }
+        NotebookDocuments.save(snapshot, target, copy);
+        List<String> warnings = new ArrayList<>();
+        try {
+            library.getStore().savePage(snapshot.getId(), snapshot.currentIndex());
+        } catch (IOException failure) {
+            warnings.add(I18n.text("file.positionFailure", target.getFileName(), failure.getMessage()));
+        }
+        if (draft != null) {
+            try {
+                awaitDraftWrite();
+                draft.discard();
+            } catch (IOException failure) {
+                warnings.add(I18n.text("file.draftCleanupFailure", target.getFileName(), failure.getMessage()));
             }
-            return warnings;
-        }, warnings -> {
-            checkpoint.stop();
-            hasDraft = false;
-            boolean newPath = !target.equals(currentPath);
-            currentPath = target;
-            firePropertyChange(newPath ? "documentOpened" : "documentSaved", null, new NotebookDocument(target, notebook.getId()));
-            if (!warnings.isEmpty()) {
-                showError.accept(String.join("\n", warnings));
-            }
-            if (afterSave != null) {
-                afterSave.run();
-            }
-        });
+        }
+        return warnings;
     }
 
     private <T> void run(String operation, Path path, Callable<T> task, Consumer<T> success) {
         setEnabled(false);
-        if (!checkpointing) {
-            page.setEnabled(false);
-        }
+        page.setEnabled(false);
         new SwingTask<>(task, finished -> finishTask(operation, path, finished, success)).execute();
     }
 
     private <T> void finishTask(String operation, Path path, Future<T> task, Consumer<T> success) {
+        finishTask(operation, path, task, () -> {}, () -> {}, success);
+    }
+
+    private <T> void finishTask(String operation, Path path, Future<T> task, Runnable beforeUnlock, Runnable settled, Consumer<T> success) {
         T result;
         try {
             result = task.get();
+            beforeUnlock.run();
         } catch (ExecutionException exception) {
-            quitAfterCheckpoint = false;
             showError.accept(I18n.text("file.failure", I18n.text(operation),
                     path == null ? I18n.text("file.notebook") : path.getFileName(),
                     exception.getCause().getMessage()));
@@ -673,17 +710,11 @@ final class NotebookFiles extends JMenu {
             showError.accept(I18n.text("file.interrupted"));
             return;
         } finally {
-            if (!checkpointing) {
-                page.setEnabled(!onHome);
-            }
-            checkpointing = false;
+            settled.run();
+            page.setEnabled(!onHome);
             setEnabled(true);
             scheduleRequestedOpen();
         }
         success.accept(result);
-        if (quitAfterCheckpoint) {
-            quitAfterCheckpoint = false;
-            requestQuit();
-        }
     }
 }

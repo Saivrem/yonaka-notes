@@ -6,6 +6,10 @@ abstract class FileWorkflowBase extends EditorTestBase {
         return resource(FileSession.class, () -> new FileSession(this, workspace));
     }
 
+    final SaveSteps saves() {
+        return resource(SaveSteps.class, () -> new SaveSteps(editor()));
+    }
+
     final WindowSteps window() {
         return resource(WindowSteps.class, () -> new WindowSteps(editor()));
     }

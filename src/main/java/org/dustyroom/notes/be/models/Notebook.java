@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.models;
 
 import org.dustyroom.notes.be.io.TiffPage;
+import org.dustyroom.notes.be.io.JpegPaper;
 
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -47,6 +49,39 @@ public final class Notebook implements AutoCloseable {
     private boolean modified;
     private long sequence;
     private InkEdit gesture;
+
+    private Notebook() {
+    }
+
+    /** Captures the layer sources used by the TIFF writer. Close after encoding. */
+    public Notebook snapshot() {
+        Notebook snapshot = new Notebook();
+        snapshot.info = info;
+        snapshot.defaultPaper = defaultPaper;
+        snapshot.current = current;
+        for (NotebookSheet sheet : sheets) {
+            NotebookSheet copy = new NotebookSheet();
+            snapshot.sheets.add(copy);
+            copy.setPaper(sheet.getPaper());
+            copy.setPaperName(sheet.getPaperName());
+            copy.setRevision(sheet.getRevision());
+            copy.setDensity(sheet.getDensity());
+            copy.setResolution(sheet.getResolution());
+            copy.setPlacement(sheet.getPlacement());
+            sheet.getInk().snapshotTo(copy.getInk(), true);
+            sheet.getOriginal().snapshotTo(copy.getOriginal(), false);
+            sheet.getBackground().snapshotTo(copy.getBackground(), false);
+        }
+        NotebookSheet activeCopy = snapshot.active();
+        snapshot.page = activeCopy.getInk().getImage();
+        if (snapshot.page == null) {
+            snapshot.page = RasterImages.copy(page);
+            activeCopy.getInk().setImage(snapshot.page);
+        }
+        snapshot.cached.add(activeCopy);
+        snapshot.savedOrder = List.copyOf(snapshot.sheets);
+        return snapshot;
+    }
 
     public Notebook(BufferedImage page) {
         this(null, 1, page);
@@ -113,7 +148,7 @@ public final class Notebook implements AutoCloseable {
             sheet.setResolution(layer.getResolution());
             sheet.setDensity(layer.getDensity() == NEW_PAGE_DENSITY ? NEW_PAGE_DENSITY : 1);
             sheet.getInk().setStored(new StoredPage(source, index, layer.getInk()));
-            sheet.getBackground().setStored(directory(index, layer.getBackground()));
+            sheet.getBackground().attachBackground(directory(index, layer.getBackground()));
             sheet.getOriginal().setStored(directory(index, layer.getOriginal()));
             sheet.setPlacement(Objects.requireNonNullElse(layer.getPlacement(), ImagePlacement.FIT));
         }
@@ -121,6 +156,11 @@ public final class Notebook implements AutoCloseable {
 
     private StoredPage directory(int index, long offset) {
         return offset == 0 ? null : new StoredPage(source, index, offset);
+    }
+
+    public JpegPaper encodedBackground(int index, BufferedImage rendered) throws IOException {
+        SheetLayer layer = sheets.get(index).getBackground();
+        return layer.getEncoding().encode(rendered, layer.getStored());
     }
 
     public StoredPage storedBackground(int index) {
@@ -542,7 +582,7 @@ public final class Notebook implements AutoCloseable {
         NotebookSheet sheet = sheets.get(index);
         Paper preset = paper(index);
         sheet.getInk().stage(true);
-        sheet.getBackground().stage(true);
+        sheet.getBackground().stagePaper();
         sheet.getOriginal().stage(true);
         int neighbor = index + 1 < sheets.size() ? index + 1 : index - 1;
         select(neighbor);
@@ -602,9 +642,16 @@ public final class Notebook implements AutoCloseable {
             paper = PaperRenderer.renderImage(original, width, height, placement);
         }
 
+        SheetLayer sourcePaper = active().getBackground();
         NotebookSheet copy = new NotebookSheet();
         copy.setPaperName(paperName(current));
+        if (factor == 1) {
+            sourcePaper.getEncoding().retainStored(sourcePaper.getStored());
+        }
         appendImageSheet(copy, original, paper, density(current) * factor, resolution(current), placement);
+        if (factor == 1) {
+            sourcePaper.sharePaperEncoding(copy.getBackground());
+        }
     }
 
     public void append() throws IOException {
@@ -679,6 +726,28 @@ public final class Notebook implements AutoCloseable {
         }
     }
 
+    /** Apply the written layer offsets while retaining any ink edits since capture.
+     * The editor serializes page structure and paper changes during document Save.
+     */
+    public void acceptSavedSnapshot(Notebook snapshot, Executor cleanup) {
+        source = snapshot.source;
+        setId(snapshot.getId());
+        savedOrder = List.copyOf(sheets);
+        modified = false;
+        for (int index = 0; index < sheets.size(); index++) {
+            NotebookSheet sheet = sheets.get(index);
+            NotebookSheet saved = snapshot.sheets.get(index);
+            sheet.markSaved(saved.getRevision());
+            boolean edited = sheet.isModified() || (index == current && gesture != null);
+            sheet.getInk().setStored(edited ? null : saved.getInk().getStored());
+            sheet.getBackground().attachBackground(saved.getBackground().getStored());
+            sheet.getOriginal().setStored(saved.getOriginal().getStored());
+            sheet.getInk().releaseOn(cleanup);
+            sheet.getBackground().releaseOn(cleanup);
+            sheet.getOriginal().releaseOn(cleanup);
+        }
+    }
+
     public void savedTo(Path target) throws IOException {
         savedTo(target, TiffLayers.read(target));
     }
@@ -689,7 +758,7 @@ public final class Notebook implements AutoCloseable {
         attachLayers(pages);
         savedOrder = List.copyOf(sheets);
         for (NotebookSheet sheet : sheets) {
-            sheet.markSaved();
+            sheet.markSaved(sheet.getRevision());
             sheet.release();
         }
         modified = false;

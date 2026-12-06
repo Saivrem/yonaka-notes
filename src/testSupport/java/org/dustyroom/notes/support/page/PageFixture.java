@@ -157,6 +157,18 @@ public final class PageFixture implements AutoCloseable {
         RasterChecks.assertPixels(PAGES.image(expected), actual, expected);
     }
 
+    public void assertJpegPaper(String expected, BufferedImage actual) throws IOException {
+        BufferedImage reference = PAGES.image(expected);
+        assertEquals(reference.getWidth(), actual.getWidth());
+        assertEquals(reference.getHeight(), actual.getHeight());
+        RasterChecks.assertJpegPaper(RasterChecks.pixels(reference), actual);
+    }
+
+    public void assertJpegPixel(String name, BufferedImage image, int tolerance) {
+        RasterProbe probe = spec.getSamples().get(name);
+        RasterChecks.assertJpegColor(probe.getArgb(), image.getRGB(probe.getX(), probe.getY()), tolerance);
+    }
+
     public void assertPage(String expected) throws IOException {
         assertImage(expected, book.getPage());
     }

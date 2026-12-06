@@ -4,6 +4,7 @@ import org.dustyroom.notes.be.models.ImagePlacement;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.page.PageFixture;
+import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.dustyroom.notes.support.page.PaperHistoryTestBase;
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +89,7 @@ class AdjustablePaperTest extends PaperHistoryTestBase {
         reopened.select(1);
         assertPlacement(pages, "shifted");
         assertOriginal(pages, "blue-12");
-        assertArrayEquals(paper, rendered(pages));
+        RasterChecks.assertJpegPaper(paper, reopened.readBackground(1));
 
         reopened.adjustImage(reopened.readOriginal(1), ImagePlacement.FIT);
         reopened.select(0);
@@ -131,7 +132,7 @@ class AdjustablePaperTest extends PaperHistoryTestBase {
         pages.assertPixel("red", book.cachedBackground(0));
         pages.assertPixel("ink");
         pages.save("copy", false);
-        assertComposite(pages, "copy", "red");
+        assertComposite(pages, "copy", "jpegRed");
 
         book.setPaper(0, Paper.GRID);
         pages.save("copy", false);
@@ -156,7 +157,7 @@ class AdjustablePaperTest extends PaperHistoryTestBase {
         Notebook book = pages.getBook();
         book.select(1);
         assertPlacement(pages, "faded");
-        pages.assertPixel("outside", book.cachedBackground(1));
+        pages.assertJpegPixel("outside", book.cachedBackground(1), 30);
         assertFadedBlue(book.cachedBackground(1));
         book.adjustImage(book.readOriginal(1), ImagePlacement.FIT);
         pages.assertPixel("fitted", book.cachedBackground(1));

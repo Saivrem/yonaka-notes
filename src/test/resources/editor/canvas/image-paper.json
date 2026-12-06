@@ -21,14 +21,14 @@
     },
     "saved": {
       "colors": [
-        {"x":60,"y":80,"argb":"ff000000"},
-        {"x":10,"y":80,"argb":"ff0000ff"}
+        {"x":60,"y":80,"argb":"ff00040e"},
+        {"x":10,"y":80,"argb":"ff0000fe"}
       ],
       "samples": []
     },
     "erased": {
       "colors": [
-        {"x":60,"y":80,"argb":"ff0000ff"}
+        {"x":60,"y":80,"argb":"ff0000fe"}
       ],
       "samples": []
     }

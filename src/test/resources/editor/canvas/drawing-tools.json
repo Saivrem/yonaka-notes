@@ -43,8 +43,8 @@
     },
     "composite": {
       "colors": [
-        {"x":60,"y":80,"argb":"ffffffbf"},
-        {"x":80,"y":80,"argb":"ff404000"}
+        {"x":60,"y":80,"argb":"ffffffbe"},
+        {"x":80,"y":80,"argb":"ff414000"}
       ],
       "samples": []
     },

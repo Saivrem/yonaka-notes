@@ -47,6 +47,13 @@ class NotebookDraftTest extends FileWorkflowBase {
     }
 
     @Test
+    void navigationInRestoredNotebookLeavesDraftUntouched() throws Exception {
+        drafts().prepareTwoPages();
+        drafts().launch();
+        drafts().navigateWithoutCheckpoint();
+    }
+
+    @Test
     void successfulSaveKeepsDestinationWhenDraftCleanupFails() throws Exception {
         drafts().prepareDraft("home/red-ink.tif");
         drafts().launch();

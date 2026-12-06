@@ -31,7 +31,7 @@ class MoveInkTest extends PageTestBase {
         pages.save("move", false);
         pages.reopen("move");
         pages.assertPage("move/clipped.png");
-        pages.assertImage("move/paper.png", pages.getBook().readBackground(0));
+        pages.assertJpegPaper("move/paper.png", pages.getBook().readBackground(0));
     }
 
     @Test

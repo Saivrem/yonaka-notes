@@ -5,6 +5,7 @@ import java.awt.Point;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,14 @@ final class DraftSteps {
     void checkpointInk() throws Exception {
         editor.drawDot(3, 4);
         FileSession.until("draft checkpoint", () -> Files.isRegularFile(draft()));
+    }
+
+    void navigateWithoutCheckpoint() throws Exception {
+        FileTime written = Files.getLastModifiedTime(draft());
+        editor.busy(() -> editor.files.selectPage(1));
+        // Span the debounce interval. A submitted write atomically replaces this tiny fixture.
+        Thread.sleep(2000);
+        assertEquals(written, Files.getLastModifiedTime(draft()));
     }
 
     void cancelHome() throws Exception {

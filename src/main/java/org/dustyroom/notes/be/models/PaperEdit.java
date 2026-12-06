@@ -28,7 +28,7 @@ final class PaperEdit {
     /** Complete all file I/O before transferring ownership or changing the active page. */
     BufferedImage prepare(NotebookSheet sheet) throws IOException {
         if (sheet.getPaper() == Paper.IMAGE) {
-            sheet.getBackground().stage(true);
+            sheet.getBackground().stagePaper();
             sheet.getOriginal().stage(true);
         }
         return background.read();

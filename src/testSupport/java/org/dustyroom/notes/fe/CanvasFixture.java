@@ -206,6 +206,10 @@ final class CanvasFixture {
         data.getPixels().get(state).assertMatches(image, state);
     }
 
+    void assertJpegPixels(String state, BufferedImage image, int tolerance) {
+        data.getPixels().get(state).assertJpegMatches(image, tolerance);
+    }
+
     void assertPreview(String state) {
         assertPixels(state, painted(page));
     }

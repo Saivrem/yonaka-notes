@@ -358,7 +358,8 @@ final class SidebarSteps {
             assertEquals(2, reopened.density(1));
             assertEquals(7, reopened.getPage().getWidth());
             assertEquals(3, reopened.getPage().getHeight());
-            assertEquals(Color.BLUE.getRGB(), reopened.cachedBackground(1).getRGB(6, 2));
+            assertEquals(Color.BLUE.getRGB(), reopened.readOriginal(1).getRGB(6, 2));
+            assertEquals(0xff2a2931, reopened.cachedBackground(1).getRGB(6, 2));
             reopened.select(2);
             assertEquals(Paper.PLAIN, reopened.paper(2));
             assertEquals(7, reopened.getPage().getWidth());

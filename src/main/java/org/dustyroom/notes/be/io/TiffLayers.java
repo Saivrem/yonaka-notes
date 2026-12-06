@@ -15,7 +15,7 @@ import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 
-/** Classic TIFF directory links. ImageIO handles all pixel encoding and decoding. */
+/** Classic TIFF directory links for composite pages and their editable layers. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffLayers {
     static final int RASTER_DENSITY = 65000;
@@ -87,22 +87,22 @@ public final class TiffLayers {
         }
     }
 
-    /** ImageIO writes each page and its layers as a sequence. Link the two children under their composite before publication. */
-    static void link(Path path, int count) throws IOException {
+    /** Append the encoded paper tiles, then link each composite to its paper, ink and optional source. */
+    static void link(Path path, List<JpegPaper> papers) throws IOException {
         try (FileImageOutputStream file = new FileImageOutputStream(path.toFile())) {
             if (file.length() > 0xffffffffL) {
                 throw new IOException(I18n.text("error.limit"));
             }
             long offset = first(file);
-            for (int index = 0; index < count; index++) {
+            for (JpegPaper paper : papers) {
                 TiffDirectory page = directory(file, offset);
-                TiffDirectory paper = directory(file, page.getNext());
-                TiffDirectory ink = directory(file, paper.getNext());
-                if (page.getChildrenField() == 0 || !PAPER.equals(paper.getDescription()) || !INK.equals(ink.getDescription())) {
+                TiffDirectory ink = directory(file, page.getNext());
+                if (page.getChildrenField() == 0 || !INK.equals(ink.getDescription())) {
                     throw new IOException(I18n.text("error.link"));
                 }
+                long paperOffset = paper.append(file);
                 file.seek(page.getChildrenField());
-                file.writeInt((int) paper.getOffset());
+                file.writeInt((int) paperOffset);
                 file.writeInt((int) ink.getOffset());
                 long next = ink.getNext();
                 if (page.getOriginalField() != 0) {
@@ -118,8 +118,6 @@ public final class TiffLayers {
                 }
                 file.seek(page.getNextField());
                 file.writeInt((int) next);
-                file.seek(paper.getNextField());
-                file.writeInt(0);
                 file.seek(ink.getNextField());
                 file.writeInt(0);
                 offset = next;

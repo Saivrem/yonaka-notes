@@ -23,7 +23,7 @@ To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 3. Choose **Home** on the toolbar. Click the notebook’s cover to return to the page you last saved, or use the folder button to open another TIFF. Choose **Details** to see the page count, file location and size.
 
 <p align="center">
-  <a href="docs/images/library.png"><img src="docs/images/library.png" alt="The Home library with four notebooks, including the Japanese evening note" width="680" /></a>
+  <a href="docs/images/library.png"><img src="docs/images/library.png" alt="Three notebook covers in the Home library grid" width="680" /></a>
 </p>
 
 Choose **Help → Report an issue** to open the new issue form for Yonaka Notes in your browser.

@@ -128,19 +128,21 @@ final class CanvasFixture {
 
     void chooseSelection(String entry) {
         AbstractButton picker = EditorComponents.button(root.getContentPane(), "Drawing tool: Pen");
+        AbstractButton selection = EditorComponents.button(root.getContentPane(), "Select and move ink");
+        assertNull(EditorComponents.button(picker.getComponentPopupMenu(), "Selection"));
         if ("Edit".equals(entry)) {
             EditorComponents.button(edit(), "Selection").doClick(0);
         } else {
-            EditorComponents.button(picker.getComponentPopupMenu(), "Selection").doClick(0);
+            selection.doClick(0);
         }
-        assertSame(ToolIcon.SELECTION, picker.getIcon());
-        assertEquals("Select and move ink", picker.getToolTipText());
-        assertEquals("Select and move ink", picker.getAccessibleContext().getAccessibleName());
-        assertTrue(EditorComponents.button(picker.getComponentPopupMenu(), "Selection").isSelected());
+        assertSame(ToolIcon.SELECTION, selection.getIcon());
+        assertEquals("Select and move ink", selection.getToolTipText());
+        assertEquals("Select and move ink", selection.getAccessibleContext().getAccessibleName());
+        assertTrue(selection.isSelected());
     }
 
     void resumeWriting() {
-        click("Pen");
+        click("Select and move ink");
         assertFalse(page.isSelecting());
         assertTrue(width().isEnabled());
     }

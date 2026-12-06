@@ -3,7 +3,6 @@ package org.dustyroom.notes.fe;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
 import java.awt.*;
-import java.awt.event.ActionListener;
 import java.util.EnumMap;
 import java.util.Locale;
 import javax.swing.*;
@@ -55,6 +54,12 @@ final class PenToolbar extends JPanel {
         };
         color.addActionListener(event -> chooseColor.run());
 
+        JToggleButton selection = new JToggleButton(ToolIcon.SELECTION);
+        EditorButton.size(selection, EditorButton.TOOL_HEIGHT);
+        UiText.accessible(selection, "ink.selectMove");
+        UiText.tooltip(selection, "ink.selectMove");
+        tools.add(selection);
+
         JButton clear = new JButton(new ClearInkIcon());
         EditorButton.size(clear, 48);
         UiText.tooltip(clear, "page.clear");
@@ -95,17 +100,14 @@ final class PenToolbar extends JPanel {
         });
 
         EnumMap<DrawingTool, JMenuItem> choices = new EnumMap<>(DrawingTool.class);
-        JMenuItem selection = new ToolChoice(ToolIcon.SELECTION);
-        UiText.accessible(selection, "ink.select");
-        UiText.tooltip(selection, "ink.selectMove");
         Runnable refresh = () -> {
             DrawingTool tool = page.getTool();
             boolean selecting = page.isSelecting();
             selection.setSelected(selecting);
-            picker.setIcon(selecting ? ToolIcon.SELECTION : new ToolIcon(tool));
+            picker.setIcon(new ToolIcon(tool));
             String toolKey = key(tool);
             UiText.bind(picker, "description", button -> {
-                String text = selecting ? I18n.text("ink.selectMove") : I18n.text("ink.tool", I18n.text(toolKey));
+                String text = I18n.text("ink.tool", I18n.text(toolKey));
                 button.setToolTipText(text);
                 button.getAccessibleContext().setAccessibleName(text);
             });
@@ -120,6 +122,7 @@ final class PenToolbar extends JPanel {
             UiText.bind(color, "accessible", button ->
                     button.getAccessibleContext().setAccessibleName(I18n.text("ink.currentColor", hex)));
             select.setEnabled(page.isEnabled());
+            selection.setEnabled(select.isEnabled());
             picker.setEnabled(page.isEnabled());
             choices.forEach((choice, item) -> item.setSelected(!page.isSelecting() && choice == tool));
         };
@@ -135,13 +138,18 @@ final class PenToolbar extends JPanel {
             choices.put(tool, item);
             menu.add(item);
         }
-        ActionListener selectInk = event -> {
+        select.addActionListener(event -> {
             page.selectInk();
             refresh.run();
-        };
-        select.addActionListener(selectInk);
-        selection.addActionListener(selectInk);
-        menu.add(selection);
+        });
+        selection.addActionListener(event -> {
+            if (page.isSelecting()) {
+                page.selectTool(page.getTool());
+                refresh.run();
+            } else {
+                select.doClick(0);
+            }
+        });
         files.addPropertyChangeListener("enabled", event -> refresh.run());
         page.addPropertyChangeListener("penColor", event -> refresh.run());
         page.addPropertyChangeListener("enabled", event -> refresh.run());

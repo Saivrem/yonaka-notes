@@ -71,7 +71,8 @@ final class ColorPanelFixture {
         WidthSlider width = EditorComponents.find(canvas.getRoot(), WidthSlider.class);
         Container tools = width.getParent();
         int position = tools.getComponentZOrder(width);
-        assertEquals("Clear page ink", ((JButton) tools.getComponent(position + 2)).getToolTipText());
+        assertEquals("Select and move ink", ((JToggleButton) tools.getComponent(position + 2)).getToolTipText());
+        assertEquals("Clear page ink", ((JButton) tools.getComponent(position + 3)).getToolTipText());
         return (JButton) tools.getComponent(position + 1);
     }
 

@@ -8,7 +8,6 @@ import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
@@ -158,8 +157,7 @@ final class CanvasFixture {
 
     AbstractButton historyButton(int position) {
         PenToolbar toolbar = EditorComponents.find(root, PenToolbar.class);
-        ZoomControl zoom = EditorComponents.find(toolbar, ZoomControl.class);
-        return (JButton) zoom.getParent().getComponent(position);
+        return EditorComponents.button(toolbar, position == 0 ? "Undo" : "Redo");
     }
 
     void assertInk(String state) {

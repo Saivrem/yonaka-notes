@@ -20,6 +20,14 @@ class EditorControlsTest extends FileWorkflowBase {
     }
 
     @Test
+    void toolbarSaveWritesTheNotebookWithItsInk() throws Exception {
+        editor().launchWithInk();
+        editor().chooseDestination("handwriting.tif");
+        controls().saveUsingToolbar();
+        editor().assertSavedInk();
+    }
+
+    @Test
     void historyAndZoomMatchTheToolButtonHeight() throws Exception {
         controls().launch();
         controls().assertToolbarDimensions();

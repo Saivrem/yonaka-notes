@@ -7,6 +7,9 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Rectangle;
+import java.awt.Point;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JPanel;
 import javax.swing.JViewport;
 import javax.swing.Scrollable;
@@ -46,16 +49,44 @@ final class PageWorkspace extends JPanel implements Scrollable {
         firePropertyChange("zoom", false, true);
     }
 
+    void stepZoom(double steps, Point pointer) {
+        if (!(getParent() instanceof JViewport viewport) || page.getWidth() == 0 || page.getHeight() == 0 || steps == 0) {
+            return;
+        }
+        Point anchor = pointer;
+        if (anchor == null) {
+            anchor = new Point(viewport.getWidth() / 2, viewport.getHeight() / 2);
+        }
+        Point before = SwingUtilities.convertPoint(viewport, anchor, page);
+        double fractionX = (double) before.x / page.getWidth();
+        double fractionY = (double) before.y / page.getHeight();
+        double current = displayScale() * 100;
+        double change = current * (Math.pow(1.2, steps) - 1);
+        int next = Math.clamp(Math.round(current + Math.copySign(Math.max(1, Math.abs(change)), steps)), 1, 1600);
+
+        setZoom(ZoomMode.MANUAL, next);
+        JScrollPane scroll = (JScrollPane) viewport.getParent();
+        scroll.doLayout();
+        viewport.doLayout();
+        doLayout();
+
+        int x = page.getX() + (int) Math.round(fractionX * page.getWidth()) - anchor.x;
+        int y = page.getY() + (int) Math.round(fractionY * page.getHeight()) - anchor.y;
+        viewport.setViewPosition(new Point(Math.clamp(x, 0, Math.max(0, getWidth() - viewport.getWidth())),
+                Math.clamp(y, 0, Math.max(0, getHeight() - viewport.getHeight()))));
+    }
+
     private Dimension sheetSize(Dimension available) {
         int rasterWidth = page.page().getWidth();
         int rasterHeight = page.page().getHeight();
-        double scale = percent / (100.0 * page.density());
-        if (mode != ZoomMode.MANUAL) {
-            scale = (double) Math.max(1, available.width - 2 * MARGIN) / rasterWidth;
-            if (mode == ZoomMode.FIT_WINDOW) {
-                scale = Math.min(scale, (double) Math.max(1, available.height - 2 * MARGIN) / rasterHeight);
-            }
-        }
+        double byWidth = (double) Math.max(1, available.width - 2 * MARGIN) / rasterWidth;
+        double byHeight = (double) Math.max(1, available.height - 2 * MARGIN) / rasterHeight;
+        double scale = switch (mode) {
+            case FIT_WIDTH -> byWidth;
+            case FIT_HEIGHT -> byHeight;
+            case FIT_WINDOW -> Math.min(byWidth, byHeight);
+            case MANUAL -> percent / (100.0 * page.density());
+        };
         int width = Math.max(1, (int) Math.round(rasterWidth * scale));
         int height = Math.max(1, (int) Math.round(rasterHeight * scale));
         return new Dimension(width, height);
@@ -104,13 +135,13 @@ final class PageWorkspace extends JPanel implements Scrollable {
 
     @Override
     public boolean getScrollableTracksViewportWidth() {
-        return mode != ZoomMode.MANUAL || getParent() instanceof JViewport viewport
+        return (mode == ZoomMode.FIT_WIDTH || mode == ZoomMode.FIT_WINDOW) || getParent() instanceof JViewport viewport
                 && getPreferredSize().width <= viewport.getWidth();
     }
 
     @Override
     public boolean getScrollableTracksViewportHeight() {
-        return mode == ZoomMode.FIT_WINDOW || getParent() instanceof JViewport viewport
+        return (mode == ZoomMode.FIT_HEIGHT || mode == ZoomMode.FIT_WINDOW) || getParent() instanceof JViewport viewport
                 && getPreferredSize().height <= viewport.getHeight();
     }
 

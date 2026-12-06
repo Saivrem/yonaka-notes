@@ -228,12 +228,22 @@ final class NotebookFiles extends JMenu {
         }))).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
         addItem("file.open", () -> open(chooseOpen.get()))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
-        addItem("file.save", () -> save(currentPath, null))
+        addItem("file.save", this::saveCurrent)
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcut));
         addItem("file.saveAs", () -> save(null, null, true))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcut | InputEvent.SHIFT_DOWN_MASK));
         addSeparator();
         addItem("file.quit", this::confirmQuit);
+    }
+
+    private void saveCurrent() {
+        if (!onHome) {
+            save(currentPath, null);
+        }
+    }
+
+    void requestSave() {
+        handleCommand(this::saveCurrent);
     }
 
     void requestQuit() {

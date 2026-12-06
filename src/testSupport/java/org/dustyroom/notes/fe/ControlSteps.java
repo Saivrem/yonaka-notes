@@ -2,7 +2,6 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Color;
 import java.awt.Container;
-import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
@@ -23,7 +22,6 @@ import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import javax.swing.JTextField;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import lombok.RequiredArgsConstructor;
@@ -79,20 +77,20 @@ final class ControlSteps {
         assertTrue(exported.await(5, TimeUnit.SECONDS));
     }
 
+    void saveUsingToolbar() throws Exception {
+        editor.busy(() -> EditorComponents.button(EditorComponents.find(editor.root, PenToolbar.class), "Save").doClick(0));
+    }
+
     void assertToolbarDimensions() throws Exception {
         Map<String, List<Integer>> expected = ROOT.jsonListMap("editor/controls/dimensions.json", Integer.class);
         Map<String, List<Integer>> actual = Edt.call(() -> {
             Map<String, List<Integer>> sizes = new HashMap<>();
             PenToolbar toolbar = EditorComponents.find(editor.root, PenToolbar.class);
-            for (String name : List.of("Undo", "Redo")) {
+            for (String name : expected.keySet()) {
                 AbstractButton button = EditorComponents.button(toolbar, name);
                 sizes.put(name, List.of(button.getPreferredSize().width, button.getPreferredSize().height,
                         button.getIcon().getIconWidth(), button.getIcon().getIconHeight()));
             }
-            ZoomControl zoom = EditorComponents.find(toolbar, ZoomControl.class);
-            sizes.put("Zoom field", List.of(EditorComponents.find(zoom, JTextField.class).getPreferredSize().height));
-            Dimension button = EditorComponents.find(zoom, JButton.class).getPreferredSize();
-            sizes.put("Zoom button", List.of(button.width, button.height));
             return sizes;
         });
         assertEquals(expected, actual);

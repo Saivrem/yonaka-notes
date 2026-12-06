@@ -1,7 +1,6 @@
 package org.dustyroom.notes.fe;
 
 import org.dustyroom.notes.fe.i18n.UiText;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.awt.event.FocusListener;
@@ -13,42 +12,12 @@ final class ZoomControl extends JPanel implements FocusListener {
     private final JTextField percent = new JTextField(5);
 
     ZoomControl(PageWorkspace workspace) {
-        super(new FlowLayout(FlowLayout.LEADING, 4, 0));
+        super(new FlowLayout(FlowLayout.CENTER, 0, 0));
         this.workspace = workspace;
-        percent.setPreferredSize(new Dimension(percent.getPreferredSize().width, EditorButton.TOOL_HEIGHT));
-        percent.setHorizontalAlignment(JTextField.TRAILING);
+        percent.setHorizontalAlignment(JTextField.CENTER);
         UiText.accessible(percent, "zoom.percent");
         UiText.tooltip(percent, "zoom.tip");
         add(percent);
-
-        JButton modes = new JButton("▾");
-        EditorButton.size(modes, 34);
-        UiText.accessible(modes, "zoom.mode");
-        UiText.tooltip(modes, "zoom.mode");
-        add(modes);
-        JPopupMenu menu = new JPopupMenu();
-        ButtonGroup choices = new ButtonGroup();
-        JRadioButtonMenuItem window = UiText.radioItem("zoom.window");
-        JRadioButtonMenuItem width = UiText.radioItem("zoom.width");
-        JRadioButtonMenuItem manual = UiText.radioItem("zoom.custom");
-        for (JRadioButtonMenuItem item : new JRadioButtonMenuItem[]{window, width, manual}) {
-            choices.add(item);
-            menu.add(item);
-        }
-        window.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WINDOW, workspace.getPercent()));
-        width.addActionListener(event -> workspace.setZoom(ZoomMode.FIT_WIDTH, workspace.getPercent()));
-        manual.addActionListener(event -> {
-            percent.requestFocusInWindow();
-            percent.selectAll();
-        });
-        modes.addActionListener(event -> {
-            switch (workspace.getMode()) {
-                case FIT_WINDOW -> window.setSelected(true);
-                case FIT_WIDTH -> width.setSelected(true);
-                case MANUAL -> manual.setSelected(true);
-            }
-            menu.show(modes, modes.getWidth() - menu.getPreferredSize().width, modes.getHeight());
-        });
 
         percent.addActionListener(event -> {
             String value = percent.getText().strip();

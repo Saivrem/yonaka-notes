@@ -10,7 +10,7 @@ import org.dustyroom.notes.fe.i18n.UiText;
 final class EditorButton {
     static final int TOOL_HEIGHT = 38;
 
-    static void size(JButton button, int width) {
+    static void size(AbstractButton button, int width) {
         button.setMargin(new Insets(2, 2, 2, 2));
         button.setPreferredSize(new Dimension(width, TOOL_HEIGHT));
     }

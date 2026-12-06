@@ -146,6 +146,12 @@ final class CanvasFixture {
         click("Select and move ink");
     }
 
+    void assertPointerFocusPolicy(String name) {
+        AbstractButton button = EditorComponents.button(root.getContentPane(), name);
+        assertFalse(button.isRequestFocusEnabled());
+        assertTrue(button.isFocusable());
+    }
+
     void assertSelectionActive() {
         assertTrue(page.isSelecting());
         assertTrue(EditorComponents.button(root.getContentPane(), "Select and move ink").isSelected());

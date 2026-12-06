@@ -7,6 +7,12 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class InkSelectionTest extends CanvasTestBase {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/controls/pointer-focus.csv", numLinesToSkip = 1)
+    void pointerActionsPreserveKeyboardNavigation(String button) throws Exception {
+        onCanvas("selection", canvas -> canvas.assertPointerFocusPolicy(button));
+    }
+
     @Test
     void clearDropsFrameKeepsToolAndRestoresAllSelectedInkInOneUndo() throws Exception {
         onCanvas("selection", canvas -> {

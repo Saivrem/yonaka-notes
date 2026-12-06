@@ -55,12 +55,14 @@ final class PenToolbar extends JPanel {
         color.addActionListener(event -> chooseColor.run());
 
         JToggleButton selection = new JToggleButton(ToolIcon.SELECTION);
+        selection.setRequestFocusEnabled(false);
         EditorButton.size(selection, EditorButton.TOOL_HEIGHT);
         UiText.accessible(selection, "ink.selectMove");
         UiText.tooltip(selection, "ink.selectMove");
         tools.add(selection);
 
         JButton clear = new JButton(new ClearInkIcon());
+        clear.setRequestFocusEnabled(false);
         EditorButton.size(clear, 48);
         UiText.tooltip(clear, "page.clear");
         UiText.accessible(clear, "page.clear");

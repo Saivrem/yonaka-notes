@@ -122,7 +122,7 @@ jobs:
           contents="$mount/Yonaka Notes.app/Contents"
           native=jpen/native/libjpen-2-3.dylib
           unzip -p "$contents"/app/*-all.jar "$native" > "$RUNNER_TEMP/jpen.dylib"
-          lipo -verify_arch arm64 "$RUNNER_TEMP/jpen.dylib"
+          lipo "$RUNNER_TEMP/jpen.dylib" -verify_arch arm64
           unzip -p build/libs/jpen-2.0.0-*.jar "$native" | cmp "$RUNNER_TEMP/jpen.dylib" -
           unzip -p "$contents"/app/*-all.jar META-INF/LICENSE | cmp LICENSE -
           test "$(plutil -extract CFBundleDocumentTypes.0.LSItemContentTypes.0 raw "$contents/Info.plist")" = public.tiff

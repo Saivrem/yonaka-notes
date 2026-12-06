@@ -9,6 +9,29 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 class HomePanelTest extends FileWorkflowBase {
     @Test
+    void homeRestoresTheLastSelectedLayoutOnLaunch() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithNotebook();
+        home.assertLayout("Grid");
+        home.selectLayout("List");
+        home.relaunch();
+        home.assertLayout("List");
+        home.selectLayout("Grid");
+        home.relaunch();
+        home.assertLayout("Grid");
+    }
+
+    @Test
+    void resettingLocalSettingsRestoresTheGrid() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithNotebook();
+        home.selectLayout("List");
+        home.resetSettings();
+        home.relaunch();
+        home.assertLayout("Grid");
+    }
+
+    @Test
     void mottoSitsBelowTheTitleAtTheSameLeadingEdge() throws Exception {
         home().launch();
         home().assertMotto();

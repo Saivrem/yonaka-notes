@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.38.4'
+version = '0.39.0'
 
 tasks.register('printVersion') {
     doLast { println project.version }

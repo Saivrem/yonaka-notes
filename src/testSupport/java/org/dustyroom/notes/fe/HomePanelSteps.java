@@ -18,6 +18,7 @@ import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookCover;
+import org.dustyroom.notes.be.persistence.LocalSettings;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
@@ -59,6 +60,39 @@ final class HomePanelSteps {
             home.setSize(960, 720);
             layout(home);
         });
+    }
+
+    void launchWithNotebook() throws Exception {
+        ROOT.copy("home/red-ink.tif", path);
+        launch();
+    }
+
+    void selectLayout(String layout) throws Exception {
+        Edt.run(() -> {
+            AbstractButton toggle = button(home, layout);
+            assertTrue(toggle.getParent().isVisible());
+            toggle.doClick(0);
+        });
+    }
+
+    void assertLayout(String layout) throws Exception {
+        Edt.run(() -> {
+            assertTrue(button(home, layout).isSelected());
+            HomeCards cards = EditorComponents.find(home, HomeCards.class);
+            assertEquals(1, cards.getComponentCount());
+            AbstractButton details = button(cards, "Details · " + path.getFileName());
+            String expectedText = "Grid".equals(layout) ? "ⓘ Details" : "ⓘ";
+            assertEquals(expectedText, details.getText());
+        });
+    }
+
+    void relaunch() throws Exception {
+        editor.close();
+        launch();
+    }
+
+    void resetSettings() throws Exception {
+        LocalSettings.reset(editor.files.profile.getDatabase(), editor.files.profile.getPreferences());
     }
 
     void assertMotto() throws Exception {

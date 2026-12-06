@@ -26,6 +26,8 @@ import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.fe.i18n.UiText;
 
 final class HomePanel extends JPanel {
+    private static final String GRID_LAYOUT = "libraryGrid";
+
     private final RecentNotebooks store;
     private final NotebookFiles files;
     private final Consumer<String> error;
@@ -101,11 +103,13 @@ final class HomePanel extends JPanel {
         for (JToggleButton button : List.of(grid, list)) {
             group.add(button);
             views.add(button);
-            button.addActionListener(event -> layoutBooks());
+            button.addActionListener(event -> {
+                files.profile.getPreferences().putBoolean(GRID_LAYOUT, grid.isSelected());
+                layoutBooks();
+            });
         }
         UiText.text(grid, "home.grid");
         UiText.text(list, "home.list");
-        grid.setSelected(true);
         JPanel top = new JPanel(new BorderLayout(0, 16));
         top.add(header, BorderLayout.NORTH);
         top.add(views, BorderLayout.SOUTH);
@@ -319,6 +323,12 @@ final class HomePanel extends JPanel {
     }
 
     void enter(CompletableFuture<List<RecentNotebook>> listing) {
+        boolean useGrid = files.profile.getPreferences().getBoolean(GRID_LAYOUT, true);
+        JToggleButton selectedView = useGrid ? grid : list;
+        if (!selectedView.isSelected()) {
+            selectedView.setSelected(true);
+            layoutBooks();
+        }
         folderRefreshPending = false;
         active = true;
         showLibrary();

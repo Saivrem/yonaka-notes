@@ -30,6 +30,7 @@ To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 
 | To… | Use |
 | --- | --- |
+| Switch the library layout | Choose **Grid** or **List** on Home. Notes remembers your choice across launches. Resetting local settings restores Grid. |
 | Write, highlight or erase | Choose a tool at the left of the top toolbar. Drag the slider for stroke width and click the colour swatch for ink colour. |
 | Undo or redo | Click the curved arrows beside the zoom field. |
 | Zoom | Enter a percentage and press Return, or choose **Fit Width** or **Fit Window** from the arrow menu. |

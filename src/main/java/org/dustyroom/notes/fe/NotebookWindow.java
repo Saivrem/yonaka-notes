@@ -110,25 +110,36 @@ public final class NotebookWindow {
     }
 
     static void showAbout(JRootPane root) {
-        JTextField address = new JTextField(PROJECT.toString());
-        address.setEditable(false);
-        address.getAccessibleContext().setAccessibleName(I18n.text("about.project"));
+        JTextField address = linkField(PROJECT, "about.project");
         Object link = address;
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
             JButton project = UiText.button("about.project");
             project.setToolTipText(PROJECT.toString());
-            project.addActionListener(event -> {
-                try {
-                    Desktop.getDesktop().browse(PROJECT);
-                } catch (IOException | UnsupportedOperationException | SecurityException failure) {
-                    JOptionPane.showMessageDialog(project, address, I18n.text("about.project"),
-                            JOptionPane.INFORMATION_MESSAGE);
-                }
-            });
+            project.addActionListener(event -> openLink(project, PROJECT, "about.project"));
             link = project;
         }
         JOptionPane.showMessageDialog(root, new Object[]{aboutText(), link}, I18n.text("help.about"),
                 JOptionPane.INFORMATION_MESSAGE, applicationIcon(64));
+    }
+
+    static void reportIssue(JRootPane root) {
+        openLink(root, URI.create(PROJECT + "/issues/new"), "help.reportIssue");
+    }
+
+    private static void openLink(Component parent, URI uri, String title) {
+        try {
+            Desktop.getDesktop().browse(uri);
+        } catch (IOException | UnsupportedOperationException | SecurityException failure) {
+            JOptionPane.showMessageDialog(parent, linkField(uri, title), I18n.text(title),
+                    JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private static JTextField linkField(URI uri, String title) {
+        JTextField address = new JTextField(uri.toString());
+        address.setEditable(false);
+        address.getAccessibleContext().setAccessibleName(I18n.text(title));
+        return address;
     }
 
     static String aboutText() {

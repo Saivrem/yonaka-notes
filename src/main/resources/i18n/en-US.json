@@ -245,6 +245,7 @@
     "help.reset": "Reset local settings…",
     "help.resetAction": "Reset settings",
     "help.resetMessage": "Reset the theme, language and notebooks folder, and clear recent notebooks, saved page positions and legacy paper settings?\nOlder TIFFs that rely on local paper settings will lose those settings.\nYour notebooks, draft, backgrounds and translation files will be kept.",
+    "help.reportIssue": "Report an issue",
     "help.about": "About Yonaka Notes",
     "about.project": "Project on GitHub",
     "about.credits": "Built with FlatLaf, Stylus, SQLite JDBC and Gson.\nAyu colours by Konstantin Pschera.",

@@ -34,6 +34,7 @@ final class NotebookMenus {
         } else {
             help.add(UiText.item("help.about")).addActionListener(event -> NotebookWindow.showAbout(root));
         }
+        help.add(UiText.item("help.reportIssue")).addActionListener(event -> NotebookWindow.reportIssue(root));
         files.installReset(help, appearance, root);
         root.setJMenuBar(bar);
     }

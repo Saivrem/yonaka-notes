@@ -26,6 +26,8 @@ To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
   <a href="docs/images/library.png"><img src="docs/images/library.png" alt="The Home library with four notebooks, including the Japanese evening note" width="680" /></a>
 </p>
 
+Choose **Help → Report an issue** to open the new issue form for Yonaka Notes in your browser.
+
 ## Controls
 
 | To… | Use |

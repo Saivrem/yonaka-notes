@@ -1,0 +1,2 @@
+# The pinned source ZIP stores these patch inputs with LF on every platform.
+vendor/jpen/yonaka.patch text eol=lf

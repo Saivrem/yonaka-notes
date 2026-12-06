@@ -83,7 +83,7 @@ def sources = tasks.register('jpenSources', Zip) {
 tasks.register('jpenJar', Jar) {
     group = 'distribution'
     description = 'Build JPen from the pinned original sources with the Yonaka Cocoa adaptations.'
-    from(classes)
+    from(classes.flatMap { it.destinationDirectory })
     // In the Git tree the resource is a symlink to the repository-root build.properties.
     from(sourceRoot.map { it.file('build.properties') }) { into 'jpen' }
     from('vendor/jpen/licenses') { into 'META-INF/licenses/jpen' }

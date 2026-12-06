@@ -25,7 +25,7 @@ final class NotebookSheet {
         return revision != saved;
     }
 
-    void markSaved() {
+    void markSaved(long revision) {
         saved = revision;
     }
 

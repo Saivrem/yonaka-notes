@@ -15,6 +15,7 @@ import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.ImagePlacement;
 import java.util.List;
+import java.util.ArrayList;
 import java.awt.Graphics2D;
 import javax.imageio.plugins.tiff.*;
 import org.dustyroom.notes.be.services.PaperRenderer;
@@ -51,8 +52,8 @@ public final class TiffWriter {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
-            encode(notebook, staging, id, activeInk);
-            TiffLayers.link(staging, notebook.pageCount());
+            List<JpegPaper> papers = encode(notebook, staging, id, activeInk);
+            TiffLayers.link(staging, papers);
             List<TiffPage> layout = TiffLayers.read(staging);
             Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
             return layout;
@@ -61,13 +62,19 @@ public final class TiffWriter {
         }
     }
 
-    private static void encode(Notebook notebook, Path staging, UUID id, BufferedImage activeInk) throws IOException {
+    private static List<JpegPaper> encode(Notebook notebook, Path staging, UUID id, BufferedImage activeInk) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(staging.toFile())) {
             writer.setOutput(output);
             ImageWriteParam parameters = writer.getDefaultWriteParam();
             parameters.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
             parameters.setCompressionType("Deflate");
+            parameters.setCompressionQuality(0.8f);
+            ImageWriteParam jpeg = writer.getDefaultWriteParam();
+            jpeg.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            jpeg.setCompressionType("JPEG");
+            jpeg.setCompressionQuality(JpegPaper.QUALITY);
+            List<JpegPaper> papers = new ArrayList<>(notebook.pageCount());
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
                 int density = notebook.density(index);
@@ -86,8 +93,14 @@ public final class TiffWriter {
                 }
                 String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.getDefaultPaper().name();
                 boolean hasOriginal = notebook.paper(index) == Paper.IMAGE;
-                writeImage(writer, parameters, composite, description, density, index == 0 ? notebook.getInfo().withId(id) : null, hasOriginal, notebook.resolution(index), notebook.paperName(index));
-                writeImage(writer, parameters, paper, TiffLayers.PAPER, 0, null, false, null, null);
+                if (composite.getWidth() > 65000) {
+                    jpeg.setTilingMode(ImageWriteParam.MODE_EXPLICIT);
+                    jpeg.setTiling(512, 512, 0, 0);
+                } else {
+                    jpeg.setTilingMode(ImageWriteParam.MODE_DISABLED);
+                }
+                writeImage(writer, jpeg, composite, description, density, index == 0 ? notebook.getInfo().withId(id) : null, hasOriginal, notebook.resolution(index), notebook.paperName(index));
+                papers.add(notebook.encodedBackground(index, paper));
                 writeImage(writer, parameters, ink, TiffLayers.INK, 0, null, false, null, null);
                 if (hasOriginal) {
                     ImagePlacement placement = notebook.placement(index);
@@ -97,6 +110,7 @@ public final class TiffWriter {
                 }
             }
             writer.endWriteSequence();
+            return papers;
         } finally {
             writer.dispose();
         }

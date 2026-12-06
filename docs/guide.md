@@ -2,7 +2,7 @@
 
 ## Home and notebook details
 
-The application opens your unfinished draft, or starts on **Home**. Choose the yellow **New Notebook** button to start writing immediately on a blank page. The first **Save** asks where to write the TIFF and adds the notebook to Home. Use the round folder button to its right to open an existing TIFF. When you save, Notes remembers the current page on this computer. Reopening the notebook returns to that page, even after a rename. Browsing without saving keeps the previous position. **Save As** gives the copy its own position. Recent notebooks appear in order of last use. Click a cover or a list row to open it. Hold the pointer still over a grid card for one second to see the description on its cover. Moving the pointer hides it.
+The application opens your unfinished draft, or starts on **Home**. Choose the yellow **New Notebook** button to start writing immediately on a blank page. The first **Save** asks where to write the TIFF and adds the notebook to Home. Use the round folder button to its right to open an existing TIFF. Save captures the ink currently on the page. You can keep writing while Notes writes the TIFF. Later strokes remain unsaved until the next Save. File and page operations become available again when the write finishes. When you save, Notes remembers the current page on this computer. Reopening the notebook returns to that page, even after a rename. Browsing without saving keeps the previous position. **Save As** gives the copy its own position. Recent notebooks appear in order of last use. Click a cover or a list row to open it. Hold the pointer still over a grid card for one second to see the description on its cover. Moving the pointer hides it.
 
 Choose **Details** below a cover or **ⓘ** on a list row to see the page count, file location and size. Edit the title, description or cover and choose **Save**. All three travel with the TIFF. Home uses the filename and first page by default. In Details you can choose from six clothbound colours or switch back to the first page. **Save As** creates a separate notebook. Home hides unavailable paths when it refreshes. Open a moved TIFF from its new location to see its saved title, description and cover. Use the **Home** button at the start of the toolbar to return. With unsaved edits you can save, discard, or cancel and stay in the editor.
 
@@ -14,7 +14,7 @@ Choose **Settings → Notebooks** to select the folder used by the first **Save*
 
 Choose the toolbar’s **Save** button or **File → Save** to write all pages in order as a lossless TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves.
 
-Edits to a new notebook are checkpointed beside the settings database. Closing the window finishes the draft and reopens it on the next launch. **Home**, **New** and **Open** let you save, discard or cancel. Saving the TIFF or discarding the notebook removes its draft.
+Edits to a new notebook are saved in the background beside the settings database. You can change pages and use editor commands while the draft is being written. Changing the current page alone leaves the draft untouched. Closing the window finishes the draft and reopens it on the next launch. **Home**, **New** and **Open** let you save, discard or cancel. Saving the TIFF or discarding the notebook removes its draft.
 
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling a file picker or a failed save leaves the notebook open.
 
@@ -70,7 +70,7 @@ The library stores each image alongside a UTF-8 Java properties file, for exampl
 
 ## Appearance and language
 
-Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving a TIFF always uses the original paper, image and ink colors.
+Use **Settings…** in the application menu on macOS or in **Edit** on Windows and Linux to choose System, Light or Dark. The application remembers this choice. Ayu Dark displays white paper in the workspace’s dark tone and black ink in white. The same treatment preserves the hues of markers and image guides on the sheet, in thumbnails and in the image adjustment preview. Saving uses the document’s light-sheet colors regardless of the display theme. TIFF page previews and fitted backgrounds use JPEG at quality 85. Notes copies unchanged background tiles on subsequent saves. Editable ink and the original background image are stored with lossless compression.
 
 Choose **View → Theme → System, Ayu Light or Ayu Dark** to change the theme immediately. The selected mode is shared with Settings and restored at startup. System follows the desktop appearance.
 

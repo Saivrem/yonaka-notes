@@ -31,6 +31,26 @@ public final class RasterChecks {
         assertArrayEquals(pixels(expected), pixels(actual), name);
     }
 
+    /** Compare a lossy preview in RGB space; exact pixel contracts use assertPixels. */
+    public static void assertJpegColor(int expected, int actual, int tolerance) {
+        for (int shift : List.of(16, 8, 0)) {
+            assertEquals((expected >>> shift) & 255, (actual >>> shift) & 255, tolerance);
+        }
+    }
+
+    public static void assertJpegPaper(int[] expected, BufferedImage actual) {
+        int[] colors = pixels(actual);
+        assertEquals(expected.length, colors.length);
+        long error = 0;
+        for (int i = 0; i < colors.length; i++) {
+            for (int shift : List.of(16, 8, 0)) {
+                error += Math.abs(((expected[i] >>> shift) & 255) - ((colors[i] >>> shift) & 255));
+            }
+        }
+        double average = (double) error / (3L * colors.length);
+        assertTrue(average < 10, "Mean RGB error: " + average);
+    }
+
     public static int[] pixels(BufferedImage image) {
         return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }

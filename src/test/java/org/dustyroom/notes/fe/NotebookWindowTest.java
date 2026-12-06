@@ -82,6 +82,18 @@ class NotebookWindowTest extends FileWorkflowBase {
         window().assertPage("editor/files/saved-ink.png");
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/files/save-while-writing.csv", numLinesToSkip = 1)
+    void manualSaveCapturesInkAtTheClick(String label, int startX, int startY, int endX, int endY,
+                                         boolean releaseDuringSave) throws Exception {
+        SaveSteps steps = saves();
+        steps.startWriting(startX, startY);
+        steps.saveAndContinue(endX, endY, releaseDuringSave);
+        steps.assertFirstSave();
+        steps.undoAndRedoAcrossSave();
+        steps.saveLaterInk();
+    }
+
     @Test
     void unavailablePositionDatabaseStillAllowsSavingAndOpening() throws Exception {
         FileSession editor = editor();

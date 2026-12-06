@@ -36,6 +36,7 @@ import org.dustyroom.notes.support.editor.MenuItemAdded;
 import org.dustyroom.notes.support.editor.controls.MenuGroup;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
+import static org.dustyroom.notes.support.notebook.RasterChecks.assertJpegColor;
 import static org.junit.jupiter.api.Assertions.*;
 
 @RequiredArgsConstructor
@@ -243,7 +244,7 @@ final class ControlSteps {
 
     void assertSavedMusic(Path file) throws Exception {
         BufferedImage composite = ImageIO.read(file.toFile());
-        assertEquals(Color.BLACK.getRGB(), composite.getRGB(220, 88));
+        assertJpegColor(Color.BLACK.getRGB(), composite.getRGB(220, 88), 8);
         assertNotEquals(Color.WHITE.getRGB(), composite.getRGB(200, 82));
         try (Notebook reopened = TiffReader.open(file)) {
             assertEquals("Manuscript paper", reopened.paperName(0));

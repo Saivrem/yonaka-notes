@@ -1,0 +1,3 @@
+case,startX,startY,endX,endY,releaseDuringSave
+Release before publication,16,20,56,20,true
+Release after publication,18,22,58,22,false

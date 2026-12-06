@@ -20,6 +20,7 @@ import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.support.FixtureFiles;
 import org.dustyroom.notes.support.persistence.LegacyImport;
 
+import static org.dustyroom.notes.support.notebook.RasterChecks.assertJpegColor;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class PaperFiles {
@@ -113,8 +114,8 @@ public final class PaperFiles {
             try {
                 reader.setInput(input);
                 assertEquals(4, reader.getNumImages(true));
-                assertEquals(guide, reader.read(1).getRGB(MARK.x, MARK.y));
-                assertEquals(Color.WHITE.getRGB(), reader.read(3).getRGB(5, 5));
+                assertJpegColor(guide, reader.read(1).getRGB(MARK.x, MARK.y), 12);
+                assertJpegColor(Color.WHITE.getRGB(), reader.read(3).getRGB(5, 5), 4);
             } finally {
                 reader.dispose();
             }

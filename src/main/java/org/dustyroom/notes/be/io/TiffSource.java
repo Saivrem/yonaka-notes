@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.plugins.tiff.TIFFImageReadParam;
+import javax.imageio.plugins.tiff.TIFFDirectory;
 import javax.imageio.stream.FileImageInputStream;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.NotebookInfo;
@@ -28,6 +29,10 @@ final class TiffSource implements AutoCloseable {
             close();
             throw failure;
         }
+    }
+
+    TIFFDirectory metadata() throws IOException {
+        return TIFFDirectory.createFromMetadata(reader.getImageMetadata(0));
     }
 
     NotebookInfo readInfo() throws IOException {

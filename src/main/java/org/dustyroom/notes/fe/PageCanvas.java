@@ -331,6 +331,17 @@ final class PageCanvas extends JComponent {
         return previous != null || selection.dragging();
     }
 
+    Notebook snapshotForSave() {
+        if (previous == null) {
+            return notebook.snapshot();
+        }
+        // Commit the part already on paper and keep tracking the same pen contact.
+        notebook.finishGesture();
+        Notebook snapshot = notebook.snapshot();
+        notebook.beginGesture();
+        return snapshot;
+    }
+
     void finishStroke() {
         if (selection.dragging()) {
             selection.cancelDrag();

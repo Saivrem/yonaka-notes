@@ -70,6 +70,15 @@ final class CanvasFixture {
         root.doLayout();
     }
 
+    private JPenInput jpen;
+
+    void useJPen(int width) {
+        attachCanvasToRoot();
+        page.setPenWidth(width);
+        page.setNativeInput(true);
+        jpen = new JPenInput(page);
+    }
+
     void usePresetMenu(boolean submenu) {
         MenuSelectionManager menus = MenuSelectionManager.defaultManager();
         MenuElement[] previous = menus.getSelectedPath();
@@ -102,6 +111,7 @@ final class CanvasFixture {
         for (PointerSample sample : data.getGestures().get(name)) {
             Point point = sample.point();
             switch (sample.getEvent()) {
+                case "jpen", "jpenCursor" -> jpen.sample(point, sample.getEvent().equals("jpenCursor"), sample.getPressure());
                 case "nativeHover" -> TabletInput.route(page, point, PenPhase.MOVE, false, sample.getPressure());
                 case "nativeDown" -> TabletInput.route(page, point, PenPhase.DOWN, true, sample.getPressure());
                 case "nativeUp" -> TabletInput.route(page, point, PenPhase.UP, true, sample.getPressure());

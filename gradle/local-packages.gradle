@@ -6,7 +6,7 @@ interface MacProcessServices {
 }
 def processes = objects.newInstance(MacProcessServices).execOperations
 
-// Local artifacts contain the native Stylus binary selected by the host build.
+// Local artifacts contain the native pen library selected by the host build.
 def appName = 'Yonaka Notes'
 def versionText = project.version.toString()
 def jdk = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
@@ -20,6 +20,7 @@ def fat = tasks.register('fatJar', Jar) {
     from(sourceSets.main.output)
     from('src/main/dist/licenses') { into 'META-INF/licenses/notes' }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn configurations.runtimeClasspath
     configurations.runtimeClasspath.each { dependency ->
         from(zipTree(dependency)) {
             exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA',
@@ -47,7 +48,7 @@ tasks.register('packagedStoreSmoke', JavaExec) {
     dependsOn smoke
     classpath = files(fat, smoke.flatMap { it.destinationDirectory })
     mainClass = 'PackageSmoke'
-    args root.get().dir('jar-smoke').asFile.absolutePath, includesStylusNative.toString()
+    args root.get().dir('jar-smoke').asFile.absolutePath, penBackend
     jvmArgs '--illegal-native-access=deny', '-Djava.awt.headless=true'
 }
 tasks.named('check') { dependsOn 'packagedStoreSmoke' }
@@ -88,7 +89,7 @@ tasks.named('check') { dependsOn 'packagedStoreSmoke' }
             def jarDir = mac ? 'Contents/app' : (win ? 'app' : 'lib/app')
             def cp = files(app.file("${jarDir}/${fat.get().archiveFileName.get()}"), smoke.get().destinationDirectory)
             commandLine app.file(javaPath).asFile, '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true',
-                    '-cp', cp.asPath, 'PackageSmoke', folder.get().dir('smoke').asFile, includesStylusNative.toString()
+                    '-cp', cp.asPath, 'PackageSmoke', folder.get().dir('smoke').asFile, penBackend
         }
     }
     if (mac) {

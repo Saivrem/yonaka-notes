@@ -14,7 +14,6 @@ import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookDocuments;
-import org.lecturestudio.stylus.StylusManager;
 
 public class PackageSmoke {
     public static void main(String[] args) throws Exception {
@@ -33,8 +32,11 @@ public class PackageSmoke {
         if (store.load(id).getOverrides().get(0) != Paper.GRID) {
             throw new IllegalStateException("Packaged SQLite failed");
         }
-        if (Boolean.parseBoolean(args[1])) {
-            verifyStylus(work);
+        switch (args[1]) {
+            case "jpen" -> verifyJPen();
+            case "stylus" -> verifyStylus(work);
+            case "mouse" -> { }
+            default -> throw new IllegalArgumentException("Unknown pen backend " + args[1]);
         }
         Path file = work.resolve("sample.tif");
         try (Notebook book = Notebook.blank(32, 32)) {
@@ -70,9 +72,19 @@ public class PackageSmoke {
         }
     }
 
+    private static void verifyJPen() throws ReflectiveOperationException {
+        Class<?> provider = Class.forName("jpen.provider.osx.CocoaProvider$Constructor");
+        Object constructor = provider.getConstructor().newInstance();
+        int build = (int) provider.getMethod("getNativeBuild").invoke(constructor);
+        if (build != 201) {
+            throw new IllegalStateException("Expected Cocoa JNI build 201, got " + build);
+        }
+        System.out.println("Loaded packaged JPen Cocoa JNI build " + build);
+    }
+
     private static void verifyStylus(Path work) throws Exception {
         String nativeName = System.mapLibraryName("stylus");
-        try (InputStream input = StylusManager.class.getResourceAsStream("/" + nativeName)) {
+        try (InputStream input = PackageSmoke.class.getResourceAsStream("/" + nativeName)) {
             if (input == null) {
                 throw new IllegalStateException("Missing " + nativeName);
             }

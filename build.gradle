@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.dustyroom'
-version = '0.39.1'
+version = '0.39.2'
 
 tasks.register('printVersion') {
     doLast { println project.version }
@@ -33,14 +33,16 @@ repositories {
 // Stylus publishes different native binaries under the same library filename.
 def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
 def arch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+ext.usesJPenCocoa = os.startsWith('mac') && arch in ['aarch64', 'arm64']
 def nativePlatform = null
 if (os.startsWith('mac')) {
-    nativePlatform = ['aarch64': 'macos-aarch64', 'x86_64': 'macos-x86_64'][arch]
+    nativePlatform = ['x86_64': 'macos-x86_64', 'amd64': 'macos-x86_64'][arch]
 } else if (arch in ['amd64', 'x86_64']) {
     nativePlatform = ['windows': 'windows-x86_64', 'linux': 'linux-x86_64'][os.tokenize(' ').first()]
 }
 
-ext.includesStylusNative = nativePlatform != null
+ext.penBackend = usesJPenCocoa ? 'jpen' : (nativePlatform != null ? 'stylus' : 'mouse')
+apply from: 'gradle/jpen.gradle'
 
 dependencies {
     def lombok = 'org.projectlombok:lombok:1.18.48'
@@ -55,6 +57,13 @@ dependencies {
     // javac reads JAXB annotations on jOOQ's configuration types.
     compileOnly('jakarta.xml.bind:jakarta.xml.bind-api:4.0.2') { transitive = false }
     runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
+    def jpen = files(tasks.named('jpenJar'))
+    if (usesJPenCocoa) {
+        implementation jpen
+    } else {
+        compileOnly jpen
+        testImplementation jpen
+    }
     implementation('org.lecturestudio.stylus:stylus:0.3.0') { transitive = false }
     if (nativePlatform != null) {
         runtimeOnly("org.lecturestudio.stylus:stylus:0.3.0:${nativePlatform}") { transitive = false }

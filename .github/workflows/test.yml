@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
           - os: macos-15
             platform: macos
             arch: aarch64
-            tasks: packageDmg
+            tasks: packageDmg jpenJar
             artifact: YonakaNotes-macOS-arm64-dmg
             packages: build/packages/mac/dmg/*.dmg
           - &windows
@@ -53,6 +54,27 @@ jobs:
             target: *windows
     steps:
       - uses: actions/checkout@v4
+      - name: Check out original JPen 2.0.0
+        if: runner.os == 'macOS'
+        id: jpen
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: nicarran/jpen
+          ref: 2ac9cb9fff4354c15cd8cb9778ad6aec936fc3e7
+          path: .gradle/jpen-source
+          persist-credentials: false
+      - name: Select JPen sources for Gradle
+        if: runner.os == 'macOS'
+        env:
+          CHECKOUT_RESULT: ${{ steps.jpen.outcome }}
+        run: |
+          if [[ "$CHECKOUT_RESULT" == success ]]; then
+            test "$(git -C .gradle/jpen-source rev-parse HEAD)" = 2ac9cb9fff4354c15cd8cb9778ad6aec936fc3e7
+            echo "ORG_GRADLE_PROJECT_jpenSourceDir=$GITHUB_WORKSPACE/.gradle/jpen-source" >> "$GITHUB_ENV"
+          else
+            echo "::warning::JPen upstream checkout failed. Building from the pinned source archive included with Yonaka Notes."
+          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -90,7 +112,7 @@ jobs:
           else
             bash ./gradlew --no-daemon clean build ${{ matrix.target.tasks }}
           fi
-      - name: Check icon and license inside DMG
+      - name: Check packaged JPen, icon and license inside DMG
         if: runner.os == 'macOS'
         run: |
           mount="$PWD/build/mounted-dmg"
@@ -98,6 +120,10 @@ jobs:
           hdiutil attach build/packages/mac/dmg/*.dmg -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
           contents="$mount/Yonaka Notes.app/Contents"
+          native=jpen/native/libjpen-2-3.dylib
+          unzip -p "$contents"/app/*-all.jar "$native" > "$RUNNER_TEMP/jpen.dylib"
+          lipo -verify_arch arm64 "$RUNNER_TEMP/jpen.dylib"
+          unzip -p build/libs/jpen-2.0.0-*.jar "$native" | cmp "$RUNNER_TEMP/jpen.dylib" -
           unzip -p "$contents"/app/*-all.jar META-INF/LICENSE | cmp LICENSE -
           test "$(plutil -extract CFBundleDocumentTypes.0.LSItemContentTypes.0 raw "$contents/Info.plist")" = public.tiff
           test "$(plutil -extract CFBundleDocumentTypes.0.LSHandlerRank raw "$contents/Info.plist")" = Alternate
@@ -176,6 +202,14 @@ jobs:
         with:
           name: yonaka-notes-jar-${{ matrix.target.platform }}
           path: build/libs/*-all.jar
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload standalone JPen JAR
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jpen-macos-arm64
+          path: build/libs/jpen-2.0.0-*.jar
           if-no-files-found: error
           retention-days: 14
       - name: Upload test reports

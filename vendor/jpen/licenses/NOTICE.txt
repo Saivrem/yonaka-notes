@@ -1,0 +1,12 @@
+JPen 2.0.0
+Copyright 2007–2011 Nicolas Carranza
+Copyright 2008 Brien Colwell
+Copyright 2009 Marcello Bastea-Forte
+The Java library and Cocoa provider are licensed under LGPL version 3 or later.
+The Cocoa provider incorporates work copyright 2006 Jerry Huxtable under the
+Apache License 2.0. Individual notices appear in the corresponding sources.
+
+Modified for Yonaka Notes, 2026. The library includes changes to Cocoa event
+monitoring and teardown, pointer delivery, worker shutdown and JNI loading.
+The compiled Java and native source files are provided in the source ZIP
+under META-INF. The full license texts accompany this notice.

@@ -1,0 +1,609 @@
+--- a/src/main/java/jpen/Pen.java
++++ b/src/main/java/jpen/Pen.java
+@@ -185,6 +185,11 @@
+ 		setFrequencyLater(DEFAULT_FREQUENCY);
+ 	}
+ 
++	/** Stop the event worker without blocking Swing's event thread. */
++	public void close() {
++		thread.stop(false);
++	}
++
+ 	void processNewEvents(){
+ 		thread.waiter.notifyNewEvent();
+ 	}
+--- a/src/main/java/jpen/provider/osx/CocoaProvider.java
++++ b/src/main/java/jpen/provider/osx/CocoaProvider.java
+@@ -24,13 +24,12 @@
+ import jpen.PenProvider;
+ import jpen.PKind;
+ import jpen.provider.AbstractPenProvider;
+-import jpen.provider.NativeLibraryLoader;
+ import jpen.internal.BuildInfo;
+ 
+ public class CocoaProvider extends AbstractPenProvider {
+ 
+-	private static final NativeLibraryLoader LIB_LOADER=new NativeLibraryLoader(
+-				Integer.valueOf(BuildInfo.getProperties().getString("jpen.provider.osx.nativeVersion")));
++	private static final int NATIVE_VERSION =
++            Integer.parseInt(BuildInfo.getProperties().getString("jpen.provider.osx.nativeVersion"));
+ 
+ 	public static class Constructor
+ 		extends AbstractPenProvider.AbstractConstructor{
+@@ -46,17 +45,17 @@
+ 
+ 		@Override
+ 		public PenProvider constructProvider() throws Throwable {
+-			LIB_LOADER.load();
++			BundledLibrary.load();
+ 			CocoaAccess cocoaAccess=new CocoaAccess();
+ 			return new CocoaProvider(this, cocoaAccess);
+ 		}
+ 		@Override
+ 		public int getNativeVersion(){
+-			return LIB_LOADER.nativeVersion;
++			return NATIVE_VERSION;
+ 		}
+ 		@Override
+ 		public int getNativeBuild(){
+-			LIB_LOADER.load();
++			BundledLibrary.load();
+ 			return CocoaAccess.getNativeBuild();
+ 		}
+ 		@Override
+--- a/src/main/java/jpen/provider/osx/CocoaAccess.java
++++ b/src/main/java/jpen/provider/osx/CocoaAccess.java
+@@ -42,7 +42,7 @@
+ 	//  but we want radians, so...
+ 	protected static final float TILT_TO_RADIANS = 64 * RADIANS_PER_DEGREE;
+ 
+-	private boolean active = false;
++	private volatile boolean active = false;
+ 	private CocoaProvider cocoaProvider = null;
+ 
+ 	public CocoaAccess() {}
+@@ -52,8 +52,8 @@
+ 
+ 	public void start() {
+ 		if (! active) {
++			startup();
+ 			active = true;
+-			startup();
+ 			// we need to monitor this regardless of whether the mouse is on the component, 
+ 			// or we'll likely miss transitions to stylus/eraser
+ 			setProximityEventsEnabled(true);
+@@ -212,40 +212,16 @@
+ 	  int vendorPointingDeviceType // UInt16
+ 	) {
+ 
+-		if (enteringProximity) {
+-			switch (pointingDeviceType) {
+-				case NSPenPointingDevice:
+-					device = cocoaProvider.getDevice(PKind.Type.STYLUS);
+-					break;
+-				case NSCursorPointingDevice:
+-					device = cocoaProvider.getDevice(PKind.Type.CURSOR);
+-					break;
+-				case NSEraserPointingDevice:
+-					device = cocoaProvider.getDevice(PKind.Type.ERASER);
+-					break;
+-				case NSUnknownPointingDevice:
+-				default:
+-					device = cocoaProvider.getDevice(PKind.Type.CURSOR);
+-					break;
+-			}
+-		} else {
+-			device = cocoaProvider.getDevice(PKind.Type.CURSOR);
+-		}
+-		
+-		// This works on my Intuos2:
+-		if (vendorID == WACOM_VENDOR_ID) {
+-			
+-			// vendorPointingDeviceType seems to always be zero (even if I print out the value in Objective-C)
+-//			switch (vendorPointingDeviceType & WACOM_POINTER_TYPE_MASK) {
+-//				case WACOM_POINTER_TYPE_GENERAL_STYLUS:
+-//				case WACOM_POINTER_TYPE_AIRBRUSH:
+-//				case WACOM_POINTER_TYPE_GENERAL_MOUSE:
+-//				case WACOM_POINTER_TYPE_PRO_MOUSE:
+-//				case WACOM_POINTER_TYPE_ROTATION_STYLUS:
+-//					break;
+-//			}
+-
+-		}
++		invokeOnEventThread(() -> {
++			if (!active)
++				return;
++			if (!enteringProximity || pointingDeviceType == NSCursorPointingDevice)
++				device = cocoaProvider.getDevice(PKind.Type.CURSOR);
++			else if (pointingDeviceType == NSEraserPointingDevice)
++				device = cocoaProvider.getDevice(PKind.Type.ERASER);
++			else
++				device = cocoaProvider.getDevice(PKind.Type.STYLUS);
++		});
+ 	}
+ 
+ 
+@@ -270,42 +246,18 @@
+ 		invokeOnEventThread(new Runnable() {
+ 			public void run() {
+ 				
+-				if (device == null) {
+-					device = cocoaProvider.getDevice(PKind.Type.CURSOR);
+-				}
+-				
+-				// If we have a tablet event, don't use the cursor 
+-				if (tabletEvent && device.getType() == PKind.Type.CURSOR) {
+-					device = cocoaProvider.getDevice(PKind.Type.STYLUS);
+-				}
+-				
+-				if(!device.getEnabled())
++				if (!active)
++					return;
++				CocoaDevice eventDevice = device;
++				if (!tabletEvent)
++					eventDevice = cocoaProvider.getDevice(PKind.Type.CURSOR);
++				else if (eventDevice == null || eventDevice.getType() == PKind.Type.CURSOR)
++					eventDevice = cocoaProvider.getDevice(PKind.Type.STYLUS);
++				if (!eventDevice.getEnabled())
+ 					return;
+ 
+ 				long deviceTime = (long)(eventTimeSeconds*1000);
+ 				
+-				switch (type) {
+-					case NS_EVENT_TYPE_LeftMouseDown:
+-						scheduleButtonEvent(deviceTime, PButton.Type.LEFT, true);
+-						break;
+-					case NS_EVENT_TYPE_LeftMouseUp:
+-						scheduleButtonEvent(deviceTime, PButton.Type.LEFT, false);
+-						break;
+-					case NS_EVENT_TYPE_RightMouseDown:
+-						scheduleButtonEvent(deviceTime, PButton.Type.RIGHT, true);
+-						break;
+-					case NS_EVENT_TYPE_RightMouseUp:
+-						scheduleButtonEvent(deviceTime, PButton.Type.RIGHT, false);
+-						break;
+-					case NS_EVENT_TYPE_OtherMouseDown:
+-						scheduleButtonEvent(deviceTime, PButton.Type.CENTER, true);
+-						break;
+-					case NS_EVENT_TYPE_OtherMouseUp:
+-						scheduleButtonEvent(deviceTime, PButton.Type.CENTER, false);
+-						break;
+-
+-				}
+-
+ 				levels.clear();
+ 								
+ 				levels.add(new PLevel(PLevel.Type.X, screenX));
+@@ -322,7 +274,28 @@
+ 				levels.add(new PLevel(PLevel.Type.SIDE_PRESSURE, tangentialPressure));
+ 				// Cocoa tablet rotation is in degrees
+ 				levels.add(new PLevel(PLevel.Type.ROTATION, rotation*RADIANS_PER_DEGREE));
+-				cocoaProvider.getPenManager().scheduleLevelEvent(device, deviceTime, levels, true);
++				cocoaProvider.getPenManager().scheduleLevelEvent(eventDevice, deviceTime, levels, true);
++				switch (type) {
++					case NS_EVENT_TYPE_LeftMouseDown:
++						scheduleButtonEvent(eventDevice, deviceTime, PButton.Type.LEFT, true);
++						break;
++					case NS_EVENT_TYPE_LeftMouseUp:
++						scheduleButtonEvent(eventDevice, deviceTime, PButton.Type.LEFT, false);
++						break;
++					case NS_EVENT_TYPE_RightMouseDown:
++						scheduleButtonEvent(eventDevice, deviceTime, PButton.Type.RIGHT, true);
++						break;
++					case NS_EVENT_TYPE_RightMouseUp:
++						scheduleButtonEvent(eventDevice, deviceTime, PButton.Type.RIGHT, false);
++						break;
++					case NS_EVENT_TYPE_OtherMouseDown:
++						scheduleButtonEvent(eventDevice, deviceTime, PButton.Type.CENTER, true);
++						break;
++					case NS_EVENT_TYPE_OtherMouseUp:
++						scheduleButtonEvent(eventDevice, deviceTime, PButton.Type.CENTER, false);
++						break;
++
++				}
+ 			}
+ 		});
+ 	}
+@@ -368,7 +341,7 @@
+ 		}
+ 	}
+ 
+-	private void scheduleButtonEvent(long deviceTime, PButton.Type type, boolean pressed) {
++	private void scheduleButtonEvent(CocoaDevice device, long deviceTime, PButton.Type type, boolean pressed) {
+ 		cocoaProvider.getPenManager().scheduleButtonEvent(device, deviceTime, new PButton(type.ordinal(),pressed));
+ 	}
+ }
+\ No newline at end of file
+--- a/src/main/c/osx/osx_push_provider.m
++++ b/src/main/c/osx/osx_push_provider.m
+@@ -45,55 +45,19 @@
+ #import <jni.h>
+ #import <Cocoa/Cocoa.h>
+ #import <Carbon/Carbon.h>
+-#import <objc/runtime.h>
+-#import "JRSwizzle.h"
++#import <stdatomic.h>
+ #import "../nativeBuild/osx-BuildNumber.h"
+-#import "WacomAccess.h"
+-//#include "NSDate_Additions.h"
+-
+-/* these are not defined in 10.5 */
+-#if MAC_OS_X_VERSION_MAX_ALLOWED == MAC_OS_X_VERSION_10_5
+-enum {
+-    NSEventTypeGesture          = 29,
+-    NSEventTypeMagnify          = 30,
+-    NSEventTypeSwipe            = 31,
+-    NSEventTypeRotate           = 18,
+-    NSEventTypeBeginGesture     = 19,
+-    NSEventTypeEndGesture       = 20
+-};
+-@interface NSEvent (JPen)
+-- (CGFloat)magnification;       
+-- (CGFloat)deviceDeltaX;
+-- (CGFloat)deviceDeltaY;
+-- (EventRef)_eventRef;
+-@end
+-
+-#endif
+-
+-/* Our global variables */
++
+ static JavaVM *g_jvm;
++// Only the AppKit thread accesses the monitor, target and method IDs.
++static id monitor;
+ static jobject g_object;
+-static jclass g_class;
+-static jmethodID g_methodID;
+-static jmethodID g_methodID_prox;
+-static jmethodID g_methodID_scroll;
+-static jmethodID g_methodID_swipe;
+-static jmethodID g_methodID_magnify;
+-static jmethodID g_methodID_rotate;
+-static bool enabled = 0;
+-static jboolean watchTabletEvents = false;
+-static jboolean watchProximityEvents = true;
+-static jboolean watchScrollEvents = false;
+-static jboolean watchGestureEvents = false;
+-static jboolean watchingEvents = true;
+-static double systemStartTime = 0;
+-
+-/*
+- ** A subclass of NSApplication which overrides sendEvent and calls back into Java with the event data for mouse events.
+- */
+-@interface NSApplication (JPen)
+-- (void) JPen_sendEvent:(NSEvent *)event;
+-@end
++typedef struct {
++    jmethodID point, proximity, scroll, swipe, magnify, rotate;
++} EventMethods;
++static EventMethods methods;
++static atomic_bool watchTabletEvents, watchProximityEvents, watchScrollEvents, watchGestureEvents;
++static const double systemStartTime = 0;
+ 
+ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved)
+ {
+@@ -119,19 +83,6 @@
+ 
+ 
+ 
+-bool throwException(JNIEnv *env, const char *message) {
+-//	env->ExceptionDescribe();
+-//	env->ExceptionClear();
+-	
+-//	jclass newExcCls = env->FindClass("cello/tablet/JTabletException");
+-//	if (newExcCls == 0) // Unable to find the new exception class, give up.
+-//		return false;
+-//	
+-//	env->ThrowNew(newExcCls, message);
+-	return true;
+-}
+-
+-
+ static NSPoint getLocation(NSEvent *event) {
+ 	
+ 	NSPoint location = [event locationInWindow];
+@@ -170,7 +121,7 @@
+ 	// This location is bogus. It merely represents the last point the cursor was at, 
+ 	// not the new point for the device entering proximity	
+ 	//NSPoint location = getLocation(event);
+-	(*env)->CallVoidMethod(env, g_object, g_methodID_prox,
++	(*env)->CallVoidMethod(env, g_object, methods.proximity,
+ 						   [event timestamp]+systemStartTime,
+ 						   [event modifierFlags],
+ 						   [event capabilityMask],
+@@ -189,15 +140,15 @@
+ }
+ 
+ 
+-@implementation NSApplication (JPen)
+-- (void) JPen_sendEvent:(NSEvent *)event
++static void observeEvent(NSEvent *event)
+ {			
+-	if (watchingEvents) {
++	if (g_object) {
+ 		JNIEnv *env;
+ 		bool shouldDetach = false;
+ 		
+ 		if (GetJNIEnv(&env, &shouldDetach) == JNI_OK) {			
+ 			switch ( [event type] ) {
++                default: break;
+ 				case NSTabletProximity:
+ 					if (watchProximityEvents) {
+ 						postProximityEvent(env, event);
+@@ -205,33 +156,12 @@
+ 					break;
+ 				case NSScrollWheel:
+ 					if (watchScrollEvents) {
+-						float dx = 0, dy = 0;
+-						bool useDeviceDelta = false;
+-						
+-						// Turns out that deviceDeltaX/Y trigger an assertion if you try to access them on a scroll 
+-						// event that doesn't actually have them (e.g. from an actual scroll mouse, not multi-touch)
+-						// Unfortunately, [event respondsToSelector:@selector(deviceDeltaX)] always returns true, 
+-						// even when it ends up throwing an assertion.
+-						
+-						// Using code found at http://firefox-3.1.sourcearchive.com/lines/3.1~b2plus-pbuild1plus-pnobinonly/nsChildView_8mm-source.html
+-						// I discovered that you can get the underlying Carbon event that the Cocoa event maps to,
+-						// and it can be checked for being of type "kEventMouseScroll" to determine whether deviceDeltaX
+-						// is actually available.
+-						if ([event respondsToSelector:@selector(_eventRef)] && 
+-							[event respondsToSelector:@selector(deviceDeltaX)]) {
+-							EventRef theCarbonEvent = [event _eventRef];
+-							useDeviceDelta = theCarbonEvent && GetEventKind(theCarbonEvent) == kEventMouseScroll;
+-						}
+-						if (useDeviceDelta) {
+-							dx = [event deviceDeltaX];
+-							dy = [event deviceDeltaY];
+-						} else {
+-							dx = [event deltaX];
+-							dy = [event deltaY];
+-						}
++						bool useDeviceDelta = [event hasPreciseScrollingDeltas];
++						float dx = [event scrollingDeltaX];
++						float dy = [event scrollingDeltaY];
+ 						if (dx != 0 || dy != 0) {
+ 							NSPoint location = getLocation(event);
+-							(*env)->CallVoidMethod(env, g_object, g_methodID_scroll,
++							(*env)->CallVoidMethod(env, g_object, methods.scroll,
+ 												[event timestamp]+systemStartTime,
+ 												[event modifierFlags],
+ 												location.x,
+@@ -249,7 +179,7 @@
+ 						float magnification =  [event magnification];
+ 						if (magnification != 0) {
+ 							NSPoint location = getLocation(event);
+-							(*env)->CallVoidMethod(env, g_object, g_methodID_magnify,
++							(*env)->CallVoidMethod(env, g_object, methods.magnify,
+ 												   [event timestamp]+systemStartTime,
+ 												   [event modifierFlags],
+ 												   location.x,
+@@ -266,7 +196,7 @@
+ 						float dy = [event deltaY];
+ 						if (dx != 0 || dy != 0) {
+ 							NSPoint location = getLocation(event);		
+-							(*env)->CallVoidMethod(env, g_object, g_methodID_swipe,
++							(*env)->CallVoidMethod(env, g_object, methods.swipe,
+ 												   [event timestamp]+systemStartTime,
+ 												   [event modifierFlags],
+ 												   location.x,
+@@ -283,7 +213,7 @@
+ 						float rotation = [event rotation];
+ 						if (rotation != 0) {
+ 							NSPoint location = getLocation(event);		
+-							(*env)->CallVoidMethod(env, g_object, g_methodID_rotate,
++							(*env)->CallVoidMethod(env, g_object, methods.rotate,
+ 												   [event timestamp]+systemStartTime,
+ 												   [event modifierFlags],
+ 												   location.x,
+@@ -326,7 +256,7 @@
+ 							tilt = [event tilt];
+ 						}
+ 						
+-						(*env)->CallVoidMethod( env, g_object, g_methodID,
++						(*env)->CallVoidMethod( env, g_object, methods.point,
+ 											   [event type],
+ 											   [event timestamp]+systemStartTime,
+ 											   [event modifierFlags],
+@@ -356,20 +286,30 @@
+ 		}
+ 	}
+     
+-	// believe it or not, this is not recursive... when we swap NSApplication's sendEvent method with this one, 
+-	// JPen_sendEvent points to the original NSApplication sendEvent
+-    [self JPen_sendEvent:event];
+-}
+-@end
+-
+-static void updateWatchingEvents() {
+-	// Proximity events aren't coalesced
+-	BOOL trackMovement = watchTabletEvents || watchScrollEvents || watchGestureEvents;
+-	[NSEvent setMouseCoalescingEnabled: trackMovement];
+-	
+-	watchingEvents = watchProximityEvents || trackMovement;
+-}
+-
++}
++
++static void onAppKit(dispatch_block_t action) {
++    if ([NSThread isMainThread]) {
++        action();
++    } else {
++        dispatch_sync(dispatch_get_main_queue(), action);
++    }
++}
++
++// Ask an already-running Wacom driver to replay proximity if a pen is hovering at startup.
++static void requestCurrentTool(void) {
++    OSType signature = 'WaCM';
++    NSAppleEventDescriptor *driver = [NSAppleEventDescriptor descriptorWithDescriptorType:typeApplSignature
++                                                                                    bytes:&signature
++                                                                                   length:sizeof(signature)];
++    NSAppleEventDescriptor *request = [NSAppleEventDescriptor appleEventWithEventClass:'Wacm'
++                                                                               eventID:'WSnd'
++                                                                      targetDescriptor:driver
++                                                                              returnID:kAutoGenerateReturnID
++                                                                         transactionID:kAnyTransactionID];
++    [request setParamDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:'WePx'] forKeyword:keyAEData];
++    [request sendEventWithOptions:NSAppleEventSendNoReply | NSAppleEventSendNeverInteract timeout:0.25 error:NULL];
++}
+ 
+ JNIEXPORT jint JNICALL Java_jpen_provider_osx_CocoaAccess_getNativeBuild(JNIEnv *env, jobject this) {
+ 	return BUILD_NUMBER;
+@@ -378,110 +318,61 @@
+ 
+ JNIEXPORT void JNICALL Java_jpen_provider_osx_CocoaAccess_setTabletEventsEnabled(JNIEnv *env, jobject this, jboolean enabled) {
+     watchTabletEvents = enabled;
+-	updateWatchingEvents();
+ }
+ JNIEXPORT void JNICALL Java_jpen_provider_osx_CocoaAccess_setProximityEventsEnabled(JNIEnv *env, jobject this, jboolean enabled) {
+ 	watchProximityEvents = enabled;
+-	updateWatchingEvents();
+ }
+ JNIEXPORT void JNICALL Java_jpen_provider_osx_CocoaAccess_setScrollEventsEnabled(JNIEnv *env, jobject this, jboolean enabled) {
+ 	watchScrollEvents = enabled;
+-	updateWatchingEvents();
+ }
+ JNIEXPORT void JNICALL Java_jpen_provider_osx_CocoaAccess_setGestureEventsEnabled(JNIEnv *env, jobject this, jboolean enabled) {
+ 	watchGestureEvents = enabled;
+-	updateWatchingEvents();
+-}
+-
+-/*
+- ** Start up: use jrswizzle to subclass the NSApplication object on the fly.
+- */
++}
++
+ JNIEXPORT void JNICALL Java_jpen_provider_osx_CocoaAccess_startup(JNIEnv *env, jobject this) {
+-	// Don't startup multiple times
+-	if (g_object) {
+-		return;
+-	}
+-	
+-	// Swap the original sendEvent method with our custom one so we can monitor events
+-	NSError *error = nil;
+-	[NSApplication jr_swizzleMethod:@selector(sendEvent:)
+-						 withMethod:@selector(JPen_sendEvent:)
+-							  error:&error];
+-	if (error != nil) {
+-		NSLog(@"error overriding [NSApplication sendEvent]: %@", [error description]);
+-		throwException(env,"Error initializing event monitor");
+-	} else {
+-//		NSDate *startDate = [[NSDate alloc] initWithDateOfSystemStartup];
+-//		systemStartTime = [startDate timeIntervalSince1970];
+-//		[startDate release];
+-		
+-		g_object = (*env)->NewGlobalRef( env, this );
+-		g_class = (*env)->GetObjectClass( env, this );
+-		g_class = (*env)->NewGlobalRef( env, g_class );
+-		if ( g_class != (jclass)0 ) {
+-			g_methodID =	     (*env)->GetMethodID( env, g_class, "postEvent",		  "(IDIFFZIIIIFFFFF)V" );
+-			g_methodID_prox =    (*env)->GetMethodID( env, g_class, "postProximityEvent", "(DIIIZIIIIIJII)V" );
+-			g_methodID_scroll =  (*env)->GetMethodID( env, g_class, "postScrollEvent",    "(DIFFZFF)V" );
+-			g_methodID_magnify = (*env)->GetMethodID( env, g_class, "postMagnifyEvent",   "(DIFFF)V" );
+-			g_methodID_swipe =   (*env)->GetMethodID( env, g_class, "postSwipeEvent",     "(DIFFFF)V" );
+-			g_methodID_rotate =  (*env)->GetMethodID( env, g_class, "postRotateEvent",    "(DIFFF)V" );
+-		}
+-		ResendLastTabletEventofType(eEventProximity);
+-	}
+-}
+-
+-/*
+- ** Shut down: release our data.
+- */
++    jclass cls = (*env)->GetObjectClass(env, this);
++    EventMethods callbacks = {
++        .point = (*env)->GetMethodID(env, cls, "postEvent", "(IDIFFZIIIIFFFFF)V"),
++        .proximity = (*env)->GetMethodID(env, cls, "postProximityEvent", "(DIIIZIIIIIJII)V"),
++        .scroll = (*env)->GetMethodID(env, cls, "postScrollEvent", "(DIFFZFF)V"),
++        .swipe = (*env)->GetMethodID(env, cls, "postSwipeEvent", "(DIFFFF)V"),
++        .magnify = (*env)->GetMethodID(env, cls, "postMagnifyEvent", "(DIFFF)V"),
++        .rotate = (*env)->GetMethodID(env, cls, "postRotateEvent", "(DIFFF)V")
++    };
++    if ((*env)->ExceptionCheck(env)) return;
++    jobject target = (*env)->NewGlobalRef(env, this);
++    if (!target) return;
++    __block bool installed = false;
++    onAppKit(^{
++        if (monitor) return;
++        monitor = [[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskAny handler:^NSEvent *(NSEvent *event) {
++            observeEvent(event);
++            return event;
++        }] retain];
++        if (!monitor) return;
++        g_object = target;
++        methods = callbacks;
++        watchProximityEvents = true;
++        installed = true;
++        requestCurrentTool();
++    });
++    if (!installed) {
++        (*env)->DeleteGlobalRef(env, target);
++        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalStateException"),
++                         "Unable to install the JPen AppKit event monitor");
++    }
++}
++
+ JNIEXPORT void JNICALL Java_jpen_provider_osx_CocoaAccess_shutdown(JNIEnv *env, jobject this) {
+-    if ( g_object )
+-        (*env)->DeleteGlobalRef( env, g_object );
+-    if ( g_class )
+-        (*env)->DeleteGlobalRef( env, g_class );
+-    g_object = NULL;
+-    g_class = NULL;
+-}
+-
+-
+-// CONSTANTS
+-
+-//JNIEXPORT jintArray Java_jpen_provider_osx_CocoaAccess_getPointingDeviceTypes(JNIEnv *env, jobject this) {
+-//	jint a[4];
+-//	a[0] = NSUnknownPointingDevice;
+-//	a[1] = NSPenPointingDevice;
+-//	a[2] = NSCursorPointingDevice;
+-//	a[3] = NSEraserPointingDevice;
+-//	
+-//	jintArray types = (*env)->NewIntArray(env, 4);
+-//	(*env)->SetIntArrayRegion(env, types, 0, 4, (jint*) a);
+-//	
+-//	return types;
+-//	
+-//	//NSUnknownPointingDevice = NX_TABLET_POINTER_UNKNOWN,
+-//	//NSPenPointingDevice     = NX_TABLET_POINTER_PEN,
+-//	//NSCursorPointingDevice  = NX_TABLET_POINTER_CURSOR,
+-//	//NSEraserPointingDevice  = NX_TABLET_POINTER_ERASER
+-//}
+-//
+-//// NOTE: also want this for button masks
+-//
+-//JNIEXPORT jintArray Java_jpen_provider_osx_CocoaAccess_getButtonMasks(JNIEnv *env, jobject this) {
+-//	jint a[3];
+-//	a[0] = NSPenTipMask;
+-//	a[1] = NSPenLowerSideMask;
+-//	a[2] = NSPenUpperSideMask;
+-//	
+-//	jintArray types = (*env)->NewIntArray(env, 3);
+-//	(*env)->SetIntArrayRegion(env, types, 0, 3, (jint*) a);
+-//	
+-//	return types;
+-//	
+-//	//NSPenTipMask =       NX_TABLET_BUTTON_PENTIPMASK,
+-//	//NSPenLowerSideMask = NX_TABLET_BUTTON_PENLOWERSIDEMASK,
+-//	//NSPenUpperSideMask = NX_TABLET_BUTTON_PENUPPERSIDEMASK
+-//}
+-//
+-
+-
+-
+-
++    __block jobject previous = NULL;
++    onAppKit(^{
++        if (!monitor) return;
++        [NSEvent removeMonitor:monitor];
++        [monitor release];
++        monitor = nil;
++        watchTabletEvents = watchProximityEvents = watchScrollEvents = watchGestureEvents = false;
++        previous = g_object;
++        g_object = NULL;
++    });
++    if (previous) (*env)->DeleteGlobalRef(env, previous);
++}

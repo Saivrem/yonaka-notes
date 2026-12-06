@@ -63,6 +63,26 @@ class PageCanvasTest extends CanvasTestBase {
     }
 
     @Test
+    void jpenPressureDrawsOneTaperedStrokeAndLiftingStopsTheStroke() throws Exception {
+        onCanvas("jpen-pressure", canvas -> {
+            canvas.useJPen(9);
+            canvas.gesture("pen");
+            canvas.assertInk("pressureStroke");
+            canvas.undo();
+            canvas.assertInk("blank");
+        });
+    }
+
+    @Test
+    void jpenMouseUsesThePresetWidthForThePrimaryButton() throws Exception {
+        onCanvas("jpen-pressure", canvas -> {
+            canvas.useJPen(9);
+            canvas.gesture("cursor");
+            canvas.assertInk("mouseStroke");
+        });
+    }
+
+    @Test
     void paintsCurrentInkDuringDrawingAndAfterEraseUndoAndRedo() throws Exception {
         onCanvas("repaint", canvas -> {
             canvas.assertRenderedPage();

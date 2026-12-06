@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import com.formdev.flatlaf.util.SystemInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.AccessLevel;
 
@@ -28,13 +29,23 @@ final class TabletInput extends WindowAdapter implements StylusListener {
     private final JFrame window;
     private final PageCanvas canvas;
     private boolean attached;
+    private JPenInput jpen;
 
     @Override
     public void windowOpened(WindowEvent event) {
-        if (StylusManager.class.getResource("/" + System.mapLibraryName("stylus")) == null) {
+        if (attached || jpen != null) {
             return;
         }
         try {
+            String architecture = System.getProperty("os.arch");
+            if (SystemInfo.isMacOS && (SystemInfo.isAARCH64 || "arm64".equalsIgnoreCase(architecture))) {
+                jpen = new JPenInput(canvas);
+                jpen.attach();
+                return;
+            }
+            if (StylusManager.class.getResource("/" + System.mapLibraryName("stylus")) == null) {
+                return;
+            }
             System.loadLibrary("jawt");
             StylusManager manager = StylusManager.getInstance();
             manager.attachStylusListener(this, window);
@@ -42,6 +53,10 @@ final class TabletInput extends WindowAdapter implements StylusListener {
             manager.enableStylusListener(this, true);
             canvas.setNativeInput(true);
         } catch (LinkageError | RuntimeException failure) {
+            if (jpen != null) {
+                jpen.detach();
+                jpen = null;
+            }
             System.getLogger(TabletInput.class.getName()).log(System.Logger.Level.WARNING,
                     "Tablet input unavailable; using mouse input", failure);
         }
@@ -56,6 +71,10 @@ final class TabletInput extends WindowAdapter implements StylusListener {
     void detach() {
         window.removeWindowListener(this);
         window.removeWindowFocusListener(this);
+        if (jpen != null) {
+            jpen.detach();
+            jpen = null;
+        }
         if (!attached) {
             return;
         }

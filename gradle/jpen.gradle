@@ -1,0 +1,99 @@
+import java.security.MessageDigest
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+interface JPenBuildServices {
+    @Inject ExecOperations getExecOperations()
+}
+
+def processes = objects.newInstance(JPenBuildServices).execOperations
+def sourceArchive = file('vendor/jpen/jpen-2.0.0-source.zip')
+def expectedHash = '6a196533b0e05af945ffff5783b086fdf17cf29807fc8d5999469e397e755682'
+def checkout = providers.gradleProperty('jpenSourceDir')
+def work = layout.buildDirectory.dir('jpen')
+def sourceRoot = work.map { it.dir('source') }
+def patch = file('vendor/jpen/yonaka.patch')
+def usedSources = ['src/main/java/**', 'build.properties', 'src/main/c/osx/osx_push_provider.m',
+                   'src/main/c/nativeBuild/osx-BuildNumber.h']
+def prepare = tasks.register('prepareJPenSource', Sync) {
+    inputs.file(patch)
+    inputs.file(sourceArchive)
+    inputs.property('upstreamArchiveHash', expectedHash)
+    into(sourceRoot)
+    includeEmptyDirs = false
+    if (checkout.isPresent()) {
+        from(file(checkout.get())) { include usedSources }
+    } else {
+        from(zipTree(sourceArchive)) {
+            include usedSources.collect { "*/${it}" }
+            eachFile { entry -> entry.path = entry.relativePath.segments.drop(1).join('/') }
+        }
+    }
+    doFirst {
+        def digest = MessageDigest.getInstance('SHA-256').digest(sourceArchive.bytes).encodeHex().toString()
+        if (digest != expectedHash) throw new GradleException("Unexpected JPen archive checksum: ${digest}")
+        // Always reapply the patch to pristine inputs when this task is out of date.
+        delete(destinationDir)
+    }
+    doLast {
+        processes.exec {
+            commandLine 'git', 'apply', '--whitespace=nowarn', "--directory=${project.relativePath(destinationDir)}", patch
+        }
+    }
+}
+
+def classes = tasks.register('compileJPenJava', JavaCompile) {
+    dependsOn prepare
+    source sourceRoot.map { it.dir('src/main/java') }, 'vendor/jpen/java'
+    classpath = files()
+    destinationDirectory = work.map { it.dir('classes') }
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+    options.release = 8
+    options.compilerArgs += ['-Xlint:-options']
+}
+
+def nativeLibrary = work.map { it.file('native/libjpen-2-3.dylib') }
+def cocoa = tasks.register('compileJPenCocoa', Exec) {
+    dependsOn prepare
+    inputs.files(sourceRoot.map { it.dir('src/main/c') })
+    outputs.file(nativeLibrary)
+    def compiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+    doFirst {
+        def target = nativeLibrary.get().asFile
+        target.parentFile.mkdirs()
+        def headers = compiler.get().metadata.installationPath.dir('include')
+        commandLine 'xcrun', 'clang', '-arch', 'arm64', '-mmacosx-version-min=11.0', '-O2',
+                '-dynamiclib', '-fno-objc-arc', '-Wno-deprecated-declarations',
+                '-I', headers.asFile, '-I', headers.dir('darwin').asFile,
+                sourceRoot.get().file('src/main/c/osx/osx_push_provider.m').asFile,
+                '-framework', 'Cocoa', '-install_name', '@rpath/libjpen-2-3.dylib', '-o', target
+    }
+}
+
+def sources = tasks.register('jpenSources', Zip) {
+    dependsOn prepare
+    from(sourceRoot)
+    from('vendor/jpen/java') { into 'src/main/java' }
+    from('gradle/jpen.gradle') { into 'build-recipe' }
+    from('vendor/jpen/README.md')
+    destinationDirectory = work
+    archiveFileName = 'jpen-2.0.0-sources.zip'
+}
+
+tasks.register('jpenJar', Jar) {
+    group = 'distribution'
+    description = 'Build JPen from the pinned original sources with the Yonaka Cocoa adaptations.'
+    from(classes)
+    // In the Git tree the resource is a symlink to the repository-root build.properties.
+    from(sourceRoot.map { it.file('build.properties') }) { into 'jpen' }
+    from('vendor/jpen/licenses') { into 'META-INF/licenses/jpen' }
+    from(sources) { into 'META-INF' }
+    archiveBaseName = 'jpen'
+    archiveVersion = '2.0.0'
+    archiveClassifier = usesJPenCocoa ? 'macos-arm64' : 'java'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    if (usesJPenCocoa) {
+        dependsOn cocoa
+        from(nativeLibrary) { into 'jpen/native' }
+    }
+}

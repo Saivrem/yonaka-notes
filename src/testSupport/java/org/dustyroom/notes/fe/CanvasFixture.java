@@ -11,6 +11,9 @@ import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
+import javax.swing.JPopupMenu;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.JRootPane;
 import javax.swing.JSlider;
 import javax.swing.KeyStroke;
@@ -60,6 +63,34 @@ final class CanvasFixture {
         }
     }
 
+    void attachCanvasToRoot() {
+        root = new JRootPane();
+        root.setContentPane(page);
+        root.setSize(page.getSize());
+        root.doLayout();
+    }
+
+    void usePresetMenu(boolean submenu) {
+        MenuSelectionManager menus = MenuSelectionManager.defaultManager();
+        MenuElement[] previous = menus.getSelectedPath();
+        JPopupMenu presets = new JPopupMenu();
+        JMenu backgrounds = new JMenu();
+        presets.add(backgrounds);
+        MenuElement[] path = submenu
+                ? new MenuElement[]{presets, backgrounds, backgrounds.getPopupMenu()}
+                : new MenuElement[]{presets};
+        try {
+            menus.setSelectedPath(path);
+            gesture("nativeHover");
+            assertPreview("hidden");
+            gesture("presetClick");
+            assertInk("unmarked");
+            assertFalse(page.getNotebook().isModified());
+        } finally {
+            menus.setSelectedPath(previous);
+        }
+    }
+
     void showFreshSheet() {
         Notebook next = new Notebook(RasterImages.filled(data.getWidth(), data.getHeight(), Color.WHITE));
         owner.accept(next);
@@ -71,6 +102,9 @@ final class CanvasFixture {
         for (PointerSample sample : data.getGestures().get(name)) {
             Point point = sample.point();
             switch (sample.getEvent()) {
+                case "nativeHover" -> TabletInput.route(page, point, PenPhase.MOVE, false, sample.getPressure());
+                case "nativeDown" -> TabletInput.route(page, point, PenPhase.DOWN, true, sample.getPressure());
+                case "nativeUp" -> TabletInput.route(page, point, PenPhase.UP, true, sample.getPressure());
                 case "down" -> page.beginStroke(point, sample.getPressure());
                 case "stroke" -> page.continueStroke(point, sample.getPressure());
                 case "up" -> page.endStroke(point);

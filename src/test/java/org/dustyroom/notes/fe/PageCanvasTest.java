@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import org.dustyroom.notes.be.models.DrawingTool;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -88,6 +90,19 @@ class PageCanvasTest extends CanvasTestBase {
             assertEquals(2.4, StrokeChecks.erasedWidth(canvas.getPage().page(), 24), 0.13);
             canvas.getPage().selectTool(DrawingTool.PEN);
             assertEquals(2, canvas.getPage().previewWidth());
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/canvas/preset-menus.csv", numLinesToSkip = 1)
+    void nativeInputResumesOnCanvasAfterMenuDismissal(String name, boolean submenu) throws Exception {
+        onCanvas("hover", canvas -> {
+            canvas.attachCanvasToRoot();
+            canvas.gesture("nativeHover");
+            canvas.assertPreview("cursor");
+            canvas.usePresetMenu(submenu);
+            canvas.gesture("nativeHover");
+            canvas.assertPreview("cursor");
         });
     }
 

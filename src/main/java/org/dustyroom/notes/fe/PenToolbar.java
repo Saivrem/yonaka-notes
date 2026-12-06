@@ -72,6 +72,7 @@ final class PenToolbar extends JPanel {
         JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
         navigation.add(EditorButton.history(page.undo, false));
         navigation.add(EditorButton.history(page.redo, true));
+        navigation.add(divider());
         navigation.add(fit(workspace, ZoomMode.FIT_WIDTH, ToolbarIcon.WIDTH, "zoom.width"));
         navigation.add(fit(workspace, ZoomMode.FIT_HEIGHT, ToolbarIcon.HEIGHT, "zoom.height"));
         navigation.add(fit(workspace, ZoomMode.FIT_WINDOW, ToolbarIcon.WINDOW, "zoom.window"));

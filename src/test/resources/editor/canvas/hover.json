@@ -5,11 +5,14 @@
   "viewWidth": 128,
   "viewHeight": 128,
   "gestures": {
+    "nativeHover": [{"event":"nativeHover","x":32,"y":32}],
+    "presetClick": [{"event":"nativeDown","x":32,"y":32},{"event":"nativeUp","x":32,"y":32}],
     "hover": [
       {"event":"move","x":32,"y":32}
     ]
   },
   "pixels": {
+    "hidden": {"colors":[{"x":32,"y":32,"argb":"ffffffff"}],"samples":[]},
     "cursor": {
       "colors": [
         {"x":32,"y":32,"argb":"ff404040"},

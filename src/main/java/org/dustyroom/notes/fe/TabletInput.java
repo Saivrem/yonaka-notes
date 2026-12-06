@@ -10,6 +10,8 @@ import java.awt.event.WindowEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import javax.swing.JFrame;
+import javax.swing.JRootPane;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import org.lecturestudio.stylus.StylusAxesData;
 import org.lecturestudio.stylus.StylusButton;
@@ -48,6 +50,7 @@ final class TabletInput extends WindowAdapter implements StylusListener {
     @Override
     public void windowLostFocus(WindowEvent event) {
         canvas.finishStroke();
+        canvas.pointerAt(null);
     }
 
     void detach() {
@@ -102,24 +105,35 @@ final class TabletInput extends WindowAdapter implements StylusListener {
             AffineTransform scale = canvas.getGraphicsConfiguration().getDefaultTransform();
             double rootX = x / scale.getScaleX();
             double rootY = y / scale.getScaleY();
-            Point root = new Point((int) Math.floor(rootX), (int) Math.floor(rootY));
-            Point origin = SwingUtilities.convertPoint(canvas, 0, 0, window.getRootPane());
-            Point2D local = new Point2D.Double(rootX - origin.x, rootY - origin.y);
-            if (!contact) {
-                Component hit = SwingUtilities.getDeepestComponentAt(window.getRootPane(), root.x, root.y);
+            route(canvas, new Point2D.Double(rootX, rootY), phase, contact, pressure);
+        });
+    }
+
+    static void route(PageCanvas canvas, Point2D position, PenPhase phase, boolean contact, double pressure) {
+        // A heavyweight menu reports coordinates relative to its own window.
+        if (MenuSelectionManager.defaultManager().getSelectedPath().length > 0) {
+            canvas.finishStroke();
+            canvas.pointerAt(null);
+            return;
+        }
+
+        JRootPane root = canvas.getRootPane();
+        Point origin = SwingUtilities.convertPoint(canvas, 0, 0, root);
+        Point2D local = new Point2D.Double(position.getX() - origin.x, position.getY() - origin.y);
+        if (!contact || phase == PenPhase.DOWN) {
+            int x = (int) Math.floor(position.getX());
+            int y = (int) Math.floor(position.getY());
+            Component hit = SwingUtilities.getDeepestComponentAt(root, x, y);
+            if (!contact || hit != canvas) {
                 canvas.pointerAt(hit == canvas ? local : null);
                 return;
             }
-            switch (phase) {
-                case DOWN -> {
-                    Component hit = SwingUtilities.getDeepestComponentAt(window.getRootPane(), root.x, root.y);
-                    if (hit == canvas) {
-                        canvas.beginStroke(local, pressure);
-                    }
-                }
-                case MOVE -> canvas.continueStroke(local, pressure);
-                case UP -> canvas.endStroke(local);
-            }
-        });
+        }
+
+        switch (phase) {
+            case DOWN -> canvas.beginStroke(local, pressure);
+            case MOVE -> canvas.continueStroke(local, pressure);
+            case UP -> canvas.endStroke(local);
+        }
     }
 }

@@ -12,6 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MultipageChecks {
+    public static void assertOnlyActiveSheetLoaded(Notebook book, int active) {
+        assertEquals(active, book.currentIndex());
+        assertSame(book.getPage(), book.cachedPage(active), "Visible ink " + active);
+        for (int index = 0; index < book.pageCount(); index++) {
+            if (index != active) {
+                assertNull(book.cachedPage(index), "Inactive ink " + index);
+                assertNull(book.cachedBackground(index), "Inactive paper " + index);
+            }
+        }
+    }
+
     public static Path staged(Notebook book, int page, Path source) {
         Path path = book.storedPage(page).getFile();
         assertNotEquals(source, path);
@@ -21,7 +32,7 @@ public final class MultipageChecks {
 
     public static void assertAppended(PageFixture pages) {
         Notebook book = pages.getBook();
-        assertEquals(3, book.currentIndex());
+        assertOnlyActiveSheetLoaded(book, 3);
         assertEquals(62, book.getPage().getWidth());
         assertEquals(42, book.getPage().getHeight());
         pages.assertPixel("clear");

@@ -51,14 +51,16 @@ class MultipageNotebookTest extends PageTestBase {
         PageFixture pages = pages("multipage/edit");
         Notebook book = pages.getBook();
         pages.draw("first");
-        book.select(2);
+        book.select(1);
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, 1);
         Path staged = MultipageChecks.staged(book, 0, pages.file("source"));
         pages.discardFile("source");
 
         book.select(0);
         pages.assertPixel("first-marked");
-        assertThrows(IOException.class, () -> book.select(2));
-        assertEquals(0, book.currentIndex());
+        assertThrows(IOException.class, () -> book.select(1));
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, 0);
+        pages.assertPixel("first-marked");
         assertTrue(book.isModified());
         pages.close();
         assertFalse(Files.exists(staged));

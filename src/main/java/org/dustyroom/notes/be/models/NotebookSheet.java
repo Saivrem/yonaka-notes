@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.models;
 
+import java.io.IOException;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
@@ -43,6 +44,13 @@ final class NotebookSheet {
         placement = ImagePlacement.FIT;
         background.reset();
         original.reset();
+    }
+
+    void unload() throws IOException {
+        ink.stage(false);
+        background.stage(false);
+        ink.setImage(null);
+        background.setImage(null);
     }
 
     void release() {

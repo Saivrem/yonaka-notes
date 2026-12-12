@@ -38,7 +38,6 @@ public final class Notebook implements AutoCloseable {
     private static final int HISTORY_DEPTH = 5;
     private final List<NotebookSheet> sheets = new ArrayList<>();
     private List<Object> savedOrder;
-    private final Set<NotebookSheet> cached = new HashSet<>();
     private final Deque<NotebookEdit> undo = new ArrayDeque<>();
     private final Deque<NotebookEdit> redo = new ArrayDeque<>();
     @Getter
@@ -89,7 +88,6 @@ public final class Notebook implements AutoCloseable {
                 snapshot.page = RasterImages.copy(page);
                 activeCopy.getInk().setImage(snapshot.page);
             }
-            snapshot.cached.add(activeCopy);
             snapshot.savedOrder = snapshot.sheetOrder();
             return snapshot;
         } catch (RuntimeException | Error failure) {
@@ -121,7 +119,6 @@ public final class Notebook implements AutoCloseable {
         savedOrder = sheetOrder();
         page = Objects.requireNonNull(first);
         active().getInk().setImage(first);
-        cached.add(active());
     }
 
     public PrintResolution resolution(int index) {
@@ -562,7 +559,6 @@ public final class Notebook implements AutoCloseable {
                 visiblePaper = display;
             }
             step.getPaper().exchange(sheet);
-            warmNeighbors();
         } else if (step.getInk() != null) {
             if (sheet == active()) {
                 step.getInk().prepareReplay(page, forward).accept(page);
@@ -573,7 +569,6 @@ public final class Notebook implements AutoCloseable {
                 Consumer<BufferedImage> apply = step.getInk().prepareReplay(target, forward);
                 activate(index, target, background);
                 apply.accept(target);
-                warmNeighbors();
             }
             finishInkReplay(step, forward);
         } else if (forward) {
@@ -590,14 +585,7 @@ public final class Notebook implements AutoCloseable {
         int index = step.getRemovedIndex();
         BufferedImage ink = sheet.getInk().read();
         BufferedImage background = sheet.getPaper() == Paper.IMAGE ? sheet.getBackground().prepareBackground() : null;
-        sheets.add(index, sheet);
-        try {
-            activate(index, ink, background);
-        } catch (IOException failure) {
-            sheets.remove(index);
-            throw failure;
-        }
-        warmNeighbors();
+        insertSheet(index, sheet, ink, background);
     }
 
     public void deletePage(int index) throws IOException {
@@ -621,9 +609,6 @@ public final class Notebook implements AutoCloseable {
         sheets.remove(index);
         current = Math.min(index, sheets.size() - 1);
         sheet.setPaper(preset);
-        cached.remove(sheet);
-        sheet.getInk().setImage(null);
-        sheet.getBackground().setImage(null);
     }
 
     public BufferedImage readPage(int index) throws IOException {
@@ -637,7 +622,6 @@ public final class Notebook implements AutoCloseable {
     public void select(int index) throws IOException {
         BufferedImage next = readPage(index);
         activate(index, next, preparePaper(index));
-        warmNeighbors();
     }
 
     private BufferedImage preparePaper(int index) throws IOException {
@@ -716,57 +700,30 @@ public final class Notebook implements AutoCloseable {
         BufferedImage blank = RasterImages.blank(width, height);
         sheet.setDensity(density);
         sheet.setResolution(resolution);
-        sheets.add(sheet);
-        int index = sheets.size() - 1;
-        try {
-            activate(index, blank, null);
-        } catch (IOException failure) {
-            sheets.removeLast();
-            throw failure;
-        }
+        insertSheet(sheets.size(), sheet, blank, null);
+    }
+
+    private void insertSheet(int index, NotebookSheet sheet, BufferedImage ink, BufferedImage display) throws IOException {
+        finishGesture();
+        // Restoring a deletion may shift the active sheet. Finish I/O before changing the order.
+        active().unload();
+        sheets.add(index, sheet);
+        showSheet(index, ink, display);
     }
 
     private void activate(int index, BufferedImage next, BufferedImage display) throws IOException {
         finishGesture();
-        List<NotebookSheet> neighbors = sheets.subList(Math.max(0, index - 1), Math.min(sheets.size(), index + 2));
-        Set<NotebookSheet> evicted = new HashSet<>(cached);
-        evicted.removeAll(neighbors);
-        for (NotebookSheet sheet : evicted) {
-            sheet.getInk().stage(false);
+        if (index != current) {
+            active().unload();
         }
-        // The previously active sheet may have shifted during a deletion or Undo.
-        NotebookSheet selected = sheets.get(index);
-        for (NotebookSheet sheet : cached) {
-            SheetLayer background = sheet.getBackground();
-            if (sheet != selected && background.getImage() != null) {
-                background.stage(false);
-                background.setImage(null);
-            }
-        }
-        for (NotebookSheet sheet : evicted) {
-            sheet.getInk().setImage(null);
-        }
-        cached.removeAll(evicted);
+        showSheet(index, next, display);
+    }
+
+    private void showSheet(int index, BufferedImage next, BufferedImage display) {
         current = index;
         visiblePaper = display;
         page = next;
         active().getInk().setImage(next);
-        cached.add(active());
-    }
-
-    public void warmNeighbors() {
-        for (int neighbor : new int[]{current - 1, current + 1}) {
-            if (neighbor >= 0 && neighbor < sheets.size() && cachedPage(neighbor) == null) {
-                try {
-                    BufferedImage image = readPage(neighbor);
-                    NotebookSheet sheet = sheets.get(neighbor);
-                    sheet.getInk().setImage(image);
-                    cached.add(sheet);
-                } catch (IOException ignored) {
-                    // An unreadable neighbor is reported if the user selects it.
-                }
-            }
-        }
     }
 
     private List<Object> sheetOrder() {
@@ -885,7 +842,6 @@ public final class Notebook implements AutoCloseable {
             .forEach(NotebookSheet::release);
         undo.clear();
         redo.clear();
-        cached.clear();
         sheets.clear();
         savedOrder = List.of();
         page = null;

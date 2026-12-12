@@ -15,15 +15,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ImagePaperChecks {
-    public static void assertOnlyCachedPaper(Notebook book, int active) {
-        assertEquals(active, book.currentIndex());
-        for (int index = 0; index < book.pageCount(); index++) {
-            if (index == active) {
-                assertNotNull(book.cachedBackground(index), "Visible paper " + index);
-            } else {
-                assertNull(book.cachedBackground(index), "Inactive paper " + index);
-            }
-        }
+    public static void assertOnlyCachedSheet(Notebook book, int active) {
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, active);
+        assertNotNull(book.cachedBackground(active), "Visible paper " + active);
     }
 
     public static void assertLayersMatch(PageFixture pages, String file) throws IOException {

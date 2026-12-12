@@ -1,5 +1,8 @@
 package org.dustyroom.notes.be.models;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.dustyroom.notes.support.page.MultipageChecks;
 import org.dustyroom.notes.support.page.PageFixture;
 import org.dustyroom.notes.support.page.PageTestBase;
 import org.dustyroom.notes.support.page.SaveRevisions;
@@ -25,6 +28,27 @@ class SaveSnapshotTest extends PageTestBase {
         saves.assertOnDisk(1);
         saves.assertOriginalReleased();
         assertFalse(pages.getBook().isModified());
+    }
+
+    @Test
+    void queuedSaveKeepsEvictedInkUntilTheLastReaderFinishes() throws Exception {
+        PageFixture pages = pages("multipage/edit");
+        SaveRevisions saves = revisions(pages);
+        Notebook book = pages.getBook();
+        saves.capture("first");
+        book.select(1);
+        Path staged = MultipageChecks.staged(book, 0, pages.file("source"));
+        saves.capture("middle");
+
+        saves.publish(0);
+        saves.assertOnDisk(0);
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, 1);
+        pages.close();
+        assertTrue(Files.exists(staged));
+
+        saves.publishDetached(1);
+        saves.assertOnDisk(1);
+        assertFalse(Files.exists(staged));
     }
 
     @Test

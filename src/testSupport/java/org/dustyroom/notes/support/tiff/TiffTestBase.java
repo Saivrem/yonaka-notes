@@ -1,5 +1,6 @@
 package org.dustyroom.notes.support.tiff;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import org.dustyroom.notes.be.models.Notebook;
@@ -15,6 +16,17 @@ public abstract class TiffTestBase extends NotebookTestBase {
 
     protected final Path install(String fixture) throws IOException {
         return resources.copy(fixture, workspace.resolve(Path.of(fixture).getFileName()));
+    }
+
+    protected final BufferedImage displaySource(String fixture, int border, boolean premultiply) throws IOException {
+        BufferedImage source = openNotebook(install(fixture)).getPage();
+        if (premultiply) {
+            source.coerceData(true);
+        }
+        if (border == 0) {
+            return source;
+        }
+        return source.getSubimage(border, border, source.getWidth() - 2 * border, source.getHeight() - 2 * border);
     }
 
     protected final Notebook saveAndReopen(Notebook book, Path file, boolean saveAs) throws IOException {

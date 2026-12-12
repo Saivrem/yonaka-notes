@@ -1,0 +1,6 @@
+case,fixture,border,premultiply
+RGBA ink,home/red-ink.tif,0,false
+Offset RGBA with every color and alpha pair,tiff/rgba-ramp.tif,1,false
+Premultiplied RGBA,tiff/rgba-ramp.tif,0,true
+Opaque RGB,tiff/blue-page.tif,0,false
+16-bit gray,ink/gray16.tif,0,false

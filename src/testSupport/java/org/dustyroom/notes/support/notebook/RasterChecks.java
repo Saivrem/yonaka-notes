@@ -1,5 +1,7 @@
 package org.dustyroom.notes.support.notebook;
 
+import java.awt.AlphaComposite;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
 import java.io.IOException;
@@ -29,6 +31,33 @@ public final class RasterChecks {
         assertEquals(expected.getWidth(), actual.getWidth(), name);
         assertEquals(expected.getHeight(), actual.getHeight(), name);
         assertArrayEquals(pixels(expected), pixels(actual), name);
+    }
+
+    public static BufferedImage renderDisplay(BufferedImage source) {
+        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
+        BufferedImage expected = new BufferedImage(source.getWidth(), source.getHeight(), type);
+        Graphics2D graphics = expected.createGraphics();
+        try {
+            graphics.setComposite(AlphaComposite.Src);
+            graphics.drawImage(source, 0, 0, null);
+        } finally {
+            graphics.dispose();
+        }
+        return expected;
+    }
+
+    public static void assertPackedPixels(BufferedImage expected, BufferedImage actual, String name) {
+        assertEquals(expected.getType(), actual.getType(), name);
+        if (expected.getType() == BufferedImage.TYPE_INT_RGB) {
+            // The high byte of an opaque RGB pixel is unused.
+            assertPixels(expected, actual, name);
+            return;
+        }
+        assertEquals(expected.getRaster().getBounds(), actual.getRaster().getBounds(), name);
+        int width = expected.getWidth();
+        int height = expected.getHeight();
+        assertArrayEquals((int[]) expected.getRaster().getDataElements(0, 0, width, height, null),
+                (int[]) actual.getRaster().getDataElements(0, 0, width, height, null), name);
     }
 
     /** Compare a lossy preview in RGB space; exact pixel contracts use assertPixels. */

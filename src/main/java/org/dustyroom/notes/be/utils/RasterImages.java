@@ -2,13 +2,15 @@ package org.dustyroom.notes.be.utils;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
-import java.awt.color.ColorSpace;
-import java.awt.image.ColorConvertOp;
 import java.awt.Graphics2D;
 import java.awt.Transparency;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorConvertOp;
 import java.awt.image.ComponentColorModel;
+import java.awt.image.ComponentSampleModel;
 import java.awt.image.DataBuffer;
+import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
 import java.util.Arrays;
 import java.util.stream.IntStream;
@@ -27,14 +29,28 @@ public final class RasterImages {
                 && colors.getTransferType() == DataBuffer.TYPE_BYTE && colors.getPixelSize() == 24;
     }
 
+    private static boolean isStraightRgba8(BufferedImage source) {
+        return source.getColorModel() instanceof ComponentColorModel colors
+                && colors.getTransparency() == Transparency.TRANSLUCENT && !colors.isAlphaPremultiplied()
+                && colors.getColorSpace().isCS_sRGB() && colors.getTransferType() == DataBuffer.TYPE_BYTE
+                && Arrays.equals(colors.getComponentSize(), new int[]{8, 8, 8, 8})
+                && source.getSampleModel() instanceof ComponentSampleModel;
+    }
+
     public static BufferedImage displayCopy(BufferedImage source) {
         int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
         BufferedImage display = new BufferedImage(source.getWidth(), source.getHeight(), type);
-        // The TIFF reader returns interleaved RGB. Its sample order already matches the display raster.
-        if (source.getType() == BufferedImage.TYPE_CUSTOM && isOpaqueRgb8(source)) {
-            display.getRaster().setRect(source.getRaster());
-            return display;
+        if (source.getType() == BufferedImage.TYPE_CUSTOM) {
+            if (isOpaqueRgb8(source)) {
+                display.getRaster().setRect(source.getRaster());
+                return display;
+            }
+            if (isStraightRgba8(source)) {
+                copyPremultiplied(source.getRaster(), display.getRaster());
+                return display;
+            }
         }
+
         Graphics2D graphics = display.createGraphics();
         try {
             graphics.setComposite(AlphaComposite.Src);
@@ -43,6 +59,35 @@ public final class RasterImages {
             graphics.dispose();
         }
         return display;
+    }
+
+    private static void copyPremultiplied(Raster source, WritableRaster display) {
+        int width = source.getWidth();
+        byte[] rgba = new byte[width * 4];
+        int[] argb = new int[width];
+        for (int y = 0; y < source.getHeight(); y++) {
+            // Read in component order, including for subimages with an offset or a larger stride.
+            source.getDataElements(0, y, width, 1, rgba);
+            for (int x = 0, offset = 0; x < width; x++, offset += 4) {
+                int alpha = rgba[offset + 3] & 255;
+                if (alpha == 0) {
+                    argb[x] = 0;
+                    continue;
+                }
+
+                int red = rgba[offset] & 255;
+                int green = rgba[offset + 1] & 255;
+                int blue = rgba[offset + 2] & 255;
+                if (alpha != 255) {
+                    // Round to the nearest byte, as Java2D does for AlphaComposite.Src.
+                    red = (red * alpha + 127) / 255;
+                    green = (green * alpha + 127) / 255;
+                    blue = (blue * alpha + 127) / 255;
+                }
+                argb[x] = alpha << 24 | red << 16 | green << 8 | blue;
+            }
+            display.setDataElements(0, y, width, 1, argb);
+        }
     }
 
     public static BufferedImage blank(int width, int height) {

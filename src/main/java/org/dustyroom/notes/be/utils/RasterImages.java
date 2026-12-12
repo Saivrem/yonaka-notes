@@ -1,5 +1,6 @@
 package org.dustyroom.notes.be.utils;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.color.ColorSpace;
 import java.awt.image.ColorConvertOp;
@@ -18,6 +19,30 @@ import lombok.NoArgsConstructor;
 public final class RasterImages {
     public static BufferedImage copy(BufferedImage source) {
         return new BufferedImage(source.getColorModel(), source.copyData(null), source.isAlphaPremultiplied(), null);
+    }
+
+    public static boolean isOpaqueRgb8(BufferedImage source) {
+        return source.getColorModel() instanceof ComponentColorModel colors
+                && !colors.hasAlpha() && colors.getColorSpace().isCS_sRGB()
+                && colors.getTransferType() == DataBuffer.TYPE_BYTE && colors.getPixelSize() == 24;
+    }
+
+    public static BufferedImage displayCopy(BufferedImage source) {
+        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
+        BufferedImage display = new BufferedImage(source.getWidth(), source.getHeight(), type);
+        // The TIFF reader returns interleaved RGB. Its sample order already matches the display raster.
+        if (source.getType() == BufferedImage.TYPE_CUSTOM && isOpaqueRgb8(source)) {
+            display.getRaster().setRect(source.getRaster());
+            return display;
+        }
+        Graphics2D graphics = display.createGraphics();
+        try {
+            graphics.setComposite(AlphaComposite.Src);
+            graphics.drawImage(source, 0, 0, null);
+        } finally {
+            graphics.dispose();
+        }
+        return display;
     }
 
     public static BufferedImage blank(int width, int height) {

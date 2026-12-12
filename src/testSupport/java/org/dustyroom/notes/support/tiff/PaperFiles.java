@@ -85,14 +85,16 @@ public final class PaperFiles {
             try (Notebook book = TiffReader.open(file, new PaperStore(missing))) {
                 FixtureFiles.ROOT.assertByExpected("tiff/paper-after-copy.json", PaperLayout.class, PaperLayout.read(book));
                 book.select(1);
-                int guide = book.cachedBackground(1).getRGB(MARK.x, MARK.y);
+                assertNull(book.cachedBackground(1));
+                int guide = book.readBackground(1).getRGB(MARK.x, MARK.y);
                 assertNotEquals(Color.WHITE.getRGB(), guide);
                 assertEquals(Color.BLACK.getRGB(), book.getPage().getRGB(MARK.x, MARK.y));
                 assertEquals(edge, book.getPage().getRGB(50, 49));
 
                 book.erase(MARK, MARK, 9);
                 assertEquals(0, book.getPage().getRGB(MARK.x, MARK.y));
-                assertEquals(guide, book.cachedBackground(1).getRGB(MARK.x, MARK.y));
+                assertEquals(guide, book.readBackground(1).getRGB(MARK.x, MARK.y));
+                assertNull(book.cachedBackground(1));
                 book.append();
                 assertEquals(Paper.RULED, book.paper(3));
                 NotebookDocuments.save(book, file, false);
@@ -124,11 +126,13 @@ public final class PaperFiles {
 
     public static void assertGuideSurvivesEviction(Notebook book) throws IOException {
         FixtureFiles.ROOT.assertByExpected("tiff/paper-after-eviction.json", PaperLayout.class, PaperLayout.read(book));
-        int guide = book.cachedBackground(0).getRGB(48, 26);
+        assertNull(book.cachedBackground(0));
+        int guide = book.readBackground(0).getRGB(48, 26);
         assertNotEquals(Color.WHITE.getRGB(), guide);
         book.select(2);
         book.select(0);
-        assertEquals(guide, book.cachedBackground(0).getRGB(48, 26));
+        assertEquals(guide, book.readBackground(0).getRGB(48, 26));
+        assertNull(book.cachedBackground(0));
         assertEquals(0, book.getPage().getRGB(48, 26));
         assertFalse(book.isModified());
     }

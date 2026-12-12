@@ -10,6 +10,23 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class JpegPaperTest extends PageTestBase {
     @Test
+    void aCopiedSheetKeepsItsOriginalTilesWhenTheFirstSheetChanges() throws Exception {
+        PageFixture pages = pages("adjust/copy");
+        pages.fitImage("adjust/blue-12.png");
+        pages.saveAndReopen("document", false);
+        List<String> first = StoredPaperChecks.tiles(pages.file("document"));
+
+        pages.getBook().appendWithSamePaper();
+        pages.getBook().select(0);
+        pages.adjust("shifted");
+        pages.saveAndReopen("document", false);
+
+        assertNotEquals(first, StoredPaperChecks.tiles(pages.file("document")));
+        assertEquals(first, StoredPaperChecks.tiles(pages.file("document"), 1));
+        pages.assertImage("adjust/blue-12.png", pages.getBook().readOriginal(1));
+    }
+
+    @Test
     void inkEditsReuseTheEncodedPaperAcrossReopeningAndReplacement() throws Exception {
         PageFixture pages = pages("adjust/copy");
         pages.fitImage("adjust/blue-12.png");

@@ -13,6 +13,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AdjustablePaperTest extends PaperHistoryTestBase {
     @Test
+    void cachesOnlyTheVisibleImageWhileFollowingInkHistoryBetweenSheets() throws Exception {
+        PageFixture pages = threeImagePages();
+        Notebook book = pages.getBook();
+        assertOnlyCachedPaper(book, 0);
+        book.select(1);
+        assertOnlyCachedPaper(book, 1);
+        pages.draw("dot");
+        pages.save("marked", false);
+
+        book.select(0);
+        book.undo();
+        assertOnlyCachedPaper(book, 1);
+        pages.assertPixel("blank");
+        book.select(2);
+        assertOnlyCachedPaper(book, 2);
+        book.redo();
+        assertOnlyCachedPaper(book, 1);
+        pages.assertPixel("ink");
+
+        pages.saveAndReopen("restored", false);
+        assertLayersMatch(pages, "marked");
+        assertOnlyCachedPaper(pages.getBook(), 0);
+    }
+
+    @Test
     void undoRestoresReplacedImageAfterSaveAndPageDeletion() throws Exception {
         PageFixture pages = editedGridPage();
         int[] paper = rendered(pages);
@@ -76,12 +101,13 @@ class AdjustablePaperTest extends PaperHistoryTestBase {
         int[] paper = rendered(pages);
         Notebook book = pages.getBook();
         book.appendWithSamePaper();
-        assertEquals(1, book.currentIndex());
+        assertOnlyCachedPaper(book, 1);
         assertPlacement(pages, "shifted");
         pages.assertPixel("blank");
         assertArrayEquals(paper, rendered(pages));
 
         book.select(0);
+        assertOnlyCachedPaper(book, 0);
         pages.fitImage("adjust/red-4.png");
         pages.append(2);
         pages.saveAndReopen("practice", false);

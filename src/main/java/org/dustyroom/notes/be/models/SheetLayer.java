@@ -20,14 +20,36 @@ final class SheetLayer {
     private StoredPage stored;
     private TemporaryLayer temporary;
     private Object version = new Object();
-    @Getter(AccessLevel.PACKAGE)
-    private PaperEncoding encoding = new PaperEncoding();
 
     BufferedImage read() throws IOException {
         if (image != null || stored == null) {
             return image;
         }
         return stored.read(0);
+    }
+
+    /** Keep the original samples available for Save while preparing one fast display raster. */
+    BufferedImage prepareBackground() throws IOException {
+        BufferedImage raster = read();
+        if (raster == null || raster.getType() == BufferedImage.TYPE_INT_RGB
+                || raster.getType() == BufferedImage.TYPE_INT_ARGB_PRE) {
+            return raster;
+        }
+        if (image != null && RasterImages.isOpaqueRgb8(raster)) {
+            // An imported RGB sheet can share the display pixels until it leaves the screen.
+            image = RasterImages.displayCopy(raster);
+            return image;
+        }
+        stage(false);
+        image = null;
+        return RasterImages.displayCopy(raster);
+    }
+
+    void changeBackground(BufferedImage rendered, BufferedImage source, SheetLayer original) {
+        change(rendered);
+        if (rendered == source) {
+            setStored(original.getStored());
+        }
     }
 
     void setStored(StoredPage value) {
@@ -51,12 +73,6 @@ final class SheetLayer {
         image = value;
         setStored(null);
         version = new Object();
-        encoding = new PaperEncoding();
-    }
-
-    void attachBackground(StoredPage value) {
-        setStored(value);
-        encoding = new PaperEncoding();
     }
 
     void reset() {
@@ -85,19 +101,19 @@ final class SheetLayer {
         }
     }
 
-    void stagePaper() throws IOException {
-        encoding.retainStored(stored);
-        stage(true);
-    }
-
-    void sharePaperEncoding(SheetLayer target) {
-        target.encoding = encoding;
+    /** Keep the exact TIFF layer, including any original JPEG tiles, for copies and Undo. */
+    StoredPage stagePaper() throws IOException {
+        if (stored == null) {
+            stage(false);
+        } else {
+            stored.pin();
+        }
+        return stored;
     }
 
     void snapshotTo(SheetLayer target, boolean mutable) {
         target.setStored(stored);
         target.version = version;
-        target.encoding = encoding;
         if (stored == null) {
             target.image = mutable && image != null ? RasterImages.copy(image) : image;
         }
@@ -106,7 +122,6 @@ final class SheetLayer {
     void acceptSavedLayer(SheetLayer saved, Executor cleanup) {
         if (version == saved.version) {
             setStored(saved.stored, cleanup);
-            encoding = saved.encoding;
             releaseOn(cleanup);
         }
     }

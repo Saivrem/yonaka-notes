@@ -38,6 +38,12 @@ public final class StoredPage {
         return source.getFile();
     }
 
+    void pin() throws IOException {
+        if (staged == null) {
+            source.pin();
+        }
+    }
+
     public void retain() {
         source.retain();
         if (staged != null) {

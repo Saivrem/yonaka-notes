@@ -32,32 +32,24 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
         BufferedImage cachedPaper = notebook.cachedBackground(index);
         // Paper edits replace the fitted raster. They never paint into it.
         paperImage = cachedPaper == cached ? ink : cachedPaper;
-        source = notebook.storedPage(index);
-        background = notebook.storedBackground(index);
+        source = ink == null ? notebook.storedPage(index) : null;
+        paper = notebook.paper(index);
+        background = paperImage == null && paper == Paper.IMAGE ? notebook.storedBackground(index) : null;
         if (source != null) {
             source.retain();
         }
         if (background != null) {
             background.retain();
         }
-        paper = notebook.paper(index);
         density = notebook.density(index);
     }
 
     @Override
     protected PageThumbnail doInBackground() throws IOException {
-        BufferedImage renderedPaper = paperImage;
-        if (renderedPaper == null && background != null) {
-            renderedPaper = background.read(0);
-        }
-        BufferedImage renderedInk = ink == null ? source.read(0) : ink;
-        return new PageThumbnail(renderedInk, renderedPaper, paper, density);
-    }
-
-    @Override
-    protected void done() {
         try {
-            sidebar.previewLoaded(this);
+            BufferedImage renderedPaper = background == null ? paperImage : background.read(0);
+            BufferedImage renderedInk = ink == null ? source.read(0) : ink;
+            return new PageThumbnail(renderedInk, renderedPaper, paper, density);
         } finally {
             if (source != null) {
                 source.release();
@@ -66,5 +58,10 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
                 background.release();
             }
         }
+    }
+
+    @Override
+    protected void done() {
+        sidebar.previewLoaded(this);
     }
 }

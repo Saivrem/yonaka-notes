@@ -2,14 +2,20 @@ package org.dustyroom.notes.be.io;
 
 import java.io.IOException;
 import org.dustyroom.notes.support.tiff.TiffTestBase;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.api.Test;
 
 class TiffGenerationTest extends TiffTestBase {
-    @ParameterizedTest(name = "{0}")
-    @CsvFileSource(resources = "/tiff/source-budgets.csv", numLinesToSkip = 1)
-    void preservesIndependentReadersOfARemovedFileAndClosesItsGeneration(String name, long limit) throws IOException {
-        GenerationReaders readers = new GenerationReaders(install("tiff/two-pages.tif"));
-        readers.assertIndependentReadsAfterRemoval(limit);
+    @Test
+    void preservesIndependentReadersAfterRemovingTheSource() throws IOException {
+        readers().assertIndependentReadsAfterRemoval();
+    }
+
+    @Test
+    void anInterruptedReadLeavesTheLastReaderUsableAfterClosingTheOwner() throws Exception {
+        readers().assertLastReaderSurvivesInterruption();
+    }
+
+    private GenerationReaders readers() throws IOException {
+        return new GenerationReaders(install("tiff/two-pages.tif"));
     }
 }

@@ -6,6 +6,7 @@ import java.io.IOException;
 import javax.imageio.ImageIO;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.notebook.RasterChecks;
@@ -14,6 +15,30 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ImagePaperChecks {
+    public static void assertOnlyCachedPaper(Notebook book, int active) {
+        assertEquals(active, book.currentIndex());
+        for (int index = 0; index < book.pageCount(); index++) {
+            if (index == active) {
+                assertNotNull(book.cachedBackground(index), "Visible paper " + index);
+            } else {
+                assertNull(book.cachedBackground(index), "Inactive paper " + index);
+            }
+        }
+    }
+
+    public static void assertLayersMatch(PageFixture pages, String file) throws IOException {
+        Notebook actual = pages.getBook();
+        try (Notebook expected = TiffReader.open(pages.file(file))) {
+            assertEquals(expected.pageCount(), actual.pageCount());
+            for (int index = 0; index < expected.pageCount(); index++) {
+                RasterChecks.assertPixels(expected.readPage(index), actual.readPage(index), "ink " + index);
+                RasterChecks.assertPixels(expected.readBackground(index), actual.readBackground(index), "paper " + index);
+                RasterChecks.assertPixels(expected.readOriginal(index), actual.readOriginal(index), "original " + index);
+                assertEquals(expected.placement(index), actual.placement(index), "placement " + index);
+            }
+        }
+    }
+
     public static void assertPlacement(PageFixture pages, String placement) {
         Notebook book = pages.getBook();
         assertEquals(pages.placement(placement), book.placement(book.currentIndex()));

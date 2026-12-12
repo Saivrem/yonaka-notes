@@ -31,6 +31,7 @@ import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
+import org.dustyroom.notes.be.utils.RasterImages;
 
 final class PageCanvas extends JComponent {
     @Getter(AccessLevel.PACKAGE)
@@ -51,8 +52,6 @@ final class PageCanvas extends JComponent {
     private Rectangle strokeBounds;
     private BufferedImage inkSource;
     private BufferedImage inkDisplay;
-    private BufferedImage paperSource;
-    private BufferedImage paperDisplay;
     @Getter(AccessLevel.PACKAGE)
     private boolean pagePainted;
 
@@ -211,8 +210,6 @@ final class PageCanvas extends JComponent {
         selection.reset();
         this.notebook = notebook;
         pagePainted = false;
-        paperSource = null;
-        paperDisplay = null;
         inkSource = null;
         inkDisplay = null;
         firePropertyChange("page", null, contentChanged);
@@ -402,13 +399,6 @@ final class PageCanvas extends JComponent {
         }
     }
 
-    private static BufferedImage displayCopy(BufferedImage source) {
-        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
-        BufferedImage copy = new BufferedImage(source.getWidth(), source.getHeight(), type);
-        updateDisplay(source, copy, source.getRaster().getBounds());
-        return copy;
-    }
-
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -439,18 +429,14 @@ final class PageCanvas extends JComponent {
         try {
             sheet.scale(scale(), verticalScale());
             BufferedImage background = notebook.cachedBackground(notebook.currentIndex());
-            if (paperSource != background) {
-                paperSource = background;
-                paperDisplay = background == null ? null : displayCopy(background);
-            }
-            PaperRenderer.paintBackground(sheet, paperDisplay,
+            PaperRenderer.paintBackground(sheet, background,
                     notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight(), density());
             if (selecting) {
                 selection.paintInk(sheet, page());
             } else {
                 if (inkDisplay == null || inkSource != page()) {
                     inkSource = page();
-                    inkDisplay = displayCopy(inkSource);
+                    inkDisplay = RasterImages.displayCopy(inkSource);
                 }
                 sheet.drawImage(inkDisplay, 0, 0, null);
             }

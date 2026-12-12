@@ -16,7 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class StoredPaperChecks {
     static List<String> tiles(Path file) throws IOException {
-        long offset = TiffLayers.read(file).getFirst().getBackground();
+        return tiles(file, 0);
+    }
+
+    static List<String> tiles(Path file, int page) throws IOException {
+        long offset = TiffLayers.read(file).get(page).getBackground();
         try (TiffSource source = new TiffSource(file, offset);
              FileImageInputStream stream = new FileImageInputStream(file.toFile())) {
             TIFFDirectory fields = source.metadata();

@@ -8,10 +8,12 @@ import com.formdev.flatlaf.util.UIScale;
 import java.awt.*;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -32,6 +34,7 @@ final class HomePanel extends JPanel {
     private final NotebookFiles files;
     private final Consumer<String> error;
     private List<RecentNotebook> entries = new ArrayList<>();
+    private Set<Path> pending;
     private final HomeCards books = new HomeCards();
     private final JPanel library = new JPanel(new BorderLayout(0, 16));
     private final JLabel size = new JLabel();
@@ -42,7 +45,7 @@ final class HomePanel extends JPanel {
     private final JPanel overlay = new HomeInspectorOverlay(inspector);
     private final JTextField title = new JTextField();
     private final JTextArea description = new JTextArea(6, 20);
-    private final CoverPicker covers = new CoverPicker(this::controls);
+    private final CoverPicker covers = new CoverPicker(this::detailsChanged);
     private final JLabel pages = new JLabel();
     private final JTextArea location = new JTextArea();
     private final JLabel notice = new JLabel();
@@ -63,6 +66,7 @@ final class HomePanel extends JPanel {
         super(new BorderLayout(16, 16));
         this.files = files;
         this.store = files.library.getStore();
+        pending = files.getPendingPaths();
         this.error = error;
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
         JLabel heading = new JLabel("Yonaka Notes ・ 夜中");
@@ -128,6 +132,7 @@ final class HomePanel extends JPanel {
         UiText.accessible(books, "home.recent");
         setupInspector();
         files.addPropertyChangeListener("enabled", event -> controls());
+        files.addPropertyChangeListener("pendingSaves", event -> updatePending(files.getPendingPaths()));
         layoutBooks();
     }
 
@@ -170,7 +175,7 @@ final class HomePanel extends JPanel {
             }
         }));
         open.addActionListener(event -> openSelected());
-        DocumentListener changes = new DocumentChangeListener(this::controls);
+        DocumentListener changes = new DocumentChangeListener(this::detailsChanged);
         title.getDocument().addDocumentListener(changes);
         description.getDocument().addDocumentListener(changes);
     }
@@ -186,13 +191,21 @@ final class HomePanel extends JPanel {
     }
 
     private void layoutBooks() {
-        books.display(entries, grid.isSelected(), entry -> {
+        LinkedHashMap<Path, RecentNotebook> cards = new LinkedHashMap<>();
+        for (RecentNotebook entry : entries) {
+            cards.put(entry.getPath(), entry);
+        }
+        for (Path path : pending) {
+            cards.computeIfAbsent(path, target -> new RecentNotebook(target, null, null, null, null));
+        }
+        books.display(List.copyOf(cards.values()), pending, grid.isSelected(), entry -> {
             if (books.isEnabled()) {
                 inspect(entry);
                 openSelected();
             }
         }, entry -> {
             if (books.isEnabled()) {
+                files.cancelWaitingOpen();
                 inspect(entry);
                 showingDetails = true;
                 overlay.setVisible(true);
@@ -201,8 +214,8 @@ final class HomePanel extends JPanel {
                 close.requestFocusInWindow();
             }
         }, entry -> remove(entry, false), this::confirmDelete);
-        views.setVisible(!entries.isEmpty());
-        scroll.setVisible(!entries.isEmpty());
+        views.setVisible(!cards.isEmpty());
+        scroll.setVisible(!cards.isEmpty());
         revalidate();
         repaint();
     }
@@ -237,7 +250,7 @@ final class HomePanel extends JPanel {
     }
 
     private void remove(RecentNotebook entry, boolean fromDisk) {
-        if (!books.isEnabled()) {
+        if (!books.isEnabled() || pending.contains(entry.getPath())) {
             return;
         }
         busy(() -> {
@@ -292,17 +305,25 @@ final class HomePanel extends JPanel {
         return covers.selected() != info.getCover() || !title.getText().equals(info.getTitle()) || !description.getText().equals(info.getDescription());
     }
 
+    private void detailsChanged() {
+        if (dirty()) {
+            files.cancelWaitingOpen();
+        }
+        controls();
+    }
+
     private void controls() {
         boolean enabled = files.isEnabled() && !editingFile;
         close.setEnabled(enabled);
         boolean browsing = enabled && !showingDetails;
-        books.setEnabled(browsing && !loading);
+        books.setEnabled(browsing && (!loading || !pending.isEmpty()));
         create.setEnabled(browsing);
         browse.setEnabled(browsing);
         grid.setEnabled(browsing && !loading);
         list.setEnabled(browsing && !loading);
         open.setEnabled(enabled && !loading && selected != null);
-        boolean editable = enabled && !loading && selected != null && selected.getDetails() != null;
+        boolean editable = enabled && !loading && selected != null && selected.getDetails() != null
+                && !pending.contains(selected.getPath());
         covers.setEnabled(editable);
         title.setEditable(editable);
         description.setEditable(editable);
@@ -325,25 +346,46 @@ final class HomePanel extends JPanel {
     void enter(CompletableFuture<List<RecentNotebook>> listing) {
         boolean useGrid = files.profile.getPreferences().getBoolean(GRID_LAYOUT, true);
         JToggleButton selectedView = useGrid ? grid : list;
-        if (!selectedView.isSelected()) {
-            selectedView.setSelected(true);
-            layoutBooks();
-        }
+        selectedView.setSelected(true);
         folderRefreshPending = false;
         active = true;
         showLibrary();
         loading = true;
+        layoutBooks();
         controls();
+        refresh(listing);
+    }
+
+    private void updatePending(Set<Path> paths) {
+        if (pending.equals(paths)) {
+            return;
+        }
+        boolean published = !paths.containsAll(pending);
+        pending = paths;
+        if (!active) {
+            return;
+        }
+        if (published) {
+            refresh(files.library.list());
+        } else {
+            layoutBooks();
+            controls();
+        }
+    }
+
+    private void refresh(CompletableFuture<List<RecentNotebook>> listing) {
         int request = ++generation;
-        Point position = scroll.getViewport().getViewPosition();
-        Path selection = selected == null ? null : selected.getPath();
         receive(listing, entries -> {
             if (!active || request != generation) return;
+            Point position = scroll.getViewport().getViewPosition();
             this.entries = new ArrayList<>(entries);
-            selected = entries.stream()
-                    .filter(entry -> entry.getPath().equals(selection))
-                    .findFirst()
-                    .orElse(null);
+            if (!showingDetails && selected != null) {
+                Path selection = selected.getPath();
+                selected = entries.stream()
+                        .filter(entry -> entry.getPath().equals(selection))
+                        .findFirst()
+                        .orElse(null);
+            }
             layoutBooks();
             scroll.getViewport().setViewPosition(position);
         }, () -> {
@@ -361,7 +403,7 @@ final class HomePanel extends JPanel {
     }
 
     private void openSelected() {
-        if (selected != null && files.isEnabled() && !loading) {
+        if (selected != null && files.isEnabled() && (!loading || !pending.isEmpty())) {
             files.open(selected.getPath());
         }
     }
@@ -392,7 +434,7 @@ final class HomePanel extends JPanel {
             return RecentNotebook.read(entry.getPath(), replacement.getId(), cover,
                     new TiffDetails(replacement, entry.getDetails().getPages()));
         }, changed -> {
-            entries.set(entries.indexOf(entry), changed);
+            entries.replaceAll(item -> item.getPath().equals(entry.getPath()) ? changed : item);
             inspect(changed);
             layoutBooks();
             after.run();

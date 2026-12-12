@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -17,6 +18,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.LocalSettings;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
@@ -35,6 +37,8 @@ final class HomePanelSteps {
     private final Path path;
     private final Map<String, String> text;
     private HomePanel home;
+    private Notebook existing;
+    private boolean queueDrained;
     HomePanelSteps(FileSession editor) {
         this.editor = editor;
         path = editor.path("notebook.tiff");
@@ -196,14 +200,67 @@ final class HomePanelSteps {
         });
     }
 
-    void awaitSaveError() throws Exception {
-        FileSession.until("Save error", () -> editor.error != null);
-        assertFalse(Edt.call(home::isVisible));
+    void saveToUnavailableFolderAndReturn() throws Exception {
+        editor.chooseDestination("absent/first.tiff");
+        editor.decision = SaveDecision.SAVE;
+        Edt.run(() -> editor.files.addPropertyChangeListener("pendingSaves", event ->
+                queueDrained = ((Set<?>) event.getNewValue()).isEmpty()));
+        tryReturnHome();
+    }
+
+    void awaitPendingCardWithRetry() throws Exception {
+        FileSession.until("First-save card with retry", () -> home.isVisible()
+                && button(editor.root, "Retry save") != null && button(home, "first.tiff") != null);
+        Edt.run(() -> {
+            AbstractButton pending = button(home, "first.tiff");
+            assertEquals("Save pending", pending.getAccessibleContext().getAccessibleDescription());
+            assertFalse(button(home, "Details · first.tiff").isEnabled());
+            assertFalse(button(home, "Remove notebook · first.tiff").isEnabled());
+            assertTrue(button(home, "notebook.tiff").isEnabled());
+        });
+        assertFalse(Files.exists(editor.destination));
+    }
+
+    void openPendingThenChooseExisting() throws Exception {
+        Edt.run(() -> {
+            button(home, "first.tiff").doClick(0);
+            assertTrue(home.isVisible());
+            button(home, "notebook.tiff").doClick(0);
+        });
+        FileSession.until("Other notebook open", () -> !home.isVisible() && editor.files.isEnabled());
+    }
+
+    void drawInExistingNotebook() throws Exception {
+        Edt.run(() -> {
+            PageCanvas canvas = EditorComponents.find(editor.root, PageCanvas.class);
+            canvas.setSize(canvas.getPreferredSize());
+            existing = canvas.getNotebook();
+            Point dot = new Point(2, 2);
+            canvas.beginStroke(dot, 1);
+            canvas.endStroke(dot);
+            assertTrue(existing.isModified());
+        });
+    }
+
+    void restoreFolderAndRetry() throws Exception {
+        Files.createDirectories(editor.destination.getParent());
+        Edt.run(() -> button(editor.root, "Retry save").doClick(0));
+        FileSession.until("Retried save published", () -> queueDrained);
+        assertEquals(1, TiffReader.details(editor.destination).getPages());
+    }
+
+    void assertExistingNotebookStillActive() throws Exception {
+        Edt.run(() -> {
+            assertFalse(home.isVisible());
+            assertNull(button(editor.root, "Retry save"));
+            assertSame(existing, EditorComponents.find(editor.root, PageCanvas.class).getNotebook());
+            assertTrue(existing.isModified());
+        });
     }
 
     void assertSavedCard() throws Exception {
         FileSession.until("Saved notebook card", () -> home.isVisible() && button(home, "List").isEnabled()
-                && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
+                && button(home, "Details · notebook.tiff") != null && button(home, "Details · notebook.tiff").isEnabled());
         assertEquals(NotebookCover.PAGE, TiffReader.details(path).getInfo().getCover());
     }
 

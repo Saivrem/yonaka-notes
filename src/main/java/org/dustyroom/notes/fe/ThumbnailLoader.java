@@ -34,6 +34,12 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
         paperImage = cachedPaper == cached ? ink : cachedPaper;
         source = notebook.storedPage(index);
         background = notebook.storedBackground(index);
+        if (source != null) {
+            source.retain();
+        }
+        if (background != null) {
+            background.retain();
+        }
         paper = notebook.paper(index);
         density = notebook.density(index);
     }
@@ -50,6 +56,15 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
 
     @Override
     protected void done() {
-        sidebar.previewLoaded(this);
+        try {
+            sidebar.previewLoaded(this);
+        } finally {
+            if (source != null) {
+                source.release();
+            }
+            if (background != null) {
+                background.release();
+            }
+        }
     }
 }

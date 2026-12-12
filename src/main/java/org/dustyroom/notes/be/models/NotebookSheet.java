@@ -3,11 +3,19 @@ package org.dustyroom.notes.be.models;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.RequiredArgsConstructor;
 
 /** Session state follows the sheet when its position changes. */
 @Getter(AccessLevel.PACKAGE)
 @Setter(AccessLevel.PACKAGE)
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class NotebookSheet {
+    private final Object identity;
+
+    NotebookSheet() {
+        this(new Object());
+    }
+
     private final SheetLayer ink = new SheetLayer();
     private SheetLayer background = new SheetLayer();
     private SheetLayer original = new SheetLayer();

@@ -9,16 +9,20 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.plugins.tiff.TIFFImageReadParam;
 import javax.imageio.plugins.tiff.TIFFDirectory;
-import javax.imageio.stream.FileImageInputStream;
+import javax.imageio.stream.ImageInputStream;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.NotebookInfo;
 
 final class TiffSource implements AutoCloseable {
-    private final FileImageInputStream input;
+    private final ImageInputStream input;
     private final ImageReader reader;
 
     TiffSource(Path path, long offset) throws IOException {
-        input = new DirectoryInput(path, offset);
+        this(new DirectoryInput(path, offset));
+    }
+
+    TiffSource(ImageInputStream input) throws IOException {
+        this.input = input;
         reader = ImageIO.getImageReadersByFormatName("TIFF").next();
         try {
             if (!reader.getOriginatingProvider().canDecodeInput(input)) {

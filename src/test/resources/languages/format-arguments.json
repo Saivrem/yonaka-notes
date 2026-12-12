@@ -6,6 +6,7 @@
   "translations.rename": ["Custom English"],
   "translations.replace": ["Custom English"],
   "file.replace": ["chapter"],
+  "file.confirmDiscardPending": ["notes.tif"],
   "file.draftCleanupFailure": ["notes.tif", "disk full"],
   "file.positionFailure": ["notes.tif", "disk full"],
   "file.failure": ["open", "notes.tif", "disk full"],

@@ -79,7 +79,7 @@ final class ControlSteps {
     }
 
     void saveUsingToolbar() throws Exception {
-        editor.busy(() -> EditorComponents.button(EditorComponents.find(editor.root, PenToolbar.class), "Save").doClick(0));
+        editor.saving(() -> EditorComponents.button(EditorComponents.find(editor.root, PenToolbar.class), "Save").doClick(0));
     }
 
     void assertToolbarDimensions() throws Exception {

@@ -1,0 +1,143 @@
+package org.dustyroom.notes.fe;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import javax.swing.SwingUtilities;
+import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.utils.DocumentPaths;
+
+/** The EDT tracks pending publications. Only the writer accesses stalled writes. */
+@RequiredArgsConstructor
+final class NotebookSaves {
+    final ExecutorService writer = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().name("notebook-save").factory());
+    private final NotebookFiles files;
+    private final List<NotebookSave> pending = new ArrayList<>();
+    private final List<NotebookSave> stalled = new ArrayList<>();
+    private final Set<NotebookSave> failedWrites = new HashSet<>();
+
+    NotebookSave latest(Notebook owner) {
+        for (NotebookSave save : pending.reversed()) {
+            if (save.owner == owner && !failed(save.target)) {
+                return save;
+            }
+        }
+        return null;
+    }
+
+    Set<Path> paths() {
+        Set<Path> paths = new LinkedHashSet<>();
+        pending.forEach(save -> paths.add(save.target));
+        return Set.copyOf(paths);
+    }
+
+    CompletableFuture<Void> publication(Path path) {
+        for (NotebookSave save : pending.reversed()) {
+            if (save.target.equals(path)) {
+                return save.published;
+            }
+        }
+        return CompletableFuture.completedFuture(null);
+    }
+
+    void add(NotebookSave save) {
+        pending.add(save);
+        writer.execute(() -> write(save));
+        files.pendingChanged();
+    }
+
+    private void write(NotebookSave save) {
+        boolean blocked = stalled.stream()
+                                 .anyMatch(earlier -> DocumentPaths.mayShareDestination(earlier.target, save.target));
+        if (blocked) {
+            stalled.add(save);
+            return;
+        }
+        try {
+            List<String> warnings = files.writeDocument(save);
+            SwingUtilities.invokeLater(() -> files.whenDocumentIdle(() -> {
+                files.saved(save, warnings);
+                pending.remove(save);
+                files.release(save.snapshot);
+                save.published.complete(null);
+                files.pendingChanged();
+            }));
+        } catch (Exception failure) {
+            stalled.add(save);
+            failedWrites.add(save);
+            SwingUtilities.invokeLater(() -> {
+                save.failed = true;
+                files.saveFailed(save, failure);
+            });
+        }
+    }
+
+    boolean failed(Path path) {
+        return pending.stream()
+                      .anyMatch(save -> save.failed && save.target.equals(path));
+    }
+
+    boolean hasOwner(Notebook owner) {
+        return pending.stream()
+                      .anyMatch(save -> save.owner == owner);
+    }
+
+    boolean hasFailures() {
+        return pending.stream().anyMatch(save -> save.failed);
+    }
+
+    void retry(Path path) {
+        clearFailure(path);
+        writer.execute(() -> resume(path, false));
+    }
+
+    void discard(Path path) {
+        clearFailure(path);
+        writer.execute(() -> resume(path, true));
+    }
+
+    private void resume(Path path, boolean discard) {
+        List<NotebookSave> waiting = List.copyOf(stalled);
+        List<NotebookSave> abandoned = new ArrayList<>();
+        stalled.clear();
+        for (NotebookSave save : waiting) {
+            if (failedWrites.contains(save) && !save.target.equals(path)) {
+                stalled.add(save);
+                continue;
+            }
+            failedWrites.remove(save);
+            if (discard && DocumentPaths.sameDestination(path, save.target)) {
+                abandoned.add(save);
+            } else {
+                // Recheck in FIFO order. An uncertain alias can resume once its blocker is gone.
+                write(save);
+            }
+        }
+        if (!abandoned.isEmpty()) {
+            SwingUtilities.invokeLater(() -> {
+                pending.removeAll(abandoned);
+                for (NotebookSave save : abandoned) {
+                    save.published.cancel(false);
+                    files.releaseDiscarded(save);
+                }
+                files.pendingChanged();
+            });
+        }
+    }
+
+    private void clearFailure(Path path) {
+        for (NotebookSave save : pending) {
+            if (save.target.equals(path)) {
+                save.failed = false;
+            }
+        }
+    }
+}

@@ -12,7 +12,7 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.plugins.tiff.TIFFDirectory;
 import javax.imageio.plugins.tiff.TIFFField;
-import javax.imageio.stream.FileImageInputStream;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.FileImageOutputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.dustyroom.notes.be.models.StoredPage;
@@ -90,7 +90,7 @@ public final class JpegPaper {
             return null;
         }
         TIFFDirectory directory;
-        try (TiffSource source = new TiffSource(stored.getFile(), stored.getOffset())) {
+        try (TiffSource source = new TiffSource(stored.open(stored.getOffset()))) {
             directory = source.metadata();
         }
         TIFFField marker = directory.getTIFFField(TAG_SOFTWARE);
@@ -110,7 +110,7 @@ public final class JpegPaper {
             throw new IOException("Invalid JPEG paper tiles");
         }
         JpegPaper paper = new JpegPaper(width, height);
-        try (FileImageInputStream in = new FileImageInputStream(stored.getFile().toFile())) {
+        try (ImageInputStream in = stored.open(0)) {
             for (int i = 0; i < paper.tiles.length; i++) {
                 long start = offsets.getAsLong(i);
                 long size = sizes.getAsLong(i);

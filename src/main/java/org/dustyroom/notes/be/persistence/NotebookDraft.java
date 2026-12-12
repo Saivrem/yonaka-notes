@@ -6,17 +6,20 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import lombok.Getter;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.utils.DocumentPaths;
 
 public final class NotebookDraft implements AutoCloseable {
+    @Getter
     private final Path file;
     private final Path source;
     private FileChannel owner;
+    private volatile Notebook document;
 
     public NotebookDraft(Path directory) {
         file = directory.resolve("draft.tif");
@@ -26,7 +29,8 @@ public final class NotebookDraft implements AutoCloseable {
     public boolean reserved(Path target) throws IOException {
         Path path = target.toAbsolutePath().normalize();
         for (Path internal : new Path[]{file, source, file.resolveSibling("draft.lock")}) {
-            if (path.equals(internal) || Files.exists(path) && Files.exists(internal) && Files.isSameFile(path, internal)) {
+            if (DocumentPaths.readsDestination(internal, path)
+                    || Files.exists(path) && Files.exists(internal) && Files.isSameFile(path, internal)) {
                 return true;
             }
         }
@@ -65,9 +69,16 @@ public final class NotebookDraft implements AutoCloseable {
         }
         acquire();
         try {
-            // Inactive pages read lazily by TIFF offset. Keep their source stable across checkpoints.
-            Files.copy(file, source, StandardCopyOption.REPLACE_EXISTING);
-            return TiffReader.open(source);
+            Notebook restored = TiffReader.open(file);
+            try {
+                // Later checkpoints replace this same file while inactive pages still read lazily.
+                restored.pinSource();
+                document = restored;
+                return restored;
+            } catch (IOException | RuntimeException failure) {
+                restored.close();
+                throw failure;
+            }
         } catch (IOException | RuntimeException failure) {
             close();
             throw failure;
@@ -75,6 +86,21 @@ public final class NotebookDraft implements AutoCloseable {
     }
 
     public void write(Notebook notebook, BufferedImage activeInk) throws IOException {
+        write(notebook, notebook, activeInk);
+    }
+
+    public boolean owns(Notebook notebook) {
+        return notebook != null && document == notebook;
+    }
+
+    public void writeSnapshot(Notebook notebook, Notebook snapshot) throws IOException {
+        write(notebook, snapshot, null);
+    }
+
+    private void write(Notebook notebook, Notebook snapshot, BufferedImage activeInk) throws IOException {
+        if (document != null && !owns(notebook)) {
+            throw new IOException(I18n.text("draft.busy"));
+        }
         boolean firstWrite = owner == null;
         if (firstWrite) {
             acquire();
@@ -84,7 +110,8 @@ public final class NotebookDraft implements AutoCloseable {
             }
         }
         try {
-            TiffWriter.save(notebook, file, notebook.getId(), activeInk);
+            TiffWriter.save(snapshot, file, snapshot.getId(), activeInk);
+            document = notebook;
         } catch (IOException | RuntimeException failure) {
             if (firstWrite) {
                 close();
@@ -94,10 +121,15 @@ public final class NotebookDraft implements AutoCloseable {
     }
 
     public void discard() throws IOException {
-        if (owner != null) {
-            Files.deleteIfExists(file);
-            close();
+        discard(document);
+    }
+
+    public void discard(Notebook notebook) throws IOException {
+        if (!owns(notebook)) {
+            return;
         }
+        Files.deleteIfExists(file);
+        close();
     }
 
     @Override
@@ -108,6 +140,7 @@ public final class NotebookDraft implements AutoCloseable {
             } finally {
                 owner.close();
                 owner = null;
+                document = null;
             }
         }
     }

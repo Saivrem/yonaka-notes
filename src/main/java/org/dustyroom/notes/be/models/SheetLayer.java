@@ -9,6 +9,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.dustyroom.notes.be.io.TiffWriter;
+import org.dustyroom.notes.be.io.TiffGeneration;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 final class SheetLayer {
@@ -16,9 +17,9 @@ final class SheetLayer {
     @Setter(AccessLevel.PACKAGE)
     private BufferedImage image;
     @Getter(AccessLevel.PACKAGE)
-    @Setter(AccessLevel.PACKAGE)
     private StoredPage stored;
     private TemporaryLayer temporary;
+    private Object version = new Object();
     @Getter(AccessLevel.PACKAGE)
     private PaperEncoding encoding = new PaperEncoding();
 
@@ -29,14 +30,32 @@ final class SheetLayer {
         return stored.read(0);
     }
 
+    void setStored(StoredPage value) {
+        setStored(value, Runnable::run);
+    }
+
+    private void setStored(StoredPage value, Executor cleanup) {
+        if (value == stored) {
+            return;
+        }
+        if (value != null) {
+            value.retain();
+        }
+        if (stored != null) {
+            cleanup.execute(stored::release);
+        }
+        stored = value;
+    }
+
     void change(BufferedImage value) {
         image = value;
-        stored = null;
+        setStored(null);
+        version = new Object();
         encoding = new PaperEncoding();
     }
 
     void attachBackground(StoredPage value) {
-        stored = value;
+        setStored(value);
         encoding = new PaperEncoding();
     }
 
@@ -57,7 +76,9 @@ final class SheetLayer {
             long offset = TiffWriter.stageRaster(raster, path);
             release();
             temporary = new TemporaryLayer(path);
-            stored = new StoredPage(path, 0, offset);
+            try (TiffGeneration source = new TiffGeneration(path)) {
+                setStored(new StoredPage(source, 0, offset, temporary));
+            }
         } catch (IOException | RuntimeException failure) {
             Files.deleteIfExists(path);
             throw failure;
@@ -74,16 +95,23 @@ final class SheetLayer {
     }
 
     void snapshotTo(SheetLayer target, boolean mutable) {
-        target.stored = stored;
+        target.setStored(stored);
+        target.version = version;
         target.encoding = encoding;
         if (stored == null) {
             target.image = mutable && image != null ? RasterImages.copy(image) : image;
-        } else if (temporary != null && stored.getFile().equals(temporary.getPath())) {
-            target.temporary = temporary.retain();
         }
     }
 
-    void releaseOn(Executor executor) {
+    void acceptSavedLayer(SheetLayer saved, Executor cleanup) {
+        if (version == saved.version) {
+            setStored(saved.stored, cleanup);
+            encoding = saved.encoding;
+            releaseOn(cleanup);
+        }
+    }
+
+    private void releaseOn(Executor executor) {
         if (temporary != null) {
             executor.execute(temporary::release);
             temporary = null;
@@ -91,6 +119,11 @@ final class SheetLayer {
     }
 
     void release() {
+        setStored(null);
+        releaseTemporary();
+    }
+
+    void releaseTemporary() {
         if (temporary != null) {
             temporary.release();
             temporary = null;

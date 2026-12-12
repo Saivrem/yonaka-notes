@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.*;
 import org.dustyroom.notes.be.i18n.I18n;
@@ -20,15 +21,19 @@ final class HomeCards extends JPanel implements Scrollable {
     private final Map<Path, JButton> removeButtons = new HashMap<>();
     private boolean detailsFocused;
     private boolean tiles;
+    private Set<Path> pending = Set.of();
 
-    void display(List<RecentNotebook> entries, boolean grid, Consumer<RecentNotebook> open, Consumer<RecentNotebook> details,
+    void display(List<RecentNotebook> entries, Set<Path> pending, boolean grid,
+                 Consumer<RecentNotebook> open, Consumer<RecentNotebook> details,
                  Consumer<RecentNotebook> hide, Consumer<RecentNotebook> delete) {
         tiles = grid;
+        this.pending = pending;
         removeAll();
         detailButtons.clear();
         openButtons.clear();
         removeButtons.clear();
         for (RecentNotebook entry : entries) {
+            boolean saving = pending.contains(entry.getPath());
             JPanel card = new JPanel(new BorderLayout(8, 4));
             card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
@@ -69,6 +74,15 @@ final class HomeCards extends JPanel implements Scrollable {
                 summaryArea.add(lines, BorderLayout.NORTH);
                 copy.add(summaryArea);
             }
+            if (saving) {
+                JLabel state = UiText.label("home.savePending");
+                if (grid) {
+                    state.setHorizontalAlignment(SwingConstants.CENTER);
+                }
+                copy.add(state, BorderLayout.SOUTH);
+                UiText.bind(body, "accessible", target -> target.getAccessibleContext()
+                        .setAccessibleDescription(I18n.text("home.savePending")));
+            }
             body.add(copy);
             bind(body, true, () -> {
                 detailsFocused = false;
@@ -84,7 +98,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 details.accept(entry);
             });
             body.setEnabled(isEnabled());
-            info.setEnabled(isEnabled());
+            info.setEnabled(isEnabled() && !saving);
             openButtons.put(entry.getPath(), body);
             detailButtons.put(entry.getPath(), info);
             JButton remove = new JButton(new TrashIcon());
@@ -100,7 +114,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 menu.show(remove, 0, remove.getHeight());
                 MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{menu, menu.getSubElements()[0]});
             });
-            remove.setEnabled(isEnabled());
+            remove.setEnabled(isEnabled() && !saving);
             removeButtons.put(entry.getPath(), remove);
             JPanel actions = new JPanel(new BorderLayout(4, 0));
             actions.add(info);
@@ -132,8 +146,8 @@ final class HomeCards extends JPanel implements Scrollable {
         }
         super.setEnabled(enabled);
         openButtons.values().forEach(button -> button.setEnabled(enabled));
-        detailButtons.values().forEach(button -> button.setEnabled(enabled));
-        removeButtons.values().forEach(button -> button.setEnabled(enabled));
+        detailButtons.forEach((path, button) -> button.setEnabled(enabled && !pending.contains(path)));
+        removeButtons.forEach((path, button) -> button.setEnabled(enabled && !pending.contains(path)));
     }
 
     private static String escape(String text) {

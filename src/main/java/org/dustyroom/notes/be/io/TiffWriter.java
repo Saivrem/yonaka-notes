@@ -49,13 +49,30 @@ public final class TiffWriter {
     }
 
     public static List<TiffPage> save(Notebook notebook, Path destination, UUID id, BufferedImage activeInk) throws IOException {
+        return write(notebook, destination, id, activeInk, false);
+    }
+
+    public static void saveDocument(Notebook notebook, Path destination, UUID id) throws IOException {
+        notebook.pinSource();
+        write(notebook, destination, id, null, true);
+    }
+
+    private static List<TiffPage> write(Notebook notebook, Path destination, UUID id, BufferedImage activeInk,
+                                        boolean attach) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
             List<JpegPaper> papers = encode(notebook, staging, id, activeInk);
             TiffLayers.link(staging, papers);
             List<TiffPage> layout = TiffLayers.read(staging);
-            Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+            if (attach) {
+                try (TiffGeneration generation = TiffGeneration.published(target, staging)) {
+                    Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+                    notebook.savedTo(generation, layout);
+                }
+            } else {
+                Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+            }
             return layout;
         } finally {
             Files.deleteIfExists(staging);

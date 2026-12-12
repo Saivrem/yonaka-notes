@@ -1,5 +1,6 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Window;
 import java.nio.file.Path;
@@ -26,6 +27,7 @@ final class NotebookScreens extends JPanel {
     private final NotebookMenus menus;
     private final Consumer<String> fileError;
     private final Consumer<String> homeError;
+    private final JPanel screens = new JPanel(new CardLayout());
     private HomePanel home;
     private NotebookEditor editor;
     private LookAndFeel preparedLook;
@@ -34,13 +36,21 @@ final class NotebookScreens extends JPanel {
     NotebookScreens(JRootPane root, Appearance appearance, NotebookLibrary library, Supplier<Path> chooseOpen,
                    Supplier<Path> chooseSave, Consumer<String> error, Supplier<SaveDecision> confirm, Runnable quit,
                    Consumer<String> homeError) {
-        super(new CardLayout());
+        super(new BorderLayout());
         this.root = root;
         fileError = error;
         this.homeError = homeError;
         files = new NotebookFiles(page, appearance.profile, library, chooseOpen, chooseSave, this::showError, confirm,
                 attachTablet(quit));
         menus = new NotebookMenus(root, appearance, files);
+        add(screens, BorderLayout.CENTER);
+        add(new SaveFailures(files), BorderLayout.SOUTH);
+        files.addPropertyChangeListener("quitWaiting", event -> {
+            Window window = SwingUtilities.getWindowAncestor(root);
+            if (window != null) {
+                window.setVisible(!Boolean.TRUE.equals(event.getNewValue()));
+            }
+        });
         root.setContentPane(this);
         appearance.folderChanged = () -> {
             if (home != null) {
@@ -112,11 +122,11 @@ final class NotebookScreens extends JPanel {
         if (home == null) {
             home = new HomePanel(files, homeError);
             files.setHome(home);
-            add(home, "home");
+            screens.add(home, "home");
         }
         files.setOnHome(true);
-        CardLayout layout = (CardLayout) getLayout();
-        layout.show(this, "home");
+        CardLayout layout = (CardLayout) screens.getLayout();
+        layout.show(screens, "home");
         menus.showHome();
         home.enter(entries);
         present();
@@ -130,7 +140,7 @@ final class NotebookScreens extends JPanel {
     }
 
     void showEditor() {
-        if (editor != null && editor.getParent() == this && editor.isVisible()) {
+        if (editor != null && editor.getParent() == screens && editor.isVisible()) {
             return;
         }
         if (home != null) {
@@ -142,10 +152,10 @@ final class NotebookScreens extends JPanel {
             if (preparedLook != UIManager.getLookAndFeel()) {
                 SwingUtilities.updateComponentTreeUI(editor);
             }
-            add(editor, "editor");
+            screens.add(editor, "editor");
         }
-        CardLayout layout = (CardLayout) getLayout();
-        layout.show(this, "editor");
+        CardLayout layout = (CardLayout) screens.getLayout();
+        layout.show(screens, "editor");
         menus.showEditor(editor);
         present();
     }

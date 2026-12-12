@@ -22,6 +22,7 @@ import org.dustyroom.notes.be.models.NotebookPaper;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import javax.imageio.stream.FileImageInputStream;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.StoredPage;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffReader {
@@ -91,6 +92,12 @@ public final class TiffReader {
 
     public static BufferedImage read(Path path, int index, int previewSize) throws IOException {
         return readDirectory(path, TiffLayers.read(path).get(index).getInk(), previewSize).getImage();
+    }
+
+    public static TiffPreview readDirectory(StoredPage page, int size) throws IOException {
+        try (TiffSource source = new TiffSource(page.open(page.getOffset()))) {
+            return source.preview(size);
+        }
     }
 
     public static TiffPreview readDirectory(Path path, long offset, int size) throws IOException {

@@ -1,0 +1,8 @@
+case,layout,target,requested,sameWrite,mayWrite,sameRead
+First save through linked directory,directory-link,pages/new.tif,link/new.tif,true,true,true
+Link to an unpublished file,file-link,pages/new.tif,pages/current.tif,false,false,true
+Hard link still reads the old file after replacement,hard-link,pages/old.tif,pages/copy.tif,false,false,false
+Unpublished names on a case-insensitive directory,insensitive,pages/Book.tif,pages/book.tif,true,true,true
+Unpublished names on a case-sensitive directory,sensitive,pages/Book.tif,pages/book.tif,false,false,false
+Separate existing files on a case-sensitive directory,existing-sensitive,pages/Book.tif,pages/book.tif,false,false,false
+Unproven case aliases in an empty directory,empty,pages/Book.tif,pages/book.tif,false,true,true

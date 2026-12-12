@@ -19,7 +19,7 @@ Launch Yonaka Notes to see your **Home** library. If there is a recoverable draf
 To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 
 1. On **Home**, choose **New Notebook** and write on the blank page.
-2. Tap the toolbar’s **Save** button or choose **File → Save** (⌘S on macOS, Ctrl+S on Windows and Linux) and give your TIFF a name.
+2. Tap the toolbar’s **Save** button or choose **File → Save** (⌘S on macOS, Ctrl+S on Windows and Linux) and give your TIFF a name. You can keep writing or return to Home while it saves.
 3. Choose **Home** on the toolbar. Click the notebook’s cover to return to the page you last saved, or use the folder button to open another TIFF. Choose **Details** to see the page count, file location and size.
 
 <p align="center">

@@ -3,6 +3,7 @@ package org.dustyroom.notes.fe;
 import java.awt.Color;
 import java.nio.file.Path;
 import java.util.UUID;
+import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.editor.Edt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,6 +12,13 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookDraftTest extends FileWorkflowBase {
+    @Test
+    void failedFinalDraftCanBeRetriedBeforeExit() throws Exception {
+        drafts().launch();
+        drafts().failFinalDraft();
+        drafts().retryFinalDraft();
+    }
+
     @Test
     void checkpointQuitRestoreAndDiscardThroughEditor() throws Exception {
         FileSession editor = editor();
@@ -51,6 +59,46 @@ class NotebookDraftTest extends FileWorkflowBase {
         drafts().prepareTwoPages();
         drafts().launch();
         drafts().navigateWithoutCheckpoint();
+    }
+
+    @Test
+    void lateSaveCompletionKeepsNextNotebookRecoveryWithSameId() throws Exception {
+        drafts().prepareDraft("home/red-ink.tif");
+        drafts().replaceDraftAfterFirstSave("home/blue-ink.tif");
+        drafts().assertRecoveryInk("home/blue-ink.tif");
+    }
+
+    @Test
+    void occupiedRecoverySlotSurvivesAnotherNotebooksCheckpoint() throws Exception {
+        drafts().prepareDraft("home/red-ink.tif");
+        drafts().attemptCheckpointWhileFirstOwnsDraft("home/blue-ink.tif");
+        drafts().assertRecoveryInk("home/red-ink.tif");
+    }
+
+    @Test
+    void newestWaitingCheckpointRunsAfterInterveningWriterCommands() throws Exception {
+        drafts().queueCheckpointsAcrossDocumentSwitch("home/red-ink.tif", "home/blue-ink.tif");
+        drafts().assertRecoveryInk("home/blue-ink.tif");
+    }
+
+    @Test
+    void retryOfEarlierSaveKeepsTheSameNotebooksNewerCheckpoint() throws Exception {
+        drafts().prepareDraft("home/red-ink.tif");
+        drafts().retrySaveAfterPaperCheckpoint(Paper.GRID);
+        drafts().assertRecoveryPaper(Paper.GRID);
+    }
+
+    @Test
+    void writingInAnotherNotebookCancelsAWaitingReopen() throws Exception {
+        drafts().requestFirstNotebookWhileEditingSecond();
+        drafts().writeInSecondNotebookBeforeFirstPublication();
+        drafts().assertSecondNotebookStillAcceptsInput();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/drafts/reserved.csv", numLinesToSkip = 1)
+    void rejectsUnpublishedRecoveryPathThroughDirectoryAlias(String filename) throws Exception {
+        drafts().rejectUnpublishedReservedPath(filename);
     }
 
     @Test

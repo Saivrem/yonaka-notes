@@ -7,18 +7,26 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.support.notebook.RasterChecks;
+import org.dustyroom.notes.support.persistence.DestinationFiles;
+import org.junit.jupiter.api.Assertions;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,6 +37,9 @@ final class DraftSteps {
     private Path obstacle;
     private Path book;
     private RecentNotebooks index;
+    private CompletableFuture<Void> resumeWriter;
+    private CompletableFuture<Void> firstPublication;
+    private Notebook secondNotebook;
 
     void launch() throws Exception {
         editor.chooseDestination("saved.tif");
@@ -47,14 +58,19 @@ final class DraftSteps {
 
     void checkpointInk() throws Exception {
         editor.drawDot(3, 4);
-        FileSession.until("draft checkpoint", () -> Files.isRegularFile(draft()));
+        assertDraft(false);
+        minuteElapsed();
+        assertDraft(true);
+    }
+
+    private void minuteElapsed() throws Exception {
+        Edt.call(editor.files.checkpoints::checkpoint).get(10, TimeUnit.SECONDS);
     }
 
     void navigateWithoutCheckpoint() throws Exception {
         FileTime written = Files.getLastModifiedTime(draft());
         editor.busy(() -> editor.files.selectPage(1));
-        // Span the debounce interval. A submitted write atomically replaces this tiny fixture.
-        Thread.sleep(2000);
+        minuteElapsed();
         assertEquals(written, Files.getLastModifiedTime(draft()));
     }
 
@@ -73,6 +89,154 @@ final class DraftSteps {
              Notebook notebook = TiffReader.open(ROOT.copy(source, editor.path("source.tif")))) {
             storage.write(notebook, null);
         }
+    }
+
+    void replaceDraftAfterFirstSave(String secondFile) throws IOException {
+        try (NotebookDraft storage = new NotebookDraft(editor.directory);
+             Notebook first = storage.restore();
+             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")));
+             Notebook snapshot = second.snapshot()) {
+            second.setId(first.getId());
+            snapshot.setId(first.getId());
+            storage.discard(first);
+            storage.writeSnapshot(second, snapshot);
+            storage.discard(first);
+        }
+    }
+
+    void attemptCheckpointWhileFirstOwnsDraft(String secondFile) throws IOException {
+        try (NotebookDraft storage = new NotebookDraft(editor.directory);
+             Notebook first = storage.restore();
+             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")));
+             Notebook snapshot = second.snapshot()) {
+            assertTrue(storage.owns(first));
+            assertThrows(IOException.class, () -> storage.writeSnapshot(second, snapshot));
+        }
+    }
+
+    void assertRecoveryInk(String fixture) throws IOException {
+        try (NotebookDraft storage = new NotebookDraft(editor.directory);
+             Notebook recovered = storage.restore();
+             Notebook expected = TiffReader.open(ROOT.copy(fixture, editor.path("expected.tif")))) {
+            assertArrayEquals(RasterChecks.pixels(expected.getPage()), RasterChecks.pixels(recovered.getPage()));
+        }
+    }
+
+    void queueCheckpointsAcrossDocumentSwitch(String firstFile, String secondFile) throws Exception {
+        try (NotebookDraft storage = new NotebookDraft(editor.directory);
+             Notebook first = TiffReader.open(ROOT.copy(firstFile, editor.path("first.tif")));
+             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")))) {
+            Deque<Runnable> writer = new ArrayDeque<>();
+            AtomicReference<Notebook> current = new AtomicReference<>(first);
+            NotebookCheckpoints checkpoints = new NotebookCheckpoints(storage, writer::addLast, Runnable::run,
+                    current::get, () -> true, Assertions::fail);
+            Edt.run(() -> {
+                first.applyPaper(Paper.GRID);
+                checkpoints.changed();
+                checkpoints.checkpoint();
+                writer.addLast(() -> assertDraft(false));
+                current.set(second);
+                second.applyPaper(Paper.GRID);
+                checkpoints.changed();
+                checkpoints.checkpoint();
+            });
+            while (!writer.isEmpty()) {
+                writer.removeFirst().run();
+            }
+        }
+    }
+
+    void retrySaveAfterPaperCheckpoint(Paper paper) throws Exception {
+        try (NotebookDraft storage = new NotebookDraft(editor.directory);
+             Notebook document = storage.restore()) {
+            Deque<Runnable> writer = new ArrayDeque<>();
+            NotebookCheckpoints checkpoints = new NotebookCheckpoints(storage, writer::addLast, Runnable::run,
+                    () -> document, () -> true, Assertions::fail);
+            long originalSave = Edt.call(checkpoints::checkpointMark);
+            Edt.run(() -> {
+                document.applyPaper(paper);
+                checkpoints.changed();
+                checkpoints.checkpoint();
+            });
+            writer.removeFirst().run();
+            checkpoints.discardSaved(document, originalSave);
+        }
+    }
+
+    void assertRecoveryPaper(Paper expected) throws IOException {
+        try (NotebookDraft storage = new NotebookDraft(editor.directory);
+             Notebook recovered = storage.restore()) {
+            assertNotNull(recovered);
+            assertEquals(expected, recovered.paper(0));
+        }
+    }
+
+    void rejectUnpublishedReservedPath(String filename) throws IOException {
+        DestinationFiles paths = new DestinationFiles(editor.directory, "profile/" + filename, "alias/" + filename);
+        paths.prepare("directory-link");
+        try (NotebookDraft draft = new NotebookDraft(paths.getTarget().getParent())) {
+            assertTrue(Files.notExists(paths.getTarget()));
+            assertThrows(IOException.class, () -> draft.checkDocumentPath(paths.getRequested()));
+        }
+    }
+
+    void queueTwoPossibleDestinations(String first, String second) throws Exception {
+        editor.launch();
+        editor.drawDot(3, 4);
+        editor.chooseDestination(first);
+        editor.save();
+        editor.assertErrorContains(editor.destination.getFileName().toString());
+        int previousErrors = editor.errors;
+        editor.chooseDestination(second);
+        Edt.run(() -> editor.files.getItem(3).doClick(0));
+        editor.files.saves.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        assertEquals(previousErrors, Edt.call(() -> editor.errors));
+    }
+
+    void discardFirstDestination(String first) throws Exception {
+        Files.createDirectory(editor.destination.getParent());
+        Edt.run(() -> editor.files.discardFailedSave(editor.path(first)));
+        FileSession.until("The independent Save finished", () -> editor.files.getPendingPaths().isEmpty());
+        editor.assertSavedInk();
+    }
+
+    void requestFirstNotebookWhileEditingSecond() throws Exception {
+        launch();
+        editor.drawDot(3, 4);
+        resumeWriter = new CompletableFuture<>();
+        try {
+            Edt.run(() -> {
+                editor.files.saves.writer.execute(resumeWriter::join);
+                editor.files.requestSave();
+                firstPublication = editor.files.saves.publication(editor.destination);
+                editor.files.getItem(0).doClick(0);
+                secondNotebook = editor.page.getNotebook();
+                editor.files.open(editor.destination);
+            });
+            FileSession.until("Reopen is waiting for its file", () -> firstPublication.getNumberOfDependents() > 0);
+        } catch (Exception | Error failure) {
+            resumeWriter.complete(null);
+            throw failure;
+        }
+    }
+
+    void writeInSecondNotebookBeforeFirstPublication() throws Exception {
+        try {
+            editor.drawDot(3, 4);
+        } finally {
+            resumeWriter.complete(null);
+        }
+        firstPublication.get(10, TimeUnit.SECONDS);
+        // The writer publishes on the EDT and queues the continuation of the waiting Open.
+        FileSession.until("Save published", () -> editor.files.saves.paths().isEmpty());
+    }
+
+    void assertSecondNotebookStillAcceptsInput() throws Exception {
+        Edt.run(() -> {
+            assertTrue(editor.files.isEnabled(), "A late Open started replacing the edited notebook");
+            assertSame(secondNotebook, editor.page.getNotebook());
+        });
+        editor.assertInk(Color.BLACK.getRGB(), true);
     }
 
     void prepareTwoPages() throws Exception {
@@ -102,6 +266,24 @@ final class DraftSteps {
             assertEquals(expected, saved.getId());
             assertEquals(2, saved.pageCount());
             assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(17, 17));
+        }
+    }
+
+    void failFinalDraft() throws Exception {
+        editor.drawDot(3, 4);
+        Files.createDirectory(draft());
+        Edt.run(editor.files::requestQuit);
+        FileSession.until("Final draft offers a retry", () -> editor.files.isEnabled() && editor.error != null);
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void retryFinalDraft() throws Exception {
+        Files.delete(draft());
+        Edt.run(() -> editor.files.retrySave(draft()));
+        editor.awaitQuit();
+        try (Notebook saved = TiffReader.open(draft())) {
+            assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(6, 8));
         }
     }
 

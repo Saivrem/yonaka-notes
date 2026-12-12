@@ -37,15 +37,8 @@ class UnsavedNotebookTest extends FileWorkflowBase {
         FileSession editor = editor();
         editor.launchWithInk();
         editor.decision = SaveDecision.SAVE;
-        editor.chooseDestination("missing/failed.tif");
-        editor.busy(editor.files::requestQuit, true);
-        assertEquals(1L, editor.quit.getCount());
-        editor.assertInk(Color.BLACK.getRGB(), true);
-        assertNotNull(editor.error);
-
-        editor.chooseDestination("retry.tif");
-        editor.busy(editor.files::requestQuit, true);
-        editor.awaitQuit();
+        window().failSaveOnQuit();
+        window().retrySaveOnQuit();
         editor.assertSavedInk();
     }
 

@@ -239,25 +239,26 @@ final class SidebarSteps {
             book.append();
             BufferedImage source = ROOT.image("editor/sidebar/thin-line.png");
             book.getPage().setData(source.getRaster());
-            Edt.run(() -> canvas.showNotebook(book));
-            previews.paintThenAwait(3);
-            Edt.run(() -> checkThinLine(previewIcon(list, 2)));
             NotebookDocuments.save(book, editor.path("thin-lines.tif"), true);
         }
+        open("thin-lines.tif");
+        select(2);
+        previews.paintThenAwait(3);
+        Edt.run(() -> checkThinLine(previewIcon(list, 2)));
     }
 
     void assertUncachedThinLine() throws Exception {
-        try (Notebook reopened = TiffReader.open(editor.path("thin-lines.tif"))) {
-            assertNull(reopened.cachedPage(2));
-            Edt.run(() -> {
-                canvas.showNotebook(reopened);
-                previews.paint();
-                assertTrue(list.getLastVisibleIndex() >= 2);
-            });
-            previews.await(2);
-            Edt.run(() -> checkThinLine(previewIcon(list, 2)));
-            assertNull(reopened.cachedPage(2));
-        }
+        open("thin-lines.tif");
+        Edt.run(() -> {
+            assertNull(canvas.getNotebook().cachedPage(2));
+            previews.paint();
+            assertTrue(list.getLastVisibleIndex() >= 2);
+        });
+        previews.await(2);
+        Edt.run(() -> {
+            checkThinLine(previewIcon(list, 2));
+            assertNull(canvas.getNotebook().cachedPage(2));
+        });
     }
 
     void paper(Paper preset) throws Exception {

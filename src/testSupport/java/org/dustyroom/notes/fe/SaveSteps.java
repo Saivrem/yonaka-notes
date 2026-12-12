@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Point;
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
@@ -32,7 +34,7 @@ final class SaveSteps {
 
     void saveAndContinue(int x, int y, boolean releaseDuringSave) throws Exception {
         end = new Point(x, y);
-        editor.busy(() -> {
+        editor.saving(() -> {
             snapshot = RasterChecks.pixels(editor.page.page());
             editor.clickFile(2, "Save");
             assertTrue(editor.page.isEnabled());
@@ -72,6 +74,43 @@ final class SaveSteps {
         editor.save();
         assertSavedInk(laterInk);
         assertFalse(Edt.call(() -> editor.page.getNotebook().isModified()));
+    }
+
+    void saveTwoRevisionsAndQuit() throws Exception {
+        CompletableFuture<Void> startWriter = new CompletableFuture<>();
+        CompletableFuture<Void> firstOnDisk = new CompletableFuture<>();
+        CompletableFuture<Void> allowSecond = new CompletableFuture<>();
+        try {
+            Edt.run(() -> {
+                editor.files.saves.writer.execute(startWriter::join);
+                editor.page.endStroke(new Point(3, 4));
+                snapshot = RasterChecks.pixels(editor.page.page());
+                editor.files.requestSave();
+                editor.files.saves.writer.execute(() -> {
+                    firstOnDisk.complete(null);
+                    allowSecond.join();
+                });
+                Point later = new Point(8, 8);
+                editor.page.beginStroke(later, 1);
+                editor.page.endStroke(later);
+                laterInk = RasterChecks.pixels(editor.page.page());
+                assertFalse(Arrays.equals(snapshot, laterInk));
+                editor.files.requestSave();
+                assertTrue(editor.files.isEnabled());
+                editor.files.requestQuit();
+                assertFalse(editor.files.isEnabled());
+                assertEquals(0, editor.prompts);
+                assertEquals(1L, editor.quit.getCount());
+            });
+            startWriter.complete(null);
+            firstOnDisk.get(10, TimeUnit.SECONDS);
+            assertSavedInk(snapshot);
+        } finally {
+            startWriter.complete(null);
+            allowSecond.complete(null);
+        }
+        editor.awaitQuit();
+        assertSavedInk(laterInk);
     }
 
     private void assertSavedInk(int[] expected) throws Exception {

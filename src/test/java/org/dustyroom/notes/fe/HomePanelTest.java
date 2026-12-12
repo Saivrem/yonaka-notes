@@ -61,9 +61,6 @@ class HomePanelTest extends FileWorkflowBase {
         editor().decision = SaveDecision.SAVE;
         home.tryReturnHome();
         home.assertEditingUnsavedInk();
-        editor().chooseDestination("absent/file.tiff");
-        home.tryReturnHome();
-        home.awaitSaveError();
         editor().chooseDestination("notebook.tiff");
         home.tryReturnHome();
         home.assertSavedCard();
@@ -75,6 +72,19 @@ class HomePanelTest extends FileWorkflowBase {
         home.reopenCard();
         home.discardReopenedEdits();
         assertArrayEquals(saved, home.savedBytes());
+    }
+
+    @Test
+    void aPendingFirstSaveCanBeRetriedWhileAnotherNotebookIsBeingEdited() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithNotebook();
+        home.drawInNewNotebook();
+        home.saveToUnavailableFolderAndReturn();
+        home.awaitPendingCardWithRetry();
+        home.openPendingThenChooseExisting();
+        home.drawInExistingNotebook();
+        home.restoreFolderAndRetry();
+        home.assertExistingNotebookStillActive();
     }
 
     @Test

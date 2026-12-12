@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import javax.swing.AbstractButton;
 import javax.swing.JMenuItem;
@@ -55,7 +56,7 @@ final class HomeCardSteps {
             cards = new HomeCards();
             first = entry(UUID.randomUUID(), left);
             second = entry(sameId ? first.getId() : UUID.randomUUID(), right);
-            cards.display(List.of(first, second), grid, card -> opened = card, card -> inspected = card,
+            cards.display(List.of(first, second), Set.of(), grid, card -> opened = card, card -> inspected = card,
                     card -> hidden = card, card -> deleted = card);
             cards.setSize(450, 300);
             layout(cards);
@@ -105,7 +106,7 @@ final class HomeCardSteps {
         Edt.run(() -> {
             cards = new HomeCards();
             RecentNotebook entry = entry(UUID.randomUUID(), "hover");
-            cards.display(List.of(entry), true, ignored -> {}, ignored -> {}, ignored -> {}, ignored -> {});
+            cards.display(List.of(entry), Set.of(), true, ignored -> {}, ignored -> {}, ignored -> {}, ignored -> {});
             cards.setSize(150, 300);
             layout(cards);
             cover = button(cards, entry.getTitle());

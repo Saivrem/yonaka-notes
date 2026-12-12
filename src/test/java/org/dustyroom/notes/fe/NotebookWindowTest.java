@@ -95,6 +95,13 @@ class NotebookWindowTest extends FileWorkflowBase {
     }
 
     @Test
+    void queuedSavesPublishBothRevisionsBeforeQuit() throws Exception {
+        SaveSteps steps = saves();
+        steps.startWriting(3, 4);
+        steps.saveTwoRevisionsAndQuit();
+    }
+
+    @Test
     void unavailablePositionDatabaseStillAllowsSavingAndOpening() throws Exception {
         FileSession editor = editor();
         window().useUnavailablePositionStore();

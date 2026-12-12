@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.awt.image.MultiResolutionImage;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -78,6 +79,20 @@ final class WindowSteps {
         assertEquals(Paper.RULED, Edt.call(() -> editor.page.getNotebook().getDefaultPaper()));
         assertPage("persistence/user/page.tif");
         assertNull(editor.error);
+    }
+
+    void failSaveOnQuit() throws Exception {
+        editor.chooseDestination("missing/failed.tif");
+        Edt.run(editor.files::requestQuit);
+        FileSession.until("Failed write restored the editor", () -> editor.files.isEnabled() && editor.error != null);
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void retrySaveOnQuit() throws Exception {
+        Files.createDirectory(editor.destination.getParent());
+        Edt.run(() -> editor.files.retrySave(editor.destination));
+        editor.awaitQuit();
     }
 
     void cancelOpen() throws Exception {

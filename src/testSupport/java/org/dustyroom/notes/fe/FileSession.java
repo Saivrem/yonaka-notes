@@ -4,6 +4,9 @@ import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+import org.dustyroom.notes.be.i18n.I18n;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -11,6 +14,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JRootPane;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
@@ -28,6 +32,7 @@ class FileSession implements AutoCloseable {
     PageCanvas page;
     Path source;
     Path destination;
+    private final Set<Path> failedSaves = new HashSet<>();
     String error;
     int errors;
     int prompts;
@@ -60,6 +65,15 @@ class FileSession implements AutoCloseable {
         NotebookScreens screens = new NotebookScreens(root, appearance, library,
                 this::chooseOpen, this::chooseSave, this::reportError, this::confirm, quit::countDown, this::reportError);
         files = screens.getFiles();
+        files.addPropertyChangeListener("saveFailure", event -> {
+            Path path = (Path) event.getOldValue();
+            if (event.getNewValue() == null) {
+                failedSaves.remove(path);
+            } else {
+                failedSaves.add(path);
+                reportError(I18n.text("file.failure", I18n.text("op.save"), path.getFileName(), event.getNewValue()));
+            }
+        });
         return screens;
     }
 
@@ -117,15 +131,39 @@ class FileSession implements AutoCloseable {
     }
 
     void open() throws Exception {
-        busy(() -> clickFile(1, "Open…"));
+        int before = errors;
+        Notebook original = Edt.call(page::getNotebook);
+        Edt.run(() -> clickFile(1, "Open…"));
+        until("Open settled", () -> files.isEnabled() && (page.getNotebook() != original || errors > before));
     }
 
     void save() throws Exception {
-        busy(() -> clickFile(2, "Save"));
+        saving(() -> clickFile(2, "Save"));
     }
 
     void saveAs() throws Exception {
-        busy(() -> clickFile(3, "Save As…"));
+        saving(() -> clickFile(3, "Save As…"));
+    }
+
+    void saving(Runnable command) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        PropertyChangeListener listener = event -> {
+            String property = event.getPropertyName();
+            if (property.equals("documentOpened") || property.equals("documentSaved")
+                    || property.equals("saveFailure") && event.getNewValue() != null) {
+                done.countDown();
+            }
+        };
+        try {
+            Edt.run(() -> {
+                files.addPropertyChangeListener(listener);
+                command.run();
+                assertTrue(files.isEnabled(), "Editor remains available during TIFF writing");
+            });
+            assertTrue(done.await(10, TimeUnit.SECONDS), "Save did not settle");
+        } finally {
+            Edt.run(() -> files.removePropertyChangeListener(listener));
+        }
     }
 
     void busy(Runnable command) throws Exception {
@@ -217,6 +255,7 @@ class FileSession implements AutoCloseable {
                 return;
             }
             Edt.run(() -> {
+                Set.copyOf(failedSaves).forEach(files::discardFailedSave);
                 decision = SaveDecision.DISCARD;
                 files.requestQuit();
             });

@@ -10,8 +10,8 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 class RasterImagesTest extends TiffTestBase {
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/tiff/display.csv", numLinesToSkip = 1)
-    void displayCopyMatchesJava2D(String name, String fixture, int border, boolean premultiply) throws IOException {
-        BufferedImage source = displaySource(fixture, border, premultiply);
+    void displayCopyMatchesJava2D(String name, String fixture, int border, String layout) throws IOException {
+        BufferedImage source = displaySource(fixture, border, layout);
         BufferedImage expected = RasterChecks.renderDisplay(source);
 
         BufferedImage actual = RasterImages.displayCopy(source);

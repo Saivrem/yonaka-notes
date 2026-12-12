@@ -7,11 +7,41 @@ import org.dustyroom.notes.support.page.PageFixture;
 import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.dustyroom.notes.support.page.PaperHistoryTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import static org.dustyroom.notes.support.page.ImagePaperChecks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AdjustablePaperTest extends PaperHistoryTestBase {
+    @ParameterizedTest(name = "Missing {0} on the destination sheet")
+    @CsvFileSource(resources = "/pages/adjust/missing-layer.csv", numLinesToSkip = 1)
+    void failedSelectionKeepsEditsOnBothSheetsForRetry(String layer) throws Exception {
+        PageFixture pages = threeImagePages();
+        Notebook book = pages.getBook();
+        book.select(1);
+        pages.draw("dot");
+        book.select(0);
+        book.clearInk();
+
+        assertSelectionFailsWithoutLayer(pages, 1, layer);
+        assertVisibleLayers(pages, 0, "blank");
+        book.select(1);
+        assertVisibleLayers(pages, 1, "ink");
+        book.select(0);
+        assertVisibleLayers(pages, 0, "blank");
+    }
+
+    @Test
+    void interruptedSelectionKeepsTheActiveImageSheet() throws Exception {
+        PageFixture pages = threeImagePages();
+
+        assertInterruptedSelection(pages.getBook(), 1);
+        assertVisibleLayers(pages, 0, "ink");
+        pages.getBook().select(1);
+        assertVisibleLayers(pages, 1, "blank");
+    }
+
     @Test
     void cachesInkAndPaperOnlyForTheActiveSheetAcrossUndoAndRedo() throws Exception {
         PageFixture pages = threeImagePages();

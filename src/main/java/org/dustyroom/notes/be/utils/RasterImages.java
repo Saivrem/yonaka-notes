@@ -42,7 +42,12 @@ public final class RasterImages {
         BufferedImage display = new BufferedImage(source.getWidth(), source.getHeight(), type);
         if (source.getType() == BufferedImage.TYPE_CUSTOM) {
             if (isOpaqueRgb8(source)) {
-                display.getRaster().setRect(source.getRaster());
+                if (source.getSampleModel() instanceof ComponentSampleModel
+                        && Arrays.equals(source.getColorModel().getComponentSize(), new int[]{8, 8, 8})) {
+                    copyRgb(source.getRaster(), display.getRaster());
+                } else {
+                    display.getRaster().setRect(source.getRaster());
+                }
                 return display;
             }
             if (isStraightRgba8(source)) {
@@ -59,6 +64,22 @@ public final class RasterImages {
             graphics.dispose();
         }
         return display;
+    }
+
+    private static void copyRgb(Raster source, WritableRaster display) {
+        int width = source.getWidth();
+        byte[] rgb = new byte[width * 3];
+        int[] pixels = new int[width];
+        for (int y = 0; y < source.getHeight(); y++) {
+            source.getDataElements(0, y, width, 1, rgb);
+            for (int x = 0, offset = 0; x < width; x++, offset += 3) {
+                int red = rgb[offset] & 255;
+                int green = rgb[offset + 1] & 255;
+                int blue = rgb[offset + 2] & 255;
+                pixels[x] = red << 16 | green << 8 | blue;
+            }
+            display.setDataElements(0, y, width, 1, pixels);
+        }
     }
 
     private static void copyPremultiplied(Raster source, WritableRaster display) {

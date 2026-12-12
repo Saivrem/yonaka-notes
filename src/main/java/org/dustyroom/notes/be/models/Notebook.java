@@ -18,9 +18,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import lombok.Getter;
 import org.dustyroom.notes.be.i18n.I18n;
@@ -620,8 +622,36 @@ public final class Notebook implements AutoCloseable {
     }
 
     public void select(int index) throws IOException {
-        BufferedImage next = readPage(index);
-        activate(index, next, preparePaper(index));
+        StoredPage ink = storedPage(index);
+        if (index == current || cachedPage(index) != null || ink == null || paper(index) != Paper.IMAGE) {
+            activate(index, readPage(index), preparePaper(index));
+            return;
+        }
+
+        // Only the independent TIFF reader runs off the file worker. Join it even if paper preparation fails.
+        BufferedImage next;
+        BufferedImage background;
+        try (ExecutorService worker = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<BufferedImage> incoming = worker.submit(() -> ink.read(0));
+            background = preparePaper(index);
+            next = incoming.get();
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new IOException(I18n.text("file.interrupted"), failure);
+        } catch (ExecutionException failure) {
+            switch (failure.getCause()) {
+                case IOException io -> throw io;
+                case RuntimeException runtime -> throw runtime;
+                case Error error -> throw error;
+                default -> throw new IOException(failure.getCause());
+            }
+        }
+
+        // A completed future can return without waiting even if the caller was interrupted.
+        if (Thread.currentThread().isInterrupted()) {
+            throw new IOException(I18n.text("file.interrupted"));
+        }
+        activate(index, next, background);
     }
 
     private BufferedImage preparePaper(int index) throws IOException {

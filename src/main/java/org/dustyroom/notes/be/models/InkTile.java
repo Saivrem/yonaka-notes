@@ -1,13 +1,13 @@
 package org.dustyroom.notes.be.models;
 
 import java.awt.image.BufferedImage;
-import java.awt.image.DataBuffer;
 import java.awt.image.WritableRaster;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
 import static org.dustyroom.notes.be.models.InkEdit.TILE;
+import static org.dustyroom.notes.be.utils.RasterImages.pixelBytes;
 
 @Getter(AccessLevel.PACKAGE)
 final class InkTile {
@@ -43,10 +43,5 @@ final class InkTile {
 
     long bytes() {
         return pixelBytes(before) + pixelBytes(after);
-    }
-
-    private long pixelBytes(BufferedImage image) {
-        DataBuffer data = image.getRaster().getDataBuffer();
-        return (long) data.getSize() * data.getNumBanks() * DataBuffer.getDataTypeSize(data.getDataType()) / 8;
     }
 }

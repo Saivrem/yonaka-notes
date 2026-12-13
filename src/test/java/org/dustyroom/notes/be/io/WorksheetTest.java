@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.io;
 
 import java.awt.image.BufferedImage;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Path;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.support.notebook.RasterChecks;
@@ -27,6 +28,13 @@ class WorksheetTest extends TiffTestBase {
         Notebook reopened = saveAndReopen(book, workspace.resolve("practice.tif"), true);
         assertEquals("ワヲン", reopened.paperName(0));
         RasterChecks.assertPixels(original, reopened.readOriginal(0), sheet.getFilename());
+    }
+
+    @Test
+    void newExportKeepsAnOccupiedNameIntact() throws Exception {
+        Path target = resources.copy("tiff/first-page.png", workspace.resolve("lesson.png"));
+        assertThrows(FileAlreadyExistsException.class, () -> Worksheet.KANJI.export(target, Publication.CREATE));
+        resources.assertBytes("tiff/first-page.png", target);
     }
 
     @Test

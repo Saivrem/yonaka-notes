@@ -13,6 +13,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookDraftTest extends FileWorkflowBase {
     @Test
+    void checkpointKeepsInkRestoredByUndoBeforePublication() throws Exception {
+        drafts().launch();
+        saves().openForSaving("home/red-ink.tif");
+        saves().checkpointWhileClearIsPending();
+    }
+
+    @Test
+    void quittingImmediatelyAfterDiscardingAFailedFirstSavePreservesRecoveryInk() throws Exception {
+        drafts().launch();
+        saves().failFirstSave();
+        drafts().assertDraft(false);
+        drafts().discardFailedSaveAndQuitImmediately();
+        drafts().launch();
+        editor().assertInk(Color.BLACK.getRGB(), false);
+    }
+
+    @Test
     void failedFinalDraftCanBeRetriedBeforeExit() throws Exception {
         drafts().launch();
         drafts().failFinalDraft();
@@ -95,10 +112,10 @@ class NotebookDraftTest extends FileWorkflowBase {
         drafts().assertSecondNotebookStillAcceptsInput();
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{0} through {1}")
     @CsvFileSource(resources = "/editor/drafts/reserved.csv", numLinesToSkip = 1)
-    void rejectsUnpublishedRecoveryPathThroughDirectoryAlias(String filename) throws Exception {
-        drafts().rejectUnpublishedReservedPath(filename);
+    void rejectsUnpublishedRecoveryPathThroughDirectoryAlias(String filename, String layout, String alias) throws Exception {
+        drafts().rejectUnpublishedReservedPath(filename, layout, alias);
     }
 
     @Test

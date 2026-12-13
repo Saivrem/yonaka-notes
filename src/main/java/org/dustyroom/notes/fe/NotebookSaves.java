@@ -20,13 +20,14 @@ final class NotebookSaves {
     final ExecutorService writer = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("notebook-save").factory());
     private final NotebookFiles files;
+    final long inkBudget;
     private final List<NotebookSave> pending = new ArrayList<>();
     private final List<NotebookSave> stalled = new ArrayList<>();
     private final Set<NotebookSave> failedWrites = new HashSet<>();
 
     NotebookSave latest(Notebook owner) {
         for (NotebookSave save : pending.reversed()) {
-            if (save.owner == owner && !failed(save.target)) {
+            if (save.owner == owner && !save.published.isCancelled() && !failed(save.target)) {
                 return save;
             }
         }
@@ -46,6 +47,14 @@ final class NotebookSaves {
             }
         }
         return CompletableFuture.completedFuture(null);
+    }
+
+    boolean fits(long inkBytes) {
+        long available = inkBudget;
+        for (NotebookSave save : pending) {
+            available -= save.inkBytes;
+        }
+        return inkBytes <= available;
     }
 
     void add(NotebookSave save) {
@@ -95,16 +104,27 @@ final class NotebookSaves {
     }
 
     void retry(Path path) {
-        clearFailure(path);
-        writer.execute(() -> resume(path, false));
+        resolve(path, false);
     }
 
     void discard(Path path) {
-        clearFailure(path);
-        writer.execute(() -> resume(path, true));
+        resolve(path, true);
     }
 
-    private void resume(Path path, boolean discard) {
+    private void resolve(Path path, boolean discard) {
+        for (NotebookSave save : pending) {
+            if (save.target.equals(path)) {
+                save.failed = false;
+                if (discard) {
+                    // Quit still drains the writer, but must no longer rely on this publication.
+                    save.published.cancel(false);
+                }
+            }
+        }
+        writer.execute(() -> resume(path));
+    }
+
+    private void resume(Path path) {
         List<NotebookSave> waiting = List.copyOf(stalled);
         List<NotebookSave> abandoned = new ArrayList<>();
         stalled.clear();
@@ -114,7 +134,7 @@ final class NotebookSaves {
                 continue;
             }
             failedWrites.remove(save);
-            if (discard && DocumentPaths.sameDestination(path, save.target)) {
+            if (save.published.isCancelled()) {
                 abandoned.add(save);
             } else {
                 // Recheck in FIFO order. An uncertain alias can resume once its blocker is gone.
@@ -125,19 +145,10 @@ final class NotebookSaves {
             SwingUtilities.invokeLater(() -> {
                 pending.removeAll(abandoned);
                 for (NotebookSave save : abandoned) {
-                    save.published.cancel(false);
                     files.releaseDiscarded(save);
                 }
                 files.pendingChanged();
             });
-        }
-    }
-
-    private void clearFailure(Path path) {
-        for (NotebookSave save : pending) {
-            if (save.target.equals(path)) {
-                save.failed = false;
-            }
         }
     }
 }

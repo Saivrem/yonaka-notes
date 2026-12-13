@@ -95,10 +95,33 @@ class NotebookWindowTest extends FileWorkflowBase {
     }
 
     @Test
-    void queuedSavesPublishBothRevisionsBeforeQuit() throws Exception {
+    void oversizedPageCanBeSavedFromASmallerPage() throws Exception {
+        editor().launchWithOneSnapshotBudget();
+        saves().saveOversizedPage();
+        saves().retryFromSmallerPage();
+    }
+
+    @Test
+    void failedSaveCountsAgainstTheBudgetUntilDiscarded() throws Exception {
+        editor().launchWithOneSnapshotBudget();
+        saves().failFirstSave();
+        saves().tryAnotherNameWhileFailedSnapshotIsHeld();
+        editor().save();
+        editor().assertSavedInk();
+    }
+
+    @Test
+    void fullSaveQueueKeepsLaterInkAndAllowsRetryAfterPublication() throws Exception {
+        editor().launchWithOneSnapshotBudget();
+        saves().quitWithAnEditBeyondTheBudget();
+        saves().saveLaterInk();
+    }
+
+    @Test
+    void repeatedSaveReusesThePendingSnapshotAndPublishesEachRevisionOnceInOrder() throws Exception {
         SaveSteps steps = saves();
         steps.startWriting(3, 4);
-        steps.saveTwoRevisionsAndQuit();
+        steps.repeatSaveThenEditAndSaveBeforeQuit();
     }
 
     @Test

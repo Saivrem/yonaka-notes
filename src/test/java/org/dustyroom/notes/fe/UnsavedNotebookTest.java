@@ -8,6 +8,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UnsavedNotebookTest extends FileWorkflowBase {
     @Test
+    void undoWhileSavingPromptsOnQuitAndPreservesRestoredInk() throws Exception {
+        editor().launch();
+        saves().openForSaving("home/red-ink.tif");
+        saves().undoPendingClearAndSaveOnQuit();
+    }
+
+    @Test
     void cancelledActionsKeepInkAndDiscardCreatesACleanNotebook() throws Exception {
         FileSession editor = editor();
         editor.launchWithInk();

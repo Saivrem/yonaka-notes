@@ -25,6 +25,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffDetails;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookCover;
+import org.dustyroom.notes.be.utils.DocumentPaths;
 
 public final class RecentNotebooks {
     // Positive timestamps mark opened notebooks, zero marks folder discoveries.
@@ -66,7 +67,7 @@ public final class RecentNotebooks {
     }
 
     public BufferedImage remember(Path path, UUID id, boolean opened) throws IOException {
-        Path file = path.toAbsolutePath().normalize();
+        Path file = DocumentPaths.destination(path);
         BufferedImage cover = thumbnail(file, TiffReader.details(file));
         try {
             getRepository().remember(file, id, png(cover), opened);

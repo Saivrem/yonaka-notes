@@ -6,6 +6,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -19,6 +20,7 @@ final class NotebookCheckpoints {
     private final Executor writer;
     private final Executor cleanup;
     private final Supplier<Notebook> current;
+    private final Predicate<Notebook> needsSave;
     private final BooleanSupplier canCapture;
     private final Consumer<Throwable> onFailure;
     private final Timer timer = new Timer(INTERVAL, event -> checkpoint());
@@ -33,11 +35,12 @@ final class NotebookCheckpoints {
     private Notebook writing;
 
     NotebookCheckpoints(NotebookDraft draft, Executor writer, Executor cleanup, Supplier<Notebook> current,
-                        BooleanSupplier canCapture, Consumer<Throwable> onFailure) {
+                        Predicate<Notebook> needsSave, BooleanSupplier canCapture, Consumer<Throwable> onFailure) {
         this.draft = draft;
         this.writer = writer;
         this.cleanup = cleanup;
         this.current = current;
+        this.needsSave = needsSave;
         this.canCapture = canCapture;
         this.onFailure = onFailure;
         timer.setRepeats(false);
@@ -78,7 +81,7 @@ final class NotebookCheckpoints {
             return CompletableFuture.completedFuture(null);
         }
         changedDocument = null;
-        if (!document.isModified() && !owns(document)) {
+        if (!needsSave.test(document) && !owns(document)) {
             return CompletableFuture.completedFuture(null);
         }
 

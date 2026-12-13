@@ -21,6 +21,13 @@ public final class DestinationFiles {
         switch (layout) {
             case "empty" -> { }
             case "directory-link" -> link(requested.getParent(), directory, true);
+            case "parent-link" -> {
+                Path child = Files.createDirectory(directory.resolve("child"));
+                link(requested.getParent().getParent(), child, true);
+                Assumptions.assumeTrue(Files.isSameFile(directory, requested.getParent()),
+                        "The filesystem collapses .. before following directory links");
+            }
+            case "parent" -> Files.createDirectory(requested.getParent().getParent());
             case "file-link" -> link(requested, target, true);
             case "hard-link" -> link(requested, Files.createFile(target), false);
             case "insensitive", "sensitive", "existing-sensitive" -> {

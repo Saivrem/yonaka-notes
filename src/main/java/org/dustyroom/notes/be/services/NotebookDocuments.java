@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.dustyroom.notes.be.io.Publication;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
@@ -47,9 +48,13 @@ public final class NotebookDocuments {
         }
     }
 
+    public static void save(Notebook notebook, Path target, Publication publication) throws IOException {
+        TiffWriter.saveDocument(notebook, target, notebook.getId(), publication);
+    }
+
     public static void save(Notebook notebook, Path target, boolean saveAs) throws IOException {
         UUID id = saveAs ? UUID.randomUUID() : notebook.getId();
-        TiffWriter.saveDocument(notebook, target, id);
+        TiffWriter.saveDocument(notebook, target, id, Publication.REPLACE);
         if (saveAs) {
             notebook.setId(id);
         }

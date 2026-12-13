@@ -6,20 +6,22 @@ import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
-import org.dustyroom.notes.be.i18n.I18n;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JMenuItem;
 import javax.swing.JRootPane;
 import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.models.Notebook;
-import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
+import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.be.services.NotebookFactory;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
+import org.junit.jupiter.api.function.Executable;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,6 +49,21 @@ class FileSession implements AutoCloseable {
         Edt.run(() -> install(null));
     }
 
+    void launchWithOneSnapshotBudget() throws Exception {
+        Edt.run(() -> {
+            Appearance appearance = base.createAppearance();
+            NotebookLibrary library = new NotebookLibrary(appearance.profile.recent(), appearance.profile.getPreferences());
+            Notebook notebook = NotebookFactory.createBlank();
+            long onePage = (long) notebook.getPage().getWidth() * notebook.getPage().getHeight() * Integer.BYTES;
+            page = new PageCanvas(notebook);
+            root = new JRootPane();
+            root.setContentPane(page);
+            files = new NotebookFiles(page, appearance.profile, library, this::chooseOpen, this::chooseSave,
+                    this::reportError, this::confirm, quit::countDown, onePage);
+            trackFailures();
+        });
+    }
+
     void install(RecentNotebooks history) {
         Appearance appearance = base.createAppearance();
         RecentNotebooks recent = history == null ? appearance.profile.recent() : history;
@@ -65,6 +82,11 @@ class FileSession implements AutoCloseable {
         NotebookScreens screens = new NotebookScreens(root, appearance, library,
                 this::chooseOpen, this::chooseSave, this::reportError, this::confirm, quit::countDown, this::reportError);
         files = screens.getFiles();
+        trackFailures();
+        return screens;
+    }
+
+    private void trackFailures() {
         files.addPropertyChangeListener("saveFailure", event -> {
             Path path = (Path) event.getOldValue();
             if (event.getNewValue() == null) {
@@ -74,7 +96,6 @@ class FileSession implements AutoCloseable {
                 reportError(I18n.text("file.failure", I18n.text("op.save"), path.getFileName(), event.getNewValue()));
             }
         });
-        return screens;
     }
 
     void start(NotebookScreens screens, StartupFiles requests) {
@@ -139,6 +160,21 @@ class FileSession implements AutoCloseable {
 
     void awaitSaves() throws Exception {
         until("All saves published", () -> files.getPendingPaths().isEmpty());
+    }
+
+    CompletableFuture<Void> pauseWriter() {
+        CompletableFuture<Void> resume = new CompletableFuture<>();
+        files.saves.writer.execute(resume::join);
+        return resume;
+    }
+
+    void withWriterPaused(Executable command) throws Exception {
+        CompletableFuture<Void> resume = pauseWriter();
+        try {
+            Edt.run(command);
+        } finally {
+            resume.complete(null);
+        }
     }
 
     void save() throws Exception {

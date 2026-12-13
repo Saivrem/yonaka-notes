@@ -43,15 +43,15 @@ public final class TiffWriter {
     }
 
     public static void save(Notebook notebook, Path destination) throws IOException {
-        write(notebook, destination, notebook.getId(), false);
+        write(notebook, destination, notebook.getId(), false, Publication.REPLACE);
     }
 
-    public static void saveDocument(Notebook notebook, Path destination, UUID id) throws IOException {
+    public static void saveDocument(Notebook notebook, Path destination, UUID id, Publication publication) throws IOException {
         notebook.pinSource();
-        write(notebook, destination, id, true);
+        write(notebook, destination, id, true, publication);
     }
 
-    private static void write(Notebook notebook, Path destination, UUID id, boolean attach) throws IOException {
+    private static void write(Notebook notebook, Path destination, UUID id, boolean attach, Publication publication) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
@@ -59,7 +59,7 @@ public final class TiffWriter {
             TiffLayers.link(staging, papers);
             List<TiffPage> layout = TiffLayers.read(staging);
             try (TiffGeneration generation = attach ? TiffGeneration.published(target, staging) : null) {
-                Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+                publication.publish(staging, target);
                 if (generation != null) {
                     notebook.savedTo(generation, layout);
                 }

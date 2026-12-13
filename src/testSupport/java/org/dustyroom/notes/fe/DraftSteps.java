@@ -132,7 +132,7 @@ final class DraftSteps {
             Deque<Runnable> writer = new ArrayDeque<>();
             AtomicReference<Notebook> current = new AtomicReference<>(first);
             NotebookCheckpoints checkpoints = new NotebookCheckpoints(storage, writer::addLast, Runnable::run,
-                    current::get, () -> true, Assertions::fail);
+                    current::get, Notebook::isModified, () -> true, Assertions::fail);
             Edt.run(() -> {
                 first.applyPaper(Paper.GRID);
                 checkpoints.changed();
@@ -154,7 +154,7 @@ final class DraftSteps {
              Notebook document = storage.restore()) {
             Deque<Runnable> writer = new ArrayDeque<>();
             NotebookCheckpoints checkpoints = new NotebookCheckpoints(storage, writer::addLast, Runnable::run,
-                    () -> document, () -> true, Assertions::fail);
+                    () -> document, Notebook::isModified, () -> true, Assertions::fail);
             long originalSave = Edt.call(checkpoints::checkpointMark);
             Edt.run(() -> {
                 document.applyPaper(paper);
@@ -174,9 +174,9 @@ final class DraftSteps {
         }
     }
 
-    void rejectUnpublishedReservedPath(String filename) throws IOException {
-        DestinationFiles paths = new DestinationFiles(editor.directory, "profile/" + filename, "alias/" + filename);
-        paths.prepare("directory-link");
+    void rejectUnpublishedReservedPath(String filename, String layout, String alias) throws IOException {
+        DestinationFiles paths = new DestinationFiles(editor.directory, "profile/" + filename, alias + "/" + filename);
+        paths.prepare(layout);
         try (NotebookDraft draft = new NotebookDraft(paths.getTarget().getParent())) {
             assertTrue(Files.notExists(paths.getTarget()));
             assertThrows(IOException.class, () -> draft.checkDocumentPath(paths.getRequested()));
@@ -250,6 +250,16 @@ final class DraftSteps {
             assertEquals(2, saved.pageCount());
             assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(17, 17));
         }
+    }
+
+    void discardFailedSaveAndQuitImmediately() throws Exception {
+        editor.withWriterPaused(() -> {
+            editor.files.discardFailedSave(editor.destination);
+            editor.files.requestQuit();
+        });
+        editor.awaitQuit();
+        assertTrue(Files.notExists(editor.destination));
+        assertDraft(true);
     }
 
     void failFinalDraft() throws Exception {

@@ -26,7 +26,7 @@ public final class NotebookDraft implements AutoCloseable {
     }
 
     public boolean reserved(Path target) throws IOException {
-        Path path = target.toAbsolutePath().normalize();
+        Path path = DocumentPaths.destination(target);
         for (Path internal : new Path[]{file, legacySource, file.resolveSibling("draft.lock")}) {
             if (DocumentPaths.readsDestination(internal, path)
                     || Files.exists(path) && Files.exists(internal) && Files.isSameFile(path, internal)) {

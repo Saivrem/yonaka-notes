@@ -20,6 +20,11 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RasterImages {
+    public static long pixelBytes(BufferedImage image) {
+        DataBuffer data = image.getRaster().getDataBuffer();
+        return (long) data.getSize() * data.getNumBanks() * DataBuffer.getDataTypeSize(data.getDataType()) / 8;
+    }
+
     public static BufferedImage copy(BufferedImage source) {
         return new BufferedImage(source.getColorModel(), source.copyData(null), source.isAlphaPremultiplied(), null);
     }

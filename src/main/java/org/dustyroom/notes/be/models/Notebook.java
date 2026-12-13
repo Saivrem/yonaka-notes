@@ -753,7 +753,10 @@ public final class Notebook implements AutoCloseable {
     }
 
     public boolean matchesSnapshot(Notebook snapshot) {
-        if (gesture != null || documentRevision != snapshot.documentRevision || sheets.size() != snapshot.sheets.size()) {
+        if (gesture != null && !gesture.isEmpty()) {
+            return false;
+        }
+        if (documentRevision != snapshot.documentRevision || sheets.size() != snapshot.sheets.size()) {
             return false;
         }
         for (int index = 0; index < sheets.size(); index++) {

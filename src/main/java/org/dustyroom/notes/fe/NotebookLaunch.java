@@ -9,6 +9,7 @@ import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.services.NotebookDocuments;
+import org.dustyroom.notes.be.utils.DocumentPaths;
 
 /** Starts reading the initial document or library while Swing creates the window. */
 final class NotebookLaunch {
@@ -31,6 +32,7 @@ final class NotebookLaunch {
 
             path = requests.pollFirst();
             if (path != null) {
+                path = DocumentPaths.destination(path);
                 return NotebookDocuments.open(path, draft, papers, library.getStore());
             }
 

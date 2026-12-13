@@ -17,6 +17,21 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DocumentPaths {
+    /** Resolve dot segments through the filesystem, preserving the final entry for atomic replacement. */
+    public static Path destination(Path path) throws IOException {
+        Path file = path.toAbsolutePath();
+        Path parent = file.getParent();
+        if (parent == null || parent.equals(parent.normalize())) {
+            return file;
+        }
+        try {
+            return parent.toRealPath().resolve(file.getFileName());
+        } catch (NoSuchFileException missing) {
+            // A missing directory may be created before a retry. Keep the exact path chosen.
+            return file;
+        }
+    }
+
     /** Atomic replacement changes a directory entry. Other links to its old inode survive. */
     public static boolean sameDestination(Path first, Path second) {
         return sameEntry(first, second, false);

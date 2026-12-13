@@ -14,6 +14,8 @@ Choose **Settings → Notebooks** to select the folder used by the first **Save*
 
 Choose the toolbar’s **Save** button or **File → Save** to write all pages in order to a layered TIFF. A new notebook prompts for a filename. **File → Save As…** saves to a different file and makes it the destination for subsequent saves.
 
+Repeated saves of the same revision on the same page share a pending write. Notes limits the ink copies held by pending saves to one quarter of the maximum Java heap. If the queue is full, your edits stay in the editor. Let a write finish or resolve a failed save, then choose **Save** again. If one page alone exceeds the limit, switch to a smaller page in the same notebook and save again. Notes still writes every page. If another notebook is saving to the name you chose, wait for it to finish or choose a different name.
+
 While you edit, Notes updates a single recovery draft beside the settings database about once a minute. You can change pages and use editor commands while the draft is being written. Changing the current page alone leaves the draft untouched. Quitting with an unnamed notebook writes its final draft. After recovery, the notebook opens as an unnamed document so you can choose where to save it. **Home**, **New** and **Open** let you save, discard or cancel. Saving the TIFF or discarding the notebook removes its draft.
 
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling the file picker keeps the notebook open. When you confirm a save and quit, the window hides while Notes finishes writing. A write failure brings the window back with the destination and a retry action.

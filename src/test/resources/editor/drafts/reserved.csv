@@ -1,4 +1,5 @@
-filename
-draft.tif
-draft-source.tif
-draft.lock
+filename,layout,alias
+draft.tif,directory-link,alias
+draft-source.tif,directory-link,alias
+draft.lock,directory-link,alias
+draft.tif,parent-link,alias/..

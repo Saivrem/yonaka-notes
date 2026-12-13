@@ -1,0 +1,3 @@
+scenario,redo
+Undo an extra stroke after the checkpoint,false
+Redo the saved stroke after a blank checkpoint,true

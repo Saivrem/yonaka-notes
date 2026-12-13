@@ -88,6 +88,31 @@ class HomePanelTest extends FileWorkflowBase {
     }
 
     @Test
+    void homeProtectsBothNamesOfASavingNotebookUntilPublication() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithLinkTo("notebook.tiff");
+        home.assertSavingNotebookAndLinkProtected();
+        home.assertLinkedNotebookAvailableAfterSave();
+    }
+
+    @Test
+    void savingDetailsRechecksALinkRedirectedAfterLoadingHome() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithLinkTo("other.tiff");
+        home.redirectLinkWhileEditingDetails();
+        home.assertPendingTitlePreserved();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/files/failed-destinations.csv", numLinesToSkip = 1)
+    void homeKeepsSeparateCardsForNamesDifferingOnlyInCase(String label, String first, String second) throws Exception {
+        HomePanelSteps home = home();
+        home.launch();
+        home.showSeparateEntries(first, second);
+        home.assertBothCardsLockedDuringInspection(first, second);
+    }
+
+    @Test
     void detailsButtonsAlignAcrossWrappedTitlesAndUseTheirOwnNotebook() throws Exception {
         cards().showCards("short", "wrapped", true, true);
         cards().assertAlignedDetails();

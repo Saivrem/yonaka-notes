@@ -112,6 +112,8 @@
     "file.title": "Notebook file",
     "file.destinationBusy": "A save to %1$s is already pending. Wait for it to finish or choose another name.",
     "file.saveQueueFull": "The save queue is full. Your changes are still in the editor. Wait for a save to finish or resolve a failed save, then try saving again.",
+    "file.saveMemory": "Not enough memory to save. Your edits are still in memory. Free some memory and try again.",
+    "file.changed": "The file has changed on disk. To keep both versions, move the existing file before retrying.",
     "file.savePageTooLarge": "The ink on this page exceeds the save memory limit. Your changes are still in the editor. If possible, select a smaller page and try saving again.",
     "file.replace": "Replace %1$s?",
     "file.images": "Images",

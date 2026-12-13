@@ -3,8 +3,9 @@ package org.dustyroom.notes.fe;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -27,22 +28,22 @@ final class NotebookSaves {
 
     NotebookSave latest(Notebook owner) {
         for (NotebookSave save : pending.reversed()) {
-            if (save.owner == owner && !save.published.isCancelled() && !failed(save.target)) {
+            if (save.owner == owner && !save.published.isCancelled() && !failed(save.path())) {
                 return save;
             }
         }
         return null;
     }
 
-    Set<Path> paths() {
-        Set<Path> paths = new LinkedHashSet<>();
-        pending.forEach(save -> paths.add(save.target));
-        return Set.copyOf(paths);
+    List<Path> paths() {
+        Map<String, Path> paths = new LinkedHashMap<>();
+        pending.forEach(save -> paths.put(save.path().toString(), save.path()));
+        return List.copyOf(paths.values());
     }
 
     CompletableFuture<Void> publication(Path path) {
         for (NotebookSave save : pending.reversed()) {
-            if (save.target.equals(path)) {
+            if (save.targets(path)) {
                 return save.published;
             }
         }
@@ -64,14 +65,16 @@ final class NotebookSaves {
     }
 
     private void write(NotebookSave save) {
-        boolean blocked = stalled.stream()
-                                 .anyMatch(earlier -> DocumentPaths.mayShareDestination(earlier.target, save.target));
-        if (blocked) {
-            stalled.add(save);
-            return;
-        }
         try {
+            boolean blocked = stalled.stream()
+                                     .anyMatch(earlier -> DocumentPaths.mayShareDestination(earlier.path(), save.path()));
+            if (blocked) {
+                stalled.add(save);
+                return;
+            }
+
             List<String> warnings = files.writeDocument(save);
+            save.written = true;
             SwingUtilities.invokeLater(() -> files.whenDocumentIdle(() -> {
                 files.saved(save, warnings);
                 pending.remove(save);
@@ -79,7 +82,7 @@ final class NotebookSaves {
                 save.published.complete(null);
                 files.pendingChanged();
             }));
-        } catch (Exception failure) {
+        } catch (Exception | OutOfMemoryError failure) {
             stalled.add(save);
             failedWrites.add(save);
             SwingUtilities.invokeLater(() -> {

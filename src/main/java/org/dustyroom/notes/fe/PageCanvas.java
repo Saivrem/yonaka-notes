@@ -328,9 +328,11 @@ final class PageCanvas extends JComponent {
         }
         // Commit the part already on paper and keep tracking the same pen contact.
         notebook.finishGesture();
-        Notebook snapshot = notebook.snapshot();
-        notebook.beginGesture();
-        return snapshot;
+        try {
+            return notebook.snapshot();
+        } finally {
+            notebook.beginGesture();
+        }
     }
 
     void finishStroke() {

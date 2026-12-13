@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 
@@ -85,7 +86,37 @@ final class NotebookCheckpoints {
             return CompletableFuture.completedFuture(null);
         }
 
-        Notebook snapshot = document.snapshot();
+        return enqueue(document).exceptionally(failure -> {
+            SwingUtilities.invokeLater(() -> {
+                if (current.get() == document) {
+                    onFailure.accept(cause(failure));
+                    changed();
+                }
+            });
+            return null;
+        });
+    }
+
+    CompletableFuture<Void> flush(Notebook document) {
+        stop();
+        return enqueue(document);
+    }
+
+    static Throwable cause(Throwable failure) {
+        Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
+        if (cause instanceof OutOfMemoryError) {
+            return new IOException(I18n.text("file.saveMemory"), cause);
+        }
+        return cause;
+    }
+
+    private CompletableFuture<Void> enqueue(Notebook document) {
+        Notebook snapshot;
+        try {
+            snapshot = document.snapshot();
+        } catch (RuntimeException | OutOfMemoryError failure) {
+            return CompletableFuture.failedFuture(failure);
+        }
         long ticket;
         synchronized (this) {
             releasePending();
@@ -96,12 +127,10 @@ final class NotebookCheckpoints {
         // A replacement goes behind intervening explicit Saves. An obsolete ticket retains no image.
         try {
             return CompletableFuture.runAsync(() -> writePending(ticket), writer);
-        } catch (RuntimeException failure) {
+        } catch (RuntimeException | OutOfMemoryError failure) {
             synchronized (this) {
                 releasePending();
             }
-            onFailure.accept(failure);
-            changed();
             return CompletableFuture.failedFuture(failure);
         }
     }
@@ -128,48 +157,15 @@ final class NotebookCheckpoints {
             pendingDocument = null;
             pendingSnapshot = null;
         }
-        try {
-            writeSnapshot(document, snapshot, ticket);
-        } catch (IOException | RuntimeException failure) {
-            SwingUtilities.invokeLater(() -> {
-                if (current.get() == document) {
-                    onFailure.accept(failure);
-                    changed();
-                }
-            });
+        try (snapshot) {
+            draft.writeSnapshot(document, snapshot);
+            published = ticket;
+        } catch (IOException failure) {
+            throw new CompletionException(failure);
         } finally {
             synchronized (this) {
                 writing = null;
             }
-        }
-    }
-
-    private void writeSnapshot(Notebook document, Notebook snapshot, long ticket) throws IOException {
-        try (snapshot) {
-            draft.writeSnapshot(document, snapshot);
-            published = ticket;
-        }
-    }
-
-    CompletableFuture<Void> flush(Notebook document) {
-        stop();
-        Notebook snapshot = document.snapshot();
-        long ticket;
-        synchronized (this) {
-            releasePending();
-            ticket = sequence;
-        }
-        try {
-            return CompletableFuture.runAsync(() -> {
-                try {
-                    writeSnapshot(document, snapshot, ticket);
-                } catch (IOException failure) {
-                    throw new CompletionException(failure);
-                }
-            }, writer);
-        } catch (RuntimeException failure) {
-            snapshot.close();
-            return CompletableFuture.failedFuture(failure);
         }
     }
 

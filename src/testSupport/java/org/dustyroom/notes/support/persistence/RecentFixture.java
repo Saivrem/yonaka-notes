@@ -8,8 +8,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.utils.SqliteUtils;
 
 import static org.dustyroom.notes.support.FixtureFiles.PERSISTENCE;
@@ -21,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class RecentFixture {
     private final Path directory;
     private final Path database;
+    private List<String> caseVariants;
 
     RecentFixture(NotebookProfile profile) {
         directory = profile.getDirectory();
@@ -29,6 +32,27 @@ public final class RecentFixture {
 
     public Path install(String filename) throws IOException {
         return ROOT.copy("home/" + filename, directory.resolve(filename));
+    }
+
+    public Path installCaseVariants() throws IOException {
+        ROOT.copy("home/red-ink.tif", directory.resolve("Book.tif"));
+        Path opened = directory.resolve("book.tif");
+        boolean sensitive = Files.notExists(opened);
+        if (sensitive) {
+            ROOT.copy("home/blue-ink.tif", opened);
+        }
+        caseVariants = PERSISTENCE.jsonListMap("home/case-paths.json", String.class)
+                                  .get(sensitive ? "sensitive" : "insensitive");
+        return opened;
+    }
+
+    public void assertCaseVariants(List<RecentNotebook> entries) {
+        List<String> names = entries.stream()
+                                    .map(RecentNotebook::getPath)
+                                    .map(Path::getFileName)
+                                    .map(Path::toString)
+                                    .toList();
+        assertEquals(caseVariants, names);
     }
 
     public void assertDatabaseMissing() {

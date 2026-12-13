@@ -43,29 +43,31 @@ public final class TiffWriter {
     }
 
     public static void save(Notebook notebook, Path destination) throws IOException {
-        write(notebook, destination, notebook.getId(), false, Publication.REPLACE);
+        write(notebook, destination, notebook.getId(), null);
     }
 
-    public static void saveDocument(Notebook notebook, Path destination, UUID id, Publication publication) throws IOException {
+    public static void saveDocument(Notebook notebook, UUID id, Publication publication) throws IOException {
         notebook.pinSource();
-        write(notebook, destination, id, true, publication);
+        write(notebook, publication.getPath(), id, publication);
     }
 
-    private static void write(Notebook notebook, Path destination, UUID id, boolean attach, Publication publication) throws IOException {
+    private static void write(Notebook notebook, Path destination, UUID id, Publication publication) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
             List<JpegPaper> papers = encode(notebook, staging, id);
             TiffLayers.link(staging, papers);
             List<TiffPage> layout = TiffLayers.read(staging);
-            try (TiffGeneration generation = attach ? TiffGeneration.published(target, staging) : null) {
-                publication.publish(staging, target);
-                if (generation != null) {
-                    notebook.savedTo(generation, layout);
-                }
+            if (publication == null) {
+                Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+                return;
+            }
+            try (TiffGeneration generation = TiffGeneration.published(target, staging)) {
+                publication.publish(staging);
+                notebook.savedTo(generation, layout);
             }
         } finally {
-            Files.deleteIfExists(staging);
+            Publication.cleanup(staging);
         }
     }
 

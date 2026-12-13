@@ -9,7 +9,7 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.StoredPage;
 import org.dustyroom.notes.be.utils.RasterImages;
 
-final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
+final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> implements AutoCloseable {
     private final PageSidebar sidebar;
     private final StoredPage source;
     private final StoredPage background;
@@ -17,6 +17,7 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
     private final BufferedImage paperImage;
     private final Paper paper;
     private final int density;
+    private boolean closed;
     @Getter
     private final int index;
     @Getter
@@ -45,18 +46,31 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
     }
 
     @Override
-    protected PageThumbnail doInBackground() throws IOException {
+    protected synchronized PageThumbnail doInBackground() throws IOException {
+        if (closed) {
+            return null;
+        }
         try {
             BufferedImage renderedPaper = background == null ? paperImage : background.read(0);
             BufferedImage renderedInk = ink == null ? source.read(0) : ink;
             return new PageThumbnail(renderedInk, renderedPaper, paper, density);
         } finally {
-            if (source != null) {
-                source.release();
-            }
-            if (background != null) {
-                background.release();
-            }
+            close();
+        }
+    }
+
+    /** Off the EDT, release a queued preview or wait for its decoder to finish using the TIFF. */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (source != null) {
+            source.release();
+        }
+        if (background != null) {
+            background.release();
         }
     }
 

@@ -44,7 +44,7 @@ public final class DocumentPaths {
     /** Reading follows a final symbolic link, including a link to a not-yet-published file. */
     public static boolean readsDestination(Path target, Path requested) {
         Path reader = requested.toAbsolutePath();
-        Set<Path> visited = new HashSet<>();
+        Set<String> visited = new HashSet<>();
         try {
             while (true) {
                 if (mayShareDestination(target, reader)) {
@@ -54,7 +54,7 @@ public final class DocumentPaths {
                     break;
                 }
                 Path link = reader.getParent().toRealPath().resolve(reader.getFileName());
-                if (!visited.add(link)) {
+                if (!visited.add(link.toString())) {
                     break;
                 }
                 reader = link.resolveSibling(Files.readSymbolicLink(link));

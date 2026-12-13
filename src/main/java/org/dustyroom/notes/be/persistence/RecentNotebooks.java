@@ -12,12 +12,11 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
@@ -129,12 +128,12 @@ public final class RecentNotebooks {
     }
 
     public List<RecentNotebook> entries(Path folder) throws IOException {
-        Set<Path> known = new HashSet<>();
+        Map<String, List<Path>> known = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         List<RecentNotebook> recent = readEntries(folder, known);
         if (Files.notExists(folder)) {
             return recent;
         }
-        recent.forEach(entry -> known.add(entry.getPath()));
+        recent.forEach(entry -> indexPath(known, entry.getPath()));
         NotebookDraft draft = new NotebookDraft(database.getPath().getParent());
         List<RecentNotebook> result = new ArrayList<>(recent);
         try (Stream<Path> children = Files.list(folder)) {
@@ -144,7 +143,7 @@ public final class RecentNotebooks {
                     .toList();
             for (Path path : candidates) {
                 String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-                if (known.contains(path) || name.startsWith(".yonaka-") || !(name.endsWith(".tif") || name.endsWith(".tiff"))) {
+                if (name.startsWith(".yonaka-") || !(name.endsWith(".tif") || name.endsWith(".tiff")) || indexed(known, path)) {
                     continue;
                 }
                 FileStamp stamp;
@@ -180,11 +179,26 @@ public final class RecentNotebooks {
         return List.copyOf(result);
     }
 
-    public List<RecentNotebook> entries() throws IOException {
-        return readEntries(null, new HashSet<>());
+    private static void indexPath(Map<String, List<Path>> known, Path path) {
+        known.computeIfAbsent(path.toString(), ignored -> new ArrayList<>()).add(path);
     }
 
-    private List<RecentNotebook> readEntries(Path folder, Set<Path> hidden) throws IOException {
+    private static boolean indexed(Map<String, List<Path>> known, Path path) {
+        // Case folding finds candidates only. A Windows directory can hold both Book.tif and book.tif.
+        String name = path.toString();
+        for (Path candidate : known.getOrDefault(name, List.of())) {
+            if (name.equals(candidate.toString()) || DocumentPaths.sameDestination(candidate, path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public List<RecentNotebook> entries() throws IOException {
+        return readEntries(null, new TreeMap<>(String.CASE_INSENSITIVE_ORDER));
+    }
+
+    private List<RecentNotebook> readEntries(Path folder, Map<String, List<Path>> hidden) throws IOException {
         if (!Files.exists(database.getPath())) {
             return List.of();
         }
@@ -205,7 +219,7 @@ public final class RecentNotebooks {
         return List.copyOf(entries);
     }
 
-    private void addIndexed(List<RecentNotebook> entries, IndexedNotebook row, Path folder, Set<Path> hidden)
+    private void addIndexed(List<RecentNotebook> entries, IndexedNotebook row, Path folder, Map<String, List<Path>> hidden)
             throws SQLException, IOException {
         while (row != null) {
             Path path = row.getPath();
@@ -233,7 +247,7 @@ public final class RecentNotebooks {
                     }
                     indexedId = fileId;
                 } else if (row.getOpened() == HIDDEN) {
-                    hidden.add(path);
+                    indexPath(hidden, path);
                     return;
                 } else {
                     cover = ImageIO.read(new ByteArrayInputStream(row.getCover()));

@@ -16,14 +16,15 @@ import org.dustyroom.notes.fe.i18n.UiText;
 final class HomeCards extends JPanel implements Scrollable {
     private static final int WIDTH = 190;
     private static final int GAP = 10;
-    private final Map<Path, JButton> detailButtons = new HashMap<>();
-    private final Map<Path, JButton> openButtons = new HashMap<>();
-    private final Map<Path, JButton> removeButtons = new HashMap<>();
+    private final Map<String, JButton> detailButtons = new HashMap<>();
+    private final Map<String, JButton> openButtons = new HashMap<>();
+    private final Map<String, JButton> removeButtons = new HashMap<>();
     private boolean detailsFocused;
     private boolean tiles;
-    private Set<Path> pending = Set.of();
+    private boolean editable = true;
+    private Set<String> pending = Set.of();
 
-    void display(List<RecentNotebook> entries, Set<Path> pending, boolean grid,
+    void display(List<RecentNotebook> entries, Set<String> pending, boolean grid,
                  Consumer<RecentNotebook> open, Consumer<RecentNotebook> details,
                  Consumer<RecentNotebook> hide, Consumer<RecentNotebook> delete) {
         tiles = grid;
@@ -33,7 +34,8 @@ final class HomeCards extends JPanel implements Scrollable {
         openButtons.clear();
         removeButtons.clear();
         for (RecentNotebook entry : entries) {
-            boolean saving = pending.contains(entry.getPath());
+            String path = entry.getPath().toString();
+            boolean saving = pending.contains(path);
             JPanel card = new JPanel(new BorderLayout(8, 4));
             card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
@@ -97,10 +99,8 @@ final class HomeCards extends JPanel implements Scrollable {
                 detailsFocused = true;
                 details.accept(entry);
             });
-            body.setEnabled(isEnabled());
-            info.setEnabled(isEnabled() && !saving);
-            openButtons.put(entry.getPath(), body);
-            detailButtons.put(entry.getPath(), info);
+            openButtons.put(path, body);
+            detailButtons.put(path, info);
             JButton remove = new JButton(new TrashIcon());
             remove.setMargin(new Insets(0, 3, 0, 3));
             UiText.tooltip(remove, "home.remove");
@@ -114,8 +114,7 @@ final class HomeCards extends JPanel implements Scrollable {
                 menu.show(remove, 0, remove.getHeight());
                 MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{menu, menu.getSubElements()[0]});
             });
-            remove.setEnabled(isEnabled() && !saving);
-            removeButtons.put(entry.getPath(), remove);
+            removeButtons.put(path, remove);
             JPanel actions = new JPanel(new BorderLayout(4, 0));
             actions.add(info);
             actions.add(remove, BorderLayout.LINE_END);
@@ -129,12 +128,13 @@ final class HomeCards extends JPanel implements Scrollable {
             }
             add(card);
         }
+        updateButtons();
         revalidate();
         repaint();
     }
 
     void restoreFocus(Path path) {
-        JButton button = (detailsFocused ? detailButtons : openButtons).get(path);
+        JButton button = (detailsFocused ? detailButtons : openButtons).get(path.toString());
         if (button != null) {
             button.requestFocusInWindow();
         }
@@ -145,9 +145,21 @@ final class HomeCards extends JPanel implements Scrollable {
             return;
         }
         super.setEnabled(enabled);
-        openButtons.values().forEach(button -> button.setEnabled(enabled));
-        detailButtons.forEach((path, button) -> button.setEnabled(enabled && !pending.contains(path)));
-        removeButtons.forEach((path, button) -> button.setEnabled(enabled && !pending.contains(path)));
+        updateButtons();
+    }
+
+    void setEditable(boolean editable) {
+        if (this.editable != editable) {
+            this.editable = editable;
+            updateButtons();
+        }
+    }
+
+    private void updateButtons() {
+        boolean canEdit = isEnabled() && editable;
+        openButtons.values().forEach(button -> button.setEnabled(isEnabled()));
+        detailButtons.forEach((path, button) -> button.setEnabled(canEdit && !pending.contains(path)));
+        removeButtons.forEach((path, button) -> button.setEnabled(canEdit && !pending.contains(path)));
     }
 
     private static String escape(String text) {

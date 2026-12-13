@@ -4,6 +4,7 @@ import java.awt.Point;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
@@ -11,8 +12,10 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.SheetSize;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
 import org.dustyroom.notes.support.notebook.RasterChecks;
+import org.dustyroom.notes.support.persistence.DestinationFiles;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,9 +28,13 @@ final class SaveSteps {
     private int publications;
 
     void openForSaving(String fixture) throws Exception {
-        editor.chooseDestination("notebook.tif");
+        openForSaving(fixture, "notebook.tif");
+    }
+
+    private void openForSaving(String fixture, String filename) throws Exception {
+        editor.chooseDestination(filename);
         ROOT.copy(fixture, editor.destination);
-        editor.chooseSource("notebook.tif");
+        editor.chooseSource(filename);
         editor.open();
         assertNull(editor.error);
     }
@@ -165,6 +172,43 @@ final class SaveSteps {
         awaitFailure();
     }
 
+    void failReplacementAfterMovingFolder(String fixture) throws Exception {
+        editor.launch();
+        Files.createDirectory(editor.path("books"));
+        openForSaving(fixture, "books/notebook.tif");
+        editor.drawDot(3, 4);
+        snapshot = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+        Files.move(editor.destination.getParent(), editor.path("moved"));
+        editor.save();
+        awaitFailure();
+    }
+
+    void retryAfterReplacement(String fixture) throws Exception {
+        Files.createDirectory(editor.destination.getParent());
+        ROOT.copy(fixture, editor.destination);
+        retryOccupiedDestination();
+        editor.assertErrorContains(I18n.text("file.changed"));
+        assertOccupiedFileUnchanged(fixture);
+        Edt.run(() -> assertArrayEquals(snapshot, RasterChecks.pixels(editor.page.page())));
+    }
+
+    void retryAfterRestoringOriginal() throws Exception {
+        Files.move(editor.path("moved"), editor.destination.getParent());
+        retryAndCheckSnapshot();
+    }
+
+    void retryAfterMovingConflictingFile(String fixture) throws Exception {
+        Path other = Files.move(editor.destination, editor.path("other.tif"));
+        retryAndCheckSnapshot();
+        ROOT.assertBytes(fixture, other);
+    }
+
+    private void retryAndCheckSnapshot() throws Exception {
+        Edt.run(() -> editor.files.retrySave(editor.destination));
+        editor.awaitSaves();
+        assertSavedInk(snapshot);
+    }
+
     private void awaitFailure() throws Exception {
         FileSession.until("Save failed", () -> editor.files.saves.failed(editor.destination));
         editor.assertErrorContains(editor.destination.getFileName().toString());
@@ -251,6 +295,43 @@ final class SaveSteps {
         Edt.run(() -> editor.files.getItem(3).doClick(0));
         editor.files.saves.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
         assertEquals(previousErrors, Edt.call(() -> editor.errors));
+        assertSeparatePublications(editor.path(first), editor.destination);
+    }
+
+    private void assertSeparatePublications(Path first, Path second) throws Exception {
+        Edt.run(() -> {
+            NotebookSaves saves = editor.files.saves;
+            List<String> pending = editor.files.getPendingPaths()
+                                               .stream()
+                                               .map(Path::toString)
+                                               .toList();
+            assertEquals(List.of(first.toString(), second.toString()), pending);
+            assertNotSame(saves.publication(first), saves.publication(second));
+            assertFalse(saves.publication(first).isDone());
+            assertFalse(saves.publication(second).isDone());
+        });
+    }
+
+    void failBothDestinations(String first, String second) throws Exception {
+        DestinationFiles paths = new DestinationFiles(editor.directory, first, second);
+        paths.prepare("existing-sensitive");
+        editor.launchWithInk();
+        editor.chooseDestination(first);
+        editor.save();
+        awaitFailure();
+        editor.chooseDestination(second);
+        editor.saveAs();
+        awaitFailure();
+        assertSeparatePublications(paths.getTarget(), paths.getRequested());
+        Edt.run(() -> {
+            SaveFailures failures = EditorComponents.find(editor.root, SaveFailures.class);
+            assertEquals(2, failures.getComponentCount());
+            editor.files.discardFailedSave(paths.getTarget());
+            assertEquals(1, failures.getComponentCount());
+            String remaining = EditorComponents.button(failures, I18n.text("file.retrySave"))
+                                               .getAccessibleContext().getAccessibleDescription();
+            assertEquals(paths.getRequested().toString(), remaining);
+        });
     }
 
     void discardFirstDestination(String first) throws Exception {

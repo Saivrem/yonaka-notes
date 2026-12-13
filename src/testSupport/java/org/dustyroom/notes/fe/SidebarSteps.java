@@ -5,10 +5,12 @@ import java.awt.Color;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -25,6 +27,7 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.PrintResolution;
 import org.dustyroom.notes.be.models.SheetSize;
+import org.dustyroom.notes.be.models.StoredPage;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.be.services.NotebookFactory;
 import org.dustyroom.notes.support.editor.EditorComponents;
@@ -44,6 +47,7 @@ final class SidebarSteps {
     private JLabel position;
     private PageCanvas canvas;
     private NotebookFiles files;
+    private PageSidebar sidebar;
     private JRootPane root;
     private SidebarPreviews previews;
 
@@ -54,7 +58,7 @@ final class SidebarSteps {
             previews = new SidebarPreviews(root);
             canvas = editor.page;
             files = editor.files;
-            PageSidebar sidebar = EditorComponents.find(root, PageSidebar.class);
+            sidebar = EditorComponents.find(root, PageSidebar.class);
             list = EditorComponents.find(sidebar, JList.class);
             JPanel actions = (JPanel) EditorComponents.find(sidebar, JScrollPane.class).getViewport().getView();
             append = EditorComponents.find(actions, JButton.class);
@@ -134,6 +138,40 @@ final class SidebarSteps {
             assertPreview(list, 1, false, true);
             return previews.icon(0);
         });
+    }
+
+    private ThumbnailLoader queuedFirstPreview() throws Exception {
+        return Edt.call(() -> {
+            assertPage(2, 2);
+            assertNull(canvas.getNotebook().cachedPage(0));
+            return sidebar.preparePreview(0);
+        });
+    }
+
+    void quitBeforeThumbnailStarts() throws Exception {
+        StoredPage first = Edt.call(() -> canvas.getNotebook().storedPage(0));
+        try (ThumbnailLoader queued = queuedFirstPreview()) {
+            Edt.run(files::requestQuit);
+            editor.awaitQuit();
+            assertThrows(IOException.class, () -> first.read(0), "Quit must release the pinned TIFF");
+
+            queued.execute();
+            assertNull(queued.get(10, TimeUnit.SECONDS), "A retired preview must skip decoding");
+        }
+    }
+
+    void resumePreviewsAfterFailedQuit() throws Exception {
+        editor.chooseDestination("missing/failed.tif");
+        editor.saveAs();
+        editor.assertErrorContains("failed.tif");
+        try (ThumbnailLoader queued = queuedFirstPreview()) {
+            Edt.run(files::requestQuit);
+            assertEquals(1L, editor.quit.getCount());
+            assertTrue(Edt.call(files::isEnabled));
+            readyFirstThumbnail();
+            queued.execute();
+            queued.get(10, TimeUnit.SECONDS);
+        }
     }
 
     void assertFirstThumbnailReused(Icon expected) throws Exception {

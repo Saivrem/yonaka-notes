@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
@@ -16,13 +17,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.AbstractButton;
 import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
+import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
 import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.dustyroom.notes.support.persistence.DestinationFiles;
@@ -262,6 +266,87 @@ final class DraftSteps {
         assertDraft(true);
     }
 
+    private int[] leaveAfterReturningToPendingSave(boolean redo, Runnable leave) throws Exception {
+        editor.drawDot(3, 4);
+        int[] expected = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+        editor.withWriterPaused(() -> {
+            editor.files.requestSave();
+            if (redo) {
+                editor.page.undo.actionPerformed(null);
+            } else {
+                editor.drawDot(8, 8);
+            }
+            assertFalse(Arrays.equals(expected, RasterChecks.pixels(editor.page.page())));
+            assertFalse(editor.files.checkpoints.checkpoint().isDone());
+
+            if (redo) {
+                editor.page.redo.actionPerformed(null);
+            } else {
+                editor.page.undo.actionPerformed(null);
+            }
+            assertArrayEquals(expected, RasterChecks.pixels(editor.page.page()));
+            leave.run();
+        });
+        assertEquals(0, editor.prompts);
+        return expected;
+    }
+
+    void quitAfterReturningToPendingSave(boolean redo) throws Exception {
+        int[] expected = leaveAfterReturningToPendingSave(redo, editor.files::requestQuit);
+        editor.awaitQuit();
+        try (Notebook saved = TiffReader.open(editor.destination)) {
+            assertArrayEquals(expected, RasterChecks.pixels(saved.getPage()));
+        }
+        assertDraft(false);
+    }
+
+    void leaveBeforeSaveFails() throws Exception {
+        editor.chooseDestination("missing/failed.tif");
+        leaveAfterReturningToPendingSave(false, () -> editor.clickFile(0, "New Notebook"));
+        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        assertTrue(Edt.call(() -> editor.files.saves.failed(editor.destination)));
+        editor.assertInk(0, false);
+    }
+
+    void retryPreviousNotebookSave() throws Exception {
+        Files.createDirectory(editor.destination.getParent());
+        Edt.run(() -> editor.files.retrySave(editor.destination));
+        editor.awaitSaves();
+    }
+
+    void quitWithFailedSave() throws Exception {
+        Edt.run(editor.files::requestQuit);
+        FileSession.until("Failed Save restored the editor after recovery", editor.files::isEnabled);
+        assertEquals(1L, editor.quit.getCount());
+        assertDraft(true);
+    }
+
+    void discardWhileRetryingDraft() throws Exception {
+        Files.delete(draft());
+        editor.drawDot(8, 8);
+        editor.decision = SaveDecision.DISCARD;
+        editor.withWriterPaused(() -> {
+            editor.files.retrySave(draft());
+            editor.clickFile(0, "New Notebook");
+        });
+        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        FileSession.until("New notebook ready after discarding recovery", editor.files::isEnabled);
+        editor.assertInk(0, false);
+        assertDraft(false);
+    }
+
+    void quitDuringRetryWithBlockedDraft() throws Exception {
+        editor.drawDot(8, 8);
+        int failures = editor.errors;
+        editor.withWriterPaused(() -> {
+            editor.files.retrySave(draft());
+            editor.files.requestQuit();
+        });
+        FileSession.until("Final draft failed again", () -> editor.files.isEnabled() && editor.errors > failures);
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
     void failFinalDraft() throws Exception {
         editor.drawDot(3, 4);
         Files.createDirectory(draft());
@@ -269,6 +354,37 @@ final class DraftSteps {
         FileSession.until("Final draft offers a retry", () -> editor.files.isEnabled() && editor.error != null);
         assertEquals(1L, editor.quit.getCount());
         editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void retryWhileAppendingPage() throws Exception {
+        Files.delete(draft());
+        editor.busy(() -> {
+            editor.files.appendPage();
+            AbstractButton retry = failureButton("file.retrySave");
+            assertFalse(retry.isEnabled());
+            assertFalse(failureButton("file.discardPending").isEnabled());
+            retry.doClick(0);
+            editor.files.retrySave(draft());
+            editor.files.discardFailedSave(draft());
+        });
+        Edt.run(() -> {
+            assertEquals(2, editor.page.getNotebook().pageCount());
+            assertTrue(failureButton("file.discardPending").isEnabled());
+            AbstractButton retry = failureButton("file.retrySave");
+            assertTrue(retry.isEnabled());
+            retry.doClick(0);
+        });
+        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        assertTrue(Edt.call(editor.files::isEnabled));
+        assertEquals(1L, editor.quit.getCount());
+        try (Notebook saved = TiffReader.open(draft())) {
+            assertEquals(2, saved.pageCount());
+            assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(6, 8));
+        }
+    }
+
+    private AbstractButton failureButton(String key) {
+        return EditorComponents.button(editor.root, I18n.text(key));
     }
 
     void retryFinalDraft() throws Exception {

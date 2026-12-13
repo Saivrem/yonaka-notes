@@ -13,15 +13,25 @@ final class NotebookSave {
     final long draftMark;
     final Notebook owner;
     final Notebook snapshot;
-    final Path target;
     final Publication publication;
     final long inkBytes;
     final CompletableFuture<Void> published = new CompletableFuture<>();
     boolean failed;
+    // Only the writer observes publication and retires the drafts superseded on departure.
+    boolean written;
+    long retireThrough;
+
+    long draftLimit() {
+        return Math.max(draftMark, retireThrough);
+    }
+
+    Path path() {
+        return publication.getPath();
+    }
 
     /** Windows Path.equals folds case even before the destination directory exists. */
     boolean targets(Path path) {
-        return target.toString().equals(path.toString());
+        return path().toString().equals(path.toString());
     }
 
     boolean covers(long checkpoint) {

@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -18,9 +19,11 @@ import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.LocalSettings;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.support.persistence.DestinationFiles;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
 import static org.dustyroom.notes.support.editor.EditorComponents.button;
@@ -62,6 +65,94 @@ final class HomePanelSteps {
     void launchWithNotebook() throws Exception {
         ROOT.copy("home/red-ink.tif", path);
         launch();
+    }
+
+    void launchWithLinkTo(String name) throws Exception {
+        ROOT.copy("home/red-ink.tif", editor.path("other.tiff"));
+        new DestinationFiles(editor.directory, name, "link.tiff").prepare("file-link");
+        launchWithNotebook();
+        Edt.run(() -> button(home, "notebook.tiff").doClick(0));
+        FileSession.until("Open notebook", () -> !home.isVisible() && editor.files.isEnabled());
+        drawInExistingNotebook();
+    }
+
+    private void startSaveAndReturnHome() throws Exception {
+        Edt.run(editor.files::requestSave);
+        tryReturnHome();
+        FileSession.until("Pending cards resolved", () -> home.isVisible() && button(home, "List").isEnabled());
+    }
+
+    void assertSavingNotebookAndLinkProtected() throws Exception {
+        CompletableFuture<Void> resume = editor.pauseWriter();
+        try {
+            startSaveAndReturnHome();
+            Edt.run(() -> {
+                assertPendingCard("notebook.tiff");
+                assertPendingCard("link.tiff");
+                assertTrue(button(home, "Details · other.tiff").isEnabled());
+                assertTrue(button(home, "Remove notebook · other.tiff").isEnabled());
+            });
+        } finally {
+            resume.complete(null);
+        }
+    }
+
+    private void assertPendingCard(String name) {
+        AbstractButton card = button(home, name);
+        assertTrue(card.isEnabled(), name);
+        assertEquals("Save pending", card.getAccessibleContext().getAccessibleDescription(), name);
+        assertFalse(button(home, "Details · " + name).isEnabled(), name);
+        assertFalse(button(home, "Remove notebook · " + name).isEnabled(), name);
+    }
+
+    void assertLinkedNotebookAvailableAfterSave() throws Exception {
+        editor.awaitSaves();
+        FileSession.until("Link unlocked", () -> button(home, "List").isEnabled()
+                && button(home, "Details · link.tiff").isEnabled());
+        Edt.run(() -> assertTrue(button(home, "Remove notebook · link.tiff").isEnabled()));
+    }
+
+    void redirectLinkWhileEditingDetails() throws Exception {
+        CompletableFuture<Void> resume = editor.pauseWriter();
+        try {
+            startSaveAndReturnHome();
+            Edt.run(() -> button(home, "Details · link.tiff").doClick(0));
+            DestinationFiles link = new DestinationFiles(editor.directory, "notebook.tiff", "link.tiff");
+            Files.delete(link.getRequested());
+            link.prepare("file-link");
+            Edt.run(() -> {
+                EditorComponents.find(home, JTextField.class).setText(text.get("edited"));
+                button(home, "Save").doClick(0);
+            });
+            FileSession.until("Link update settled", editor.files::isEnabled);
+            editor.assertErrorContains(I18n.text("file.destinationBusy", "link.tiff"));
+        } finally {
+            resume.complete(null);
+            Edt.run(() -> EditorComponents.find(home, JTextField.class).setText(""));
+        }
+    }
+
+    void assertPendingTitlePreserved() throws Exception {
+        editor.awaitSaves();
+        assertEquals("", TiffReader.details(path).getInfo().getTitle());
+    }
+
+    void showSeparateEntries(String first, String second) throws Exception {
+        List<RecentNotebook> entries = List.of(new RecentNotebook(editor.path(first), null, null, null, null),
+                new RecentNotebook(editor.path(second), null, null, null, null));
+        Edt.run(() -> home.enter(CompletableFuture.completedFuture(entries)));
+        FileSession.until("Cards displayed", () -> button(home, "List").isEnabled());
+    }
+
+    void assertBothCardsLockedDuringInspection(String first, String second) throws Exception {
+        Edt.run(() -> {
+            String left = Path.of(first).getFileName().toString();
+            String right = Path.of(second).getFileName().toString();
+            assertEquals(2, EditorComponents.find(home, HomeCards.class).getComponentCount());
+            button(home, "Details · " + right).doClick(0);
+            assertFalse(button(home, left).isEnabled());
+            assertFalse(button(home, right).isEnabled());
+        });
     }
 
     void selectLayout(String layout) throws Exception {
@@ -203,10 +294,7 @@ final class HomePanelSteps {
         FileSession.until("First-save card with retry", () -> home.isVisible()
                 && button(editor.root, "Retry save") != null && button(home, "first.tiff") != null);
         Edt.run(() -> {
-            AbstractButton pending = button(home, "first.tiff");
-            assertEquals("Save pending", pending.getAccessibleContext().getAccessibleDescription());
-            assertFalse(button(home, "Details · first.tiff").isEnabled());
-            assertFalse(button(home, "Remove notebook · first.tiff").isEnabled());
+            assertPendingCard("first.tiff");
             assertTrue(button(home, "notebook.tiff").isEnabled());
         });
         assertFalse(Files.exists(editor.destination));

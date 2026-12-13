@@ -34,7 +34,7 @@ final class StagedNotebook {
         if (staged == null) {
             return;
         }
-        Publication.CREATE.publish(staged, entry.getPath());
+        Publication.createFile(staged, entry.getPath());
         discard();
     }
 

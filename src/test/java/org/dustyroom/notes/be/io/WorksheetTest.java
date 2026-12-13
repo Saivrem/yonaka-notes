@@ -33,7 +33,7 @@ class WorksheetTest extends TiffTestBase {
     @Test
     void newExportKeepsAnOccupiedNameIntact() throws Exception {
         Path target = resources.copy("tiff/first-page.png", workspace.resolve("lesson.png"));
-        assertThrows(FileAlreadyExistsException.class, () -> Worksheet.KANJI.export(target, Publication.CREATE));
+        assertThrows(FileAlreadyExistsException.class, () -> Worksheet.KANJI.export(Publication.create(target)));
         resources.assertBytes("tiff/first-page.png", target);
     }
 

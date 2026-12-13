@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,7 +17,7 @@ import org.dustyroom.notes.fe.i18n.UiText;
 
 /** Keeps failed destinations reachable after the user switches notebooks. */
 final class SaveFailures extends JPanel {
-    private final Map<Path, JPanel> rows = new HashMap<>();
+    private final Map<String, Runnable> removeRow = new HashMap<>();
     private final NotebookFiles files;
 
     SaveFailures(NotebookFiles files) {
@@ -28,9 +29,10 @@ final class SaveFailures extends JPanel {
     }
 
     private void update(Path path, String detail) {
-        JPanel previous = rows.remove(path);
+        String key = path.toString();
+        Runnable previous = removeRow.remove(key);
         if (previous != null) {
-            remove(previous);
+            previous.run();
         }
         if (detail != null) {
             JPanel row = new JPanel(new BorderLayout(8, 0));
@@ -52,10 +54,20 @@ final class SaveFailures extends JPanel {
             actions.add(retry);
             actions.add(discard);
             row.add(actions, BorderLayout.LINE_END);
-            rows.put(path, row);
+            Runnable update = () -> {
+                retry.setEnabled(files.isEnabled());
+                discard.setEnabled(files.isEnabled());
+            };
+            PropertyChangeListener listener = event -> update.run();
+            files.addPropertyChangeListener("enabled", listener);
+            update.run();
+            removeRow.put(key, () -> {
+                files.removePropertyChangeListener("enabled", listener);
+                remove(row);
+            });
             add(row);
         }
-        setVisible(!rows.isEmpty());
+        setVisible(!removeRow.isEmpty());
         revalidate();
         repaint();
     }

@@ -64,6 +64,17 @@ class RecentNotebooksTest extends PersistenceTestBase {
     }
 
     @Test
+    void folderScansKeepDistinctCaseVariantsWithoutDuplicatingASingleFile() throws Exception {
+        RecentFixture history = getRecentFixture();
+        RecentNotebooks recent = getProfile().recent();
+        Path opened = history.installCaseVariants();
+        recent.remember(opened, DOCUMENT, true);
+
+        history.assertCaseVariants(recent.entries(workspace));
+        history.assertCaseVariants(recent.entries(workspace));
+    }
+
+    @Test
     void refreshingKeepsTheOpenTimeAndReopeningAdvancesPastTheNewestStoredTime() throws Exception {
         RecentFixture history = getRecentFixture();
         RecentNotebooks recent = getProfile().recent();

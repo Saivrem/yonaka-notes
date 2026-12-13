@@ -12,6 +12,51 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NotebookDraftTest extends FileWorkflowBase {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/drafts/history.csv", numLinesToSkip = 1)
+    void returningToPendingSaveRetiresIntermediateCheckpointOnQuit(String scenario, boolean redo) throws Exception {
+        drafts().launch();
+        drafts().quitAfterReturningToPendingSave(redo);
+        startup().launch("library");
+        startup().assertLibraryWithoutEditor();
+    }
+
+    @Test
+    void retryingTheFirstSaveRetiresRecoveryWrittenDuringFailedQuit() throws Exception {
+        drafts().launch();
+        saves().failFirstSave();
+        drafts().quitWithFailedSave();
+        window().retrySaveOnQuit();
+        editor().assertSavedInk();
+        drafts().assertDraft(false);
+    }
+
+    @Test
+    void leavingWithAPendingSaveKeepsRecoveryUntilRetrySucceeds() throws Exception {
+        drafts().launch();
+        drafts().leaveBeforeSaveFails();
+        drafts().assertDraft(true);
+        drafts().retryPreviousNotebookSave();
+        editor().assertSavedInk();
+        drafts().assertDraft(false);
+    }
+
+    @Test
+    void discardingDuringDraftRetryFreesRecoveryForTheNewNotebook() throws Exception {
+        drafts().launch();
+        drafts().failFinalDraft();
+        drafts().discardWhileRetryingDraft();
+        drafts().checkpointInk();
+    }
+
+    @Test
+    void earlierRetryCannotFinishQuitWhenItsReplacementFails() throws Exception {
+        drafts().launch();
+        drafts().failFinalDraft();
+        drafts().quitDuringRetryWithBlockedDraft();
+        drafts().retryFinalDraft();
+    }
+
     @Test
     void checkpointKeepsInkRestoredByUndoBeforePublication() throws Exception {
         drafts().launch();
@@ -27,6 +72,13 @@ class NotebookDraftTest extends FileWorkflowBase {
         drafts().discardFailedSaveAndQuitImmediately();
         drafts().launch();
         editor().assertInk(Color.BLACK.getRGB(), false);
+    }
+
+    @Test
+    void retryWaitsForAddedPageAndDoesNotResumeTheOldQuit() throws Exception {
+        drafts().launch();
+        drafts().failFinalDraft();
+        drafts().retryWhileAppendingPage();
     }
 
     @Test

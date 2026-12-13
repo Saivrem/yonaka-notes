@@ -103,7 +103,7 @@ public final class NotebookDraft implements AutoCloseable {
         try {
             TiffWriter.save(snapshot, file);
             document = notebook;
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | OutOfMemoryError failure) {
             if (firstWrite) {
                 close();
             }

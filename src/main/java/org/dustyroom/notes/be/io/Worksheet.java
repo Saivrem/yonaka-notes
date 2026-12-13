@@ -49,18 +49,19 @@ public class Worksheet {
     }
 
     public void export(Path path) throws IOException {
-        export(path, Publication.REPLACE);
+        export(Publication.inspect(path));
     }
 
-    public void export(Path path, Publication publication) throws IOException {
+    public void export(Publication publication) throws IOException {
+        Path path = publication.getPath();
         Path staged = Files.createTempFile(path.toAbsolutePath().getParent(), ".yonaka-", ".png");
         try {
             try (InputStream input = open()) {
                 Files.copy(input, staged, REPLACE_EXISTING);
             }
-            publication.publish(staged, path);
+            publication.publish(staged);
         } finally {
-            Files.deleteIfExists(staged);
+            Publication.cleanup(staged);
         }
     }
 }

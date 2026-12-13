@@ -69,6 +69,8 @@ test {
     inputs.file('packaging/branding/yonaka-notes.icns')
     useJUnitPlatform()
     jvmArgs "--enable-native-access=ALL-UNNAMED"
+    // Gradle's java.class.path only contains the worker bootstrap in a forked test.
+    doFirst { systemProperty 'yonaka.testClasspath', classpath.asPath }
 }
 
 // Discover shipped translations during the build, including in the packaged JAR.

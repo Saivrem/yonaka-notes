@@ -14,7 +14,7 @@ public class FileStamp {
     FileTime modified;
     long size;
 
-    static FileStamp read(Path path) throws IOException {
+    public static FileStamp read(Path path) throws IOException {
         BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         return new FileStamp(attributes.fileKey(), attributes.lastModifiedTime(), attributes.size());
     }

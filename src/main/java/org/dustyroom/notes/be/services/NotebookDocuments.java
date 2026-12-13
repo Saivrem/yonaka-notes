@@ -48,13 +48,13 @@ public final class NotebookDocuments {
         }
     }
 
-    public static void save(Notebook notebook, Path target, Publication publication) throws IOException {
-        TiffWriter.saveDocument(notebook, target, notebook.getId(), publication);
+    public static void save(Notebook notebook, Publication publication) throws IOException {
+        TiffWriter.saveDocument(notebook, notebook.getId(), publication);
     }
 
     public static void save(Notebook notebook, Path target, boolean saveAs) throws IOException {
         UUID id = saveAs ? UUID.randomUUID() : notebook.getId();
-        TiffWriter.saveDocument(notebook, target, id, Publication.REPLACE);
+        TiffWriter.saveDocument(notebook, id, Publication.inspect(target));
         if (saveAs) {
             notebook.setId(id);
         }

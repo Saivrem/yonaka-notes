@@ -4,8 +4,9 @@ import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -34,7 +35,7 @@ class FileSession implements AutoCloseable {
     PageCanvas page;
     Path source;
     Path destination;
-    private final Set<Path> failedSaves = new HashSet<>();
+    private final Map<String, Path> failedSaves = new HashMap<>();
     String error;
     int errors;
     int prompts;
@@ -90,9 +91,9 @@ class FileSession implements AutoCloseable {
         files.addPropertyChangeListener("saveFailure", event -> {
             Path path = (Path) event.getOldValue();
             if (event.getNewValue() == null) {
-                failedSaves.remove(path);
+                failedSaves.remove(path.toString());
             } else {
-                failedSaves.add(path);
+                failedSaves.put(path.toString(), path);
                 reportError(I18n.text("file.failure", I18n.text("op.save"), path.getFileName(), event.getNewValue()));
             }
         });
@@ -295,7 +296,7 @@ class FileSession implements AutoCloseable {
                 return;
             }
             Edt.run(() -> {
-                Set.copyOf(failedSaves).forEach(files::discardFailedSave);
+                List.copyOf(failedSaves.values()).forEach(files::discardFailedSave);
                 decision = SaveDecision.DISCARD;
                 files.requestQuit();
             });

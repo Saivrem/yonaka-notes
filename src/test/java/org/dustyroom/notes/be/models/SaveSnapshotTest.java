@@ -12,6 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SaveSnapshotTest extends PageTestBase {
     @Test
+    void snapshotMatchesOnlyTheSessionThatCreatedIt() throws Exception {
+        PageFixture pages = pages("multipage/edit");
+        try (Notebook snapshot = pages.getBook().snapshot()) {
+            assertTrue(pages.getBook().matchesSnapshot(snapshot));
+
+            pages.reopen("source");
+            assertFalse(pages.getBook().matchesSnapshot(snapshot));
+        }
+    }
+
+    @Test
     void writesBothCapturedInkRevisionsAfterTheirSourcePathIsReplaced() throws Exception {
         PageFixture pages = pages("multipage/edit");
         SaveRevisions saves = revisions(pages);

@@ -39,7 +39,7 @@ public final class Notebook implements AutoCloseable {
             Thread.ofPlatform().daemon(true).name("notebook-undo").factory());
     private static final int HISTORY_DEPTH = 5;
     private final List<NotebookSheet> sheets = new ArrayList<>();
-    private List<Object> savedOrder;
+    private List<SheetIdentity> savedOrder;
     private final Deque<NotebookEdit> undo = new ArrayDeque<>();
     private final Deque<NotebookEdit> redo = new ArrayDeque<>();
     @Getter
@@ -756,7 +756,7 @@ public final class Notebook implements AutoCloseable {
         active().getInk().setImage(next);
     }
 
-    private List<Object> sheetOrder() {
+    private List<SheetIdentity> sheetOrder() {
         return sheets.stream()
                      .map(NotebookSheet::getIdentity)
                      .toList();
@@ -792,7 +792,7 @@ public final class Notebook implements AutoCloseable {
         savedOrder = snapshot.savedOrder;
         savedDocumentRevision = snapshot.documentRevision;
 
-        Map<Object, NotebookSheet> revisions = new HashMap<>();
+        Map<SheetIdentity, NotebookSheet> revisions = new HashMap<>();
         for (NotebookSheet sheet : snapshot.sheets) {
             revisions.put(sheet.getIdentity(), sheet);
         }

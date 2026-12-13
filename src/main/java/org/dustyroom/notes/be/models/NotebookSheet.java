@@ -11,10 +11,10 @@ import lombok.RequiredArgsConstructor;
 @Setter(AccessLevel.PACKAGE)
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class NotebookSheet {
-    private final Object identity;
+    private final SheetIdentity identity;
 
     NotebookSheet() {
-        this(new Object());
+        this(new SheetIdentity());
     }
 
     private final SheetLayer ink = new SheetLayer();

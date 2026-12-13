@@ -2,6 +2,7 @@ package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.event.ActionListener;
 import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -47,24 +48,19 @@ final class SaveFailures extends JPanel {
             });
             row.add(message, BorderLayout.CENTER);
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
-            JButton retry = UiText.button("file.retrySave");
-            retry.getAccessibleContext().setAccessibleDescription(key);
-            retry.addActionListener(event -> files.retrySave(path));
-            JButton saveAs = UiText.button("file.saveAs");
-            saveAs.getAccessibleContext().setAccessibleDescription(key);
-            saveAs.addActionListener(event -> files.saveElsewhere(path));
-            JButton discard = UiText.button("file.discardPending");
-            discard.getAccessibleContext().setAccessibleDescription(key);
-            discard.addActionListener(event -> confirmDiscard(path));
+            JButton retry = actionButton("file.retrySave", key, event -> files.retrySave(path));
+            JButton saveAs = actionButton("file.saveAs", key, event -> files.saveElsewhere(path));
+            JButton discard = actionButton("file.discardPending", key, event -> confirmDiscard(path));
             actions.add(retry);
             actions.add(saveAs);
             actions.add(discard);
             row.add(actions, BorderLayout.LINE_END);
             Runnable update = () -> {
-                retry.setEnabled(files.isEnabled());
+                boolean enabled = files.isEnabled();
+                retry.setEnabled(enabled);
                 saveAs.setVisible(files.canSaveElsewhere(path));
-                saveAs.setEnabled(files.isEnabled());
-                discard.setEnabled(files.isEnabled());
+                saveAs.setEnabled(enabled);
+                discard.setEnabled(enabled);
             };
             PropertyChangeListener listener = event -> update.run();
             files.addPropertyChangeListener("enabled", listener);
@@ -80,6 +76,13 @@ final class SaveFailures extends JPanel {
         setVisible(!removeRow.isEmpty());
         revalidate();
         repaint();
+    }
+
+    private static JButton actionButton(String key, String description, ActionListener listener) {
+        JButton button = UiText.button(key);
+        button.getAccessibleContext().setAccessibleDescription(description);
+        button.addActionListener(listener);
+        return button;
     }
 
     private void confirmDiscard(Path path) {

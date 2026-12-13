@@ -9,6 +9,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -41,6 +42,14 @@ public final class DocumentPaths {
         return sameEntry(first, second, true);
     }
 
+    /** Return the first pending publication the reader must wait for, or null if it can proceed. */
+    public static Path pendingDestination(List<Path> destinations, Path requested) {
+        return destinations.stream()
+                           .filter(target -> readsDestination(target, requested))
+                           .findFirst()
+                           .orElse(null);
+    }
+
     /** Reading follows a final symbolic link, including a link to a not-yet-published file. */
     public static boolean readsDestination(Path target, Path requested) {
         Path reader = requested.toAbsolutePath();
@@ -69,14 +78,20 @@ public final class DocumentPaths {
         Path a = first.toAbsolutePath();
         Path b = second.toAbsolutePath();
         boolean unknownChild = false;
-        while (a.getParent() != null && b.getParent() != null) {
+        while (true) {
+            Path parent = a.getParent();
+            Path otherParent = b.getParent();
+            if (parent == null || otherParent == null) {
+                return false;
+            }
+
             String name = a.getFileName().toString();
             String other = b.getFileName().toString();
             if (!name.equalsIgnoreCase(other)) {
                 return false;
             }
             try {
-                if (!Files.isSameFile(a.getParent(), b.getParent())) {
+                if (!Files.isSameFile(parent, otherParent)) {
                     return false;
                 }
                 if (unknownChild) {
@@ -86,27 +101,28 @@ public final class DocumentPaths {
                     return true;
                 }
                 if (Files.exists(a, LinkOption.NOFOLLOW_LINKS)) {
-                    return Files.exists(b, LinkOption.NOFOLLOW_LINKS) && oneSpelling(a);
+                    return Files.exists(b, LinkOption.NOFOLLOW_LINKS) && oneSpelling(parent, name);
                 }
-                return ignoresCase(a.getParent(), waitWhenUnknown);
+                return ignoresCase(parent, waitWhenUnknown);
             } catch (NoSuchFileException missingParent) {
                 // A new destination may have more than one missing component.
                 unknownChild |= !name.equals(other);
-                a = a.getParent();
-                b = b.getParent();
+                a = parent;
+                b = otherParent;
             } catch (DirectoryIteratorException | UncheckedIOException | IOException inaccessible) {
                 return waitWhenUnknown;
             }
         }
-        return false;
     }
 
     private static boolean ignoresCase(Path directory, boolean unknown) throws IOException {
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
             for (Path entry : entries) {
-                String other = alternateCase(entry);
-                if (!entry.getFileName().toString().equals(other)) {
-                    return Files.exists(entry.resolveSibling(other), LinkOption.NOFOLLOW_LINKS) && oneSpelling(entry);
+                String name = entry.getFileName().toString();
+                String other = alternateCase(name);
+                if (!name.equals(other)) {
+                    return Files.exists(directory.resolve(other), LinkOption.NOFOLLOW_LINKS)
+                            && oneSpelling(directory, name);
                 }
             }
         }
@@ -114,17 +130,15 @@ public final class DocumentPaths {
         return unknown;
     }
 
-    private static String alternateCase(Path entry) {
-        String name = entry.getFileName().toString();
+    private static String alternateCase(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
         String other = name.equals(lower) ? name.toUpperCase(Locale.ROOT) : lower;
         return name.equalsIgnoreCase(other) ? other : name;
     }
 
-    private static boolean oneSpelling(Path entry) throws IOException {
+    private static boolean oneSpelling(Path directory, String name) throws IOException {
         // A case-sensitive directory may contain even two hard or symbolic links to one inode.
-        String name = entry.getFileName().toString();
-        try (Stream<Path> entries = Files.list(entry.getParent())) {
+        try (Stream<Path> entries = Files.list(directory)) {
             return entries.map(Path::getFileName)
                           .map(Path::toString)
                           .filter(name::equalsIgnoreCase)

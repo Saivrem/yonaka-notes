@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Container;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -81,7 +82,7 @@ final class HomePanelSteps {
     }
 
     private void startSaveAndReturnHome() throws Exception {
-        Edt.run(editor.files::requestSave);
+        Edt.run(editor::requestSave);
         tryReturnHome();
         FileSession.until("Pending cards resolved", () -> home.isVisible() && button(home, "List").isEnabled());
     }
@@ -301,7 +302,7 @@ final class HomePanelSteps {
     }
 
     void tryReturnHome() throws Exception {
-        Edt.run(() -> button(editor.root.getContentPane(), "← Home").doClick(0));
+        Edt.run(() -> editor.runWithChooser(() -> button(editor.root.getContentPane(), "← Home").doClick(0)));
     }
 
     void assertEditingUnsavedInk() throws Exception {
@@ -309,13 +310,17 @@ final class HomePanelSteps {
             assertFalse(home.isVisible());
             PageCanvas page = EditorComponents.find(editor.root, PageCanvas.class);
             assertTrue(page.getNotebook().isModified());
+            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(20, 20));
         });
     }
 
-    void saveToUnavailableFolderAndReturn() throws Exception {
+    void returnHomeWithFailedFirstSave() throws Exception {
+        launchWithNotebook();
+        drawInNewNotebook();
         editor.chooseDestination("absent/first.tiff");
         editor.decision = SaveDecision.SAVE;
         tryReturnHome();
+        awaitPendingCardWithRetry();
     }
 
     void awaitPendingCardWithRetry() throws Exception {
@@ -366,8 +371,13 @@ final class HomePanelSteps {
     }
 
     void assertSavedCard() throws Exception {
-        FileSession.until("Saved notebook card", () -> home.isVisible() && button(home, "List").isEnabled()
-                && button(home, "Details · notebook.tiff") != null && button(home, "Details · notebook.tiff").isEnabled());
+        FileSession.until("Saved notebook card", () -> {
+            if (!home.isVisible() || !button(home, "List").isEnabled()) {
+                return false;
+            }
+            AbstractButton details = button(home, "Details · notebook.tiff");
+            return details != null && details.isEnabled();
+        });
         assertEquals(NotebookCover.PAGE, TiffReader.details(path).getInfo().getCover());
     }
 

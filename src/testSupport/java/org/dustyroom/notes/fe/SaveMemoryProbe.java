@@ -7,14 +7,20 @@ import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Filter;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import javax.swing.JRootPane;
 import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
@@ -113,6 +119,7 @@ final class SaveMemoryProbe {
             canvas.endStroke(point);
             paint();
             files.requestSave();
+            FileSession.awaitDestination(files);
             assertTrue(files.getPendingPaths().contains(target), "The snapshot must fit the Save budget");
             files.requestQuit();
             assertFalse(files.isEnabled());
@@ -137,19 +144,56 @@ final class SaveMemoryProbe {
         Edt.run(() -> {
             install(notebook);
             paint();
-            if (samePaper) {
-                files.appendPage(true);
-            } else {
-                files.appendImage(Path.of(IMAGE).toAbsolutePath());
-            }
         });
-        assertFalse(failure.get(15, TimeUnit.SECONDS).isBlank());
+        assertAppendExhaustedHeap(samePaper);
         Edt.run(() -> {
             assertTrue(files.isEnabled() && canvas.isEnabled());
             assertEquals(1, notebook.pageCount());
             assertFalse(notebook.isModified());
             files.requestQuit();
         });
+    }
+
+    private void assertAppendExhaustedHeap(boolean samePaper) throws Exception {
+        // Capture the error behind the localized dialog without depending on the JVM's wording.
+        Logger logger = Logger.getLogger(NotebookFiles.class.getName());
+        Level previousLevel = logger.getLevel();
+        Filter previousFilter = logger.getFilter();
+        AtomicReference<Throwable> reported = new AtomicReference<>();
+        String message;
+        try {
+            logger.setLevel(Level.FINE);
+            logger.setFilter(record -> {
+                reported.set(record.getThrown());
+                return true;
+            });
+            Edt.run(() -> {
+                if (samePaper) {
+                    files.appendPage(true);
+                } else {
+                    files.appendImage(Path.of(IMAGE).toAbsolutePath());
+                }
+            });
+            message = failure.get(15, TimeUnit.SECONDS);
+        } finally {
+            logger.setFilter(previousFilter);
+            logger.setLevel(previousLevel);
+        }
+
+        OutOfMemoryError cause = assertInstanceOf(OutOfMemoryError.class, reported.get(), message);
+        String operation = samePaper ? "op.append" : "op.create";
+        String input = samePaper ? I18n.text("file.notebook") : IMAGE;
+        assertEquals(I18n.text("file.failure", I18n.text(operation), input, cause.getMessage()), message);
+        assertPreparingLayer(cause);
+    }
+
+    private static void assertPreparingLayer(OutOfMemoryError cause) {
+        List<String> stack = Arrays.stream(cause.getStackTrace())
+                                   .map(StackTraceElement::getClassName)
+                                   .toList();
+        assertTrue(stack.contains(Notebook.class.getName()), "Append reached the notebook");
+        assertTrue(stack.contains(RasterImages.class.getName()) || stack.contains(TiffReader.class.getName())
+                || stack.contains(TiffWriter.class.getName()), "Append was preparing a sheet layer");
     }
 
     private void assertClosed() throws Exception {

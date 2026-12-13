@@ -40,7 +40,10 @@ final class NotebookSaves {
 
     List<Path> paths() {
         Map<String, Path> paths = new LinkedHashMap<>();
-        pending.forEach(save -> paths.put(save.path().toString(), save.path()));
+        for (NotebookSave save : pending) {
+            Path path = save.path();
+            paths.put(path.toString(), path);
+        }
         return List.copyOf(paths.values());
     }
 
@@ -118,7 +121,8 @@ final class NotebookSaves {
     }
 
     boolean hasFailures() {
-        return pending.stream().anyMatch(save -> save.failed);
+        return pending.stream()
+                      .anyMatch(save -> save.failed);
     }
 
     void retry(Path path) {

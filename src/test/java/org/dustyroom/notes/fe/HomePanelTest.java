@@ -33,8 +33,9 @@ class HomePanelTest extends FileWorkflowBase {
 
     @Test
     void mottoSitsBelowTheTitleAtTheSameLeadingEdge() throws Exception {
-        home().launch();
-        home().assertMotto();
+        HomePanelSteps home = home();
+        home.launch();
+        home.assertMotto();
     }
 
     @Test
@@ -58,10 +59,11 @@ class HomePanelTest extends FileWorkflowBase {
 
         home.tryReturnHome();
         home.assertEditingUnsavedInk();
-        editor().decision = SaveDecision.SAVE;
+        FileSession editor = editor();
+        editor.decision = SaveDecision.SAVE;
         home.tryReturnHome();
         home.assertEditingUnsavedInk();
-        editor().chooseDestination("notebook.tiff");
+        editor.chooseDestination("notebook.tiff");
         home.tryReturnHome();
         home.assertSavedCard();
 
@@ -77,10 +79,7 @@ class HomePanelTest extends FileWorkflowBase {
     @Test
     void aPendingFirstSaveCanBeRetriedWhileAnotherNotebookIsBeingEdited() throws Exception {
         HomePanelSteps home = home();
-        home.launchWithNotebook();
-        home.drawInNewNotebook();
-        home.saveToUnavailableFolderAndReturn();
-        home.awaitPendingCardWithRetry();
+        home.returnHomeWithFailedFirstSave();
         home.openPendingThenChooseExisting();
         home.drawInExistingNotebook();
         home.restoreFolderAndRetry();

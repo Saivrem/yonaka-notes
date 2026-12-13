@@ -14,7 +14,8 @@ class SaveMemoryTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/editor/files/append-memory.csv", numLinesToSkip = 1)
-    void failedAppendReleasesTemporaryLayersBeforeQuit(String scenario, String action, @TempDir Path profile) throws Exception {
+    void exhaustedHeapDuringAppendReleasesTemporaryLayersBeforeQuit(String scenario, String action, @TempDir Path profile)
+            throws Exception {
         SaveMemoryProbe.verifyAppend(profile, action);
     }
 }

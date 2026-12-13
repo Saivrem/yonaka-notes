@@ -1,0 +1,3 @@
+scenario,home
+Start a new notebook during a pending reopen,false
+Go Home during a pending reopen and start a new notebook,true

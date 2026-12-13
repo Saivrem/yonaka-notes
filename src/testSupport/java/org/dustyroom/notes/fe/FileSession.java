@@ -20,8 +20,10 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookFactory;
+import org.dustyroom.notes.be.utils.RasterImages;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.junit.jupiter.api.function.Executable;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,6 +43,8 @@ class FileSession implements AutoCloseable {
     int prompts;
     int openDialogs;
     int saveDialogs;
+    Path replacementPrompt;
+    boolean replaceExisting = true;
     Runnable duringSaveDialog;
     SaveDecision decision = SaveDecision.CANCEL;
     boolean repeatQuit;
@@ -56,7 +60,7 @@ class FileSession implements AutoCloseable {
             Appearance appearance = base.createAppearance();
             NotebookLibrary library = new NotebookLibrary(appearance.profile.recent(), appearance.profile.getPreferences());
             Notebook notebook = NotebookFactory.createBlank();
-            long onePage = (long) notebook.getPage().getWidth() * notebook.getPage().getHeight() * Integer.BYTES;
+            long onePage = RasterImages.pixelBytes(notebook.getPage());
             page = new PageCanvas(notebook);
             root = new JRootPane();
             root.setContentPane(page);
@@ -70,6 +74,10 @@ class FileSession implements AutoCloseable {
         Appearance appearance = base.createAppearance();
         RecentNotebooks recent = history == null ? appearance.profile.recent() : history;
         installApplication(appearance, recent).showEditor();
+        attachPage();
+    }
+
+    void attachPage() {
         page = EditorComponents.find(root, PageCanvas.class);
         page.setSize(page.getPreferredSize());
     }
@@ -89,6 +97,10 @@ class FileSession implements AutoCloseable {
     }
 
     private void trackFailures() {
+        files.setConfirmReplacement(path -> {
+            replacementPrompt = path;
+            return replaceExisting;
+        });
         files.addPropertyChangeListener("saveFailure", event -> {
             Path path = (Path) event.getOldValue();
             if (event.getNewValue() == null) {
@@ -156,7 +168,37 @@ class FileSession implements AutoCloseable {
     void clickFile(int index, String label) {
         JMenuItem item = files.getItem(index);
         assertEquals(label, item.getText());
-        item.doClick(0);
+        runWithChooser(() -> item.doClick(0));
+    }
+
+    void runWithChooser(Runnable action) {
+        int dialogs = saveDialogs;
+        action.run();
+        if (dialogs != saveDialogs) {
+            awaitDestination(files);
+        }
+    }
+
+    void requestSave() {
+        runWithChooser(files::requestSave);
+    }
+
+    static void awaitDestination(NotebookFiles files) {
+        if (files.isEnabled()) {
+            return;
+        }
+        CompletableFuture<Void> ready = new CompletableFuture<>();
+        PropertyChangeListener listener = event -> {
+            if (files.isEnabled()) {
+                ready.complete(null);
+            }
+        };
+        files.addPropertyChangeListener("enabled", listener);
+        try {
+            Edt.await(ready);
+        } finally {
+            files.removePropertyChangeListener("enabled", listener);
+        }
     }
 
     void open() throws Exception {
@@ -164,6 +206,10 @@ class FileSession implements AutoCloseable {
         Notebook original = Edt.call(page::getNotebook);
         Edt.run(() -> clickFile(1, "Open…"));
         until("Open settled", () -> files.isEnabled() && (page.getNotebook() != original || errors > before));
+    }
+
+    void awaitWriter() throws Exception {
+        files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     void awaitSaves() throws Exception {
@@ -205,7 +251,7 @@ class FileSession implements AutoCloseable {
         try {
             Edt.run(() -> {
                 files.addPropertyChangeListener(listener);
-                command.run();
+                runWithChooser(command);
                 assertTrue(files.isEnabled(), "Editor remains available during TIFF writing");
             });
             assertTrue(done.await(10, TimeUnit.SECONDS), "Save did not settle");
@@ -260,6 +306,12 @@ class FileSession implements AutoCloseable {
             assertEquals(expected, page.page().getRGB(6, 8));
             assertEquals(modified, page.getNotebook().isModified());
         });
+    }
+
+    void assertSavedInk(int[] expected) throws Exception {
+        try (Notebook saved = TiffReader.open(destination)) {
+            assertArrayEquals(expected, RasterChecks.pixels(saved.getPage()));
+        }
     }
 
     void assertSavedInk() throws Exception {

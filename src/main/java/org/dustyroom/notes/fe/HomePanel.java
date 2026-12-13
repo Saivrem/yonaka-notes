@@ -356,26 +356,32 @@ final class HomePanel extends JPanel {
         folderRefreshPending = false;
         active = true;
         showLibrary();
-        refresh(listing);
+        refresh(listing, pendingNames(pending));
     }
 
     private void updatePending(List<Path> paths) {
+        List<Path> previous = pending;
         pending = paths;
-        if (active) {
-            refresh(files.library.list());
+        if (!active) {
+            return;
+        }
+
+        Set<String> names = pendingNames(paths);
+        if (!names.equals(pendingNames(previous))) {
+            refresh(files.library.list(), names);
         }
     }
 
-    private static boolean readsPending(Path path, List<Path> destinations) {
-        return destinations.stream()
-                           .anyMatch(target -> DocumentPaths.readsDestination(target, path));
+    private static Set<String> pendingNames(List<Path> paths) {
+        // Path.equals folds case on Windows even in case-sensitive directories.
+        Set<String> names = new HashSet<>();
+        paths.forEach(path -> names.add(path.toString()));
+        return names;
     }
 
-    private void refresh(CompletableFuture<List<RecentNotebook>> listing) {
+    private void refresh(CompletableFuture<List<RecentNotebook>> listing, Set<String> blocked) {
         int request = ++generation;
         List<Path> destinations = pending;
-        Set<String> blocked = new HashSet<>();
-        destinations.forEach(path -> blocked.add(path.toString()));
         saving = Set.copyOf(blocked);
         loading = true;
         layoutBooks();
@@ -385,7 +391,7 @@ final class HomePanel extends JPanel {
             listing = listing.thenApplyAsync(loaded -> {
                 for (RecentNotebook entry : loaded) {
                     Path path = entry.getPath();
-                    if (readsPending(path, destinations)) {
+                    if (DocumentPaths.pendingDestination(destinations, path) != null) {
                         blocked.add(path.toString());
                     }
                 }
@@ -465,7 +471,7 @@ final class HomePanel extends JPanel {
         submit(() -> {
             // The user may have redirected a link since the library was scanned.
             Path path = entry.getPath();
-            if (readsPending(path, destinations)) {
+            if (DocumentPaths.pendingDestination(destinations, path) != null) {
                 throw new IOException(I18n.text("file.destinationBusy", path.getFileName()));
             }
             return operation.call();

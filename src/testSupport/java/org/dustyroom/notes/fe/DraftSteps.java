@@ -72,17 +72,13 @@ final class DraftSteps {
         Edt.call(editor.files.checkpoints::checkpoint).get(10, TimeUnit.SECONDS);
     }
 
-    private void awaitWriter() throws Exception {
-        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
-    }
-
     void checkpointWhileReopenWaitsForRetry(String replacement) throws Exception {
         Path original = Files.move(editor.destination, editor.path("original.tif"));
         // A byte-identical copy can preserve every attribute exposed by the Windows provider.
         ROOT.copy(replacement, editor.destination);
         editor.drawDot(3, 4);
         editor.withWriterPaused(() -> {
-            editor.files.requestSave();
+            editor.requestSave();
             editor.clickFile(1, "Open…");
         });
         FileSession.until("Conflicting save failed", () -> editor.files.saves.failed(editor.destination));
@@ -104,7 +100,7 @@ final class DraftSteps {
             assertFalse(editor.page.getNotebook().isModified());
             assertArrayEquals(expected, RasterChecks.pixels(editor.page.page()));
         });
-        awaitWriter();
+        editor.awaitWriter();
         assertDraft(false);
     }
 
@@ -116,14 +112,14 @@ final class DraftSteps {
     void checkpointUndoDuringTwoSaves() throws Exception {
         editor.drawDot(3, 4);
         editor.withWriterPaused(() -> {
-            editor.files.requestSave();
+            editor.requestSave();
             editor.drawDot(8, 8);
-            editor.files.requestSave();
+            editor.requestSave();
             editor.page.undo.actionPerformed(null);
             assertFalse(editor.files.checkpoints.checkpoint().isDone());
         });
         editor.awaitSaves();
-        awaitWriter();
+        editor.awaitWriter();
     }
 
     void assertDraftMatchesEditor() throws Exception {
@@ -254,15 +250,24 @@ final class DraftSteps {
 
     void requestFirstNotebookWhileEditingSecond() throws Exception {
         launch();
+        requestFirstNotebookWhileEditingSecond(false);
+    }
+
+    private void requestFirstNotebookWhileEditingSecond(boolean checkpoint) throws Exception {
+        editor.save();
         editor.drawDot(3, 4);
-        resumeWriter = new CompletableFuture<>();
+        resumeWriter = editor.pauseWriter();
         try {
             Edt.run(() -> {
-                editor.files.saves.writer.execute(resumeWriter::join);
-                editor.files.requestSave();
+                editor.requestSave();
                 firstPublication = editor.files.saves.publication(editor.destination);
-                editor.files.getItem(0).doClick(0);
+                editor.clickFile(0, "New Notebook");
                 secondNotebook = editor.page.getNotebook();
+                if (checkpoint) {
+                    editor.drawDot(3, 4);
+                    assertFalse(editor.files.checkpoints.checkpoint().isDone());
+                    editor.decision = SaveDecision.DISCARD;
+                }
                 editor.files.open(editor.destination);
             });
             FileSession.until("Reopen is waiting for its file", () -> firstPublication.getNumberOfDependents() > 0);
@@ -289,6 +294,70 @@ final class DraftSteps {
             assertSame(secondNotebook, editor.page.getNotebook());
         });
         editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void leaveWhileReopenWaitsForSave(HomePanelSteps home, boolean goHome) throws Exception {
+        home.launch();
+        home.openNewNotebook();
+        Edt.run(editor::attachPage);
+        editor.chooseDestination("saved.tif");
+        requestFirstNotebookWhileEditingSecond(true);
+        // Let the first Save finish, but hold the second notebook's draft until its queued Open has run.
+        CompletableFuture<Void> resumeDiscard = editor.pauseWriter();
+        AtomicReference<Path> opening = new AtomicReference<>();
+        try {
+            Edt.run(() -> {
+                editor.files.addPropertyChangeListener("documentOpening", event -> opening.set((Path) event.getNewValue()));
+                if (goHome) {
+                    home.tryReturnHome();
+                } else {
+                    editor.clickFile(0, "New Notebook");
+                }
+                assertFalse(editor.files.isEnabled());
+            });
+            resumeWriter.complete(null);
+            editor.awaitSaves();
+            Edt.run(() -> assertNull(opening.get(), "Stale Open started during draft discard"));
+        } finally {
+            resumeWriter.complete(null);
+            resumeDiscard.complete(null);
+        }
+        FileSession.until("Draft discarded", editor.files::isEnabled);
+        assertDraft(false);
+        if (goHome) {
+            Edt.run(() -> assertTrue(EditorComponents.find(editor.root, HomePanel.class).isVisible()));
+            home.openNewNotebook();
+        }
+        editor.assertInk(0, false);
+    }
+
+    void assertNewInkRestoredAfterQuit() throws Exception {
+        editor.drawDot(3, 4);
+        UUID id = Edt.call(() -> editor.page.getNotebook().getId());
+        Edt.run(editor.files::requestQuit);
+        editor.awaitQuit();
+        launch();
+        assertEquals(id, Edt.call(() -> editor.page.getNotebook().getId()));
+        editor.assertInk(Color.BLACK.getRGB(), false);
+    }
+
+    void cancelNewWhileReopenWaitsForSave() throws Exception {
+        launch();
+        requestFirstNotebookWhileEditingSecond(true);
+        try {
+            editor.decision = SaveDecision.CANCEL;
+            Edt.run(() -> {
+                editor.clickFile(0, "New Notebook");
+                assertSame(secondNotebook, editor.page.getNotebook());
+            });
+        } finally {
+            resumeWriter.complete(null);
+        }
+        FileSession.until("Requested notebook reopened",
+                () -> editor.files.isEnabled() && editor.page.getNotebook() != secondNotebook);
+        UUID expected = TiffReader.details(editor.destination).getInfo().getId();
+        assertEquals(expected, Edt.call(() -> editor.page.getNotebook().getId()));
+        editor.assertInk(Color.BLACK.getRGB(), false);
     }
 
     void prepareTwoPages() throws Exception {
@@ -335,7 +404,7 @@ final class DraftSteps {
         editor.drawDot(3, 4);
         int[] expected = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
         editor.withWriterPaused(() -> {
-            editor.files.requestSave();
+            editor.requestSave();
             if (redo) {
                 editor.page.undo.actionPerformed(null);
             } else {
@@ -359,16 +428,14 @@ final class DraftSteps {
     void quitAfterReturningToPendingSave(boolean redo) throws Exception {
         int[] expected = leaveAfterReturningToPendingSave(redo, editor.files::requestQuit);
         editor.awaitQuit();
-        try (Notebook saved = TiffReader.open(editor.destination)) {
-            assertArrayEquals(expected, RasterChecks.pixels(saved.getPage()));
-        }
+        editor.assertSavedInk(expected);
         assertDraft(false);
     }
 
     void leaveBeforeSaveFails() throws Exception {
         editor.chooseDestination("missing/failed.tif");
         leaveAfterReturningToPendingSave(false, () -> editor.clickFile(0, "New Notebook"));
-        awaitWriter();
+        editor.awaitWriter();
         assertTrue(Edt.call(() -> editor.files.saves.failed(editor.destination)));
         editor.assertInk(0, false);
     }
@@ -394,7 +461,7 @@ final class DraftSteps {
             editor.files.retrySave(draft());
             editor.clickFile(0, "New Notebook");
         });
-        awaitWriter();
+        editor.awaitWriter();
         FileSession.until("New notebook ready after discarding recovery", editor.files::isEnabled);
         editor.assertInk(0, false);
         assertDraft(false);
@@ -415,7 +482,7 @@ final class DraftSteps {
     void retryPreviousSaveDuringFinalDraft() throws Exception {
         Files.createDirectory(draft());
         editor.drawDot(8, 8);
-        retryDuringQuit(editor.files::requestSave, () -> {
+        retryDuringQuit(editor::requestSave, () -> {
             editor.clickFile(0, "New Notebook");
             editor.drawDot(3, 4);
         }, this::clickRetry);
@@ -472,16 +539,14 @@ final class DraftSteps {
     void saveAndVerifyLatestInk() throws Exception {
         int[] expected = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
         editor.save();
-        try (Notebook saved = TiffReader.open(editor.destination)) {
-            assertArrayEquals(expected, RasterChecks.pixels(saved.getPage()));
-        }
+        editor.assertSavedInk(expected);
     }
 
     void saveInsteadOfRetryingDraft() throws Exception {
         Files.delete(draft());
         AbstractButton retry = Edt.call(() -> failureButton("file.retrySave"));
         editor.withWriterPaused(() -> {
-            editor.files.requestSave();
+            editor.requestSave();
             retry.doClick(0);
         });
         editor.awaitSaves();
@@ -490,7 +555,7 @@ final class DraftSteps {
             assertNull(failureButton("file.discardPending"));
             retry.doClick(0);
         });
-        awaitWriter();
+        editor.awaitWriter();
     }
 
     void failFinalDraft() throws Exception {
@@ -520,7 +585,7 @@ final class DraftSteps {
             assertTrue(retry.isEnabled());
             retry.doClick(0);
         });
-        awaitWriter();
+        editor.awaitWriter();
         assertTrue(Edt.call(editor.files::isEnabled));
         assertEquals(1L, editor.quit.getCount());
         try (Notebook saved = TiffReader.open(draft())) {

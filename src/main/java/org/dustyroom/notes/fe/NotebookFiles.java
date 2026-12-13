@@ -22,12 +22,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.Setter;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.Publication;
 import org.dustyroom.notes.be.io.Worksheet;
@@ -52,6 +54,8 @@ final class NotebookFiles extends JMenu {
     private final Supplier<Path> chooseSave;
     private final Consumer<String> showError;
 
+    @Setter(AccessLevel.PACKAGE)
+    private Predicate<Path> confirmReplacement = this::askToReplace;
     private final Supplier<SaveDecision> confirm;
     private final Runnable quit;
     private final ExecutorService cleanup = Executors.newSingleThreadExecutor(
@@ -175,9 +179,13 @@ final class NotebookFiles extends JMenu {
 
     void cancelWaitingOpen() {
         if (waitingToOpen) {
-            waitingToOpen = false;
-            openRequest++;
+            cancelOpen();
         }
+    }
+
+    private void cancelOpen() {
+        waitingToOpen = false;
+        openRequest++;
     }
 
     private void stopCheckpoint() {
@@ -258,11 +266,9 @@ final class NotebookFiles extends JMenu {
         });
 
         int shortcut = NotebookWindow.menuShortcutMask();
-        addItem("file.new", () -> leave(saved -> discardThen(saved, () -> {
-            openRequest++;
-            replace(NotebookFactory.createBlank());
-            firePropertyChange("documentOpened", null, new NotebookDocument(null, page.getNotebook().getId()));
-        }))).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
+        addItem("file.new", () -> leaveForBlank(() ->
+                firePropertyChange("documentOpened", null, new NotebookDocument(null, page.getNotebook().getId()))))
+                .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcut));
         addItem("file.open", () -> open(chooseOpen.get()))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
         addItem("file.save", this::saveCurrent)
@@ -291,11 +297,6 @@ final class NotebookFiles extends JMenu {
         return currentDocument == null ? null : currentDocument.getPath();
     }
 
-    private Publication destination() {
-        NotebookSave pending = latestSave();
-        return pending == null ? currentDocument : pending.publication;
-    }
-
     private NotebookSave latestSave() {
         NotebookSave pending = saves.latest(page.getNotebook());
         return pending != null && pending.number > activePublication ? pending : null;
@@ -309,9 +310,9 @@ final class NotebookFiles extends JMenu {
         if (quitting || closing) {
             return;
         }
-        openRequest++;
+        cancelOpen();
         Notebook notebook = page.getNotebook();
-        if (checkpoints != null && !onHome && destination() == null) {
+        if (checkpoints != null && !onHome && currentDocument == null && latestSave() == null) {
             page.finishStroke();
             if (notebook.isModified() || checkpoints.owns(notebook)) {
                 writeFinalDraft(notebook, true);
@@ -467,21 +468,35 @@ final class NotebookFiles extends JMenu {
                 save.retireThrough = mark;
                 return;
             }
-            try {
-                checkpoints.discardSaved(save.owner, mark);
-            } catch (IOException failure) {
-                SwingUtilities.invokeLater(() -> showError.accept(I18n.text("file.draftCleanupFailure",
-                        save.path().getFileName(), failure.getMessage())));
-            }
+            discardSavedDraft(save, mark, this::reportWarning);
         });
     }
 
+    private void discardSavedDraft(NotebookSave save, long mark, Consumer<String> warn) {
+        try {
+            checkpoints.discardSaved(save.owner, mark);
+        } catch (IOException failure) {
+            warn.accept(I18n.text("file.draftCleanupFailure", save.path().getFileName(), failure.getMessage()));
+        }
+    }
+
+    private void reportWarning(String message) {
+        SwingUtilities.invokeLater(() -> showError.accept(message));
+    }
+
     void goHome(Runnable showHome) {
-        handleCommand(() -> leave(saved -> discardThen(saved, () -> {
-            openRequest++;
-            replace(NotebookFactory.createBlank());
-            showHome.run();
-        })));
+        handleCommand(() -> leaveForBlank(showHome));
+    }
+
+    private void leaveForBlank(Runnable proceed) {
+        leave(saved -> {
+            // A pending Save may finish while its successor's draft is being discarded.
+            cancelOpen();
+            discardThen(saved, () -> {
+                replace(NotebookFactory.createBlank());
+                proceed.run();
+            });
+        });
     }
 
     private JMenuItem addItem(String name, Runnable action) {
@@ -524,6 +539,11 @@ final class NotebookFiles extends JMenu {
         return path;
     }
 
+    private boolean askToReplace(Path target) {
+        return JOptionPane.showConfirmDialog(page, I18n.text("file.replace", target.getFileName()),
+                I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+    }
+
     private void confirmDestination(Path path, boolean recovering, Consumer<Publication> approved) {
         if (path == null) {
             return;
@@ -546,8 +566,7 @@ final class NotebookFiles extends JMenu {
                 }
             }
             return () -> {
-                if (publication.replacesFile() && JOptionPane.showConfirmDialog(page, I18n.text("file.replace", target.getFileName()),
-                        I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+                if (publication.replacesFile() && !confirmReplacement.test(target)) {
                     return;
                 }
                 if (recovering && editing != currentDocument) {
@@ -665,16 +684,20 @@ final class NotebookFiles extends JMenu {
         if (path == null || !isEnabled()) {
             return;
         }
-        long request = ++openRequest;
-        waitingToOpen = false;
+        cancelOpen();
+        long request = openRequest;
         leave(saved -> {
             waitingToOpen = true;
             waitToOpen(path, request, saved);
         });
     }
 
+    private boolean canOpen(long request) {
+        return request == openRequest && !quitting && !closing && !page.gestureActive();
+    }
+
     private void waitToOpen(Path path, long request, boolean saved) {
-        if (request != openRequest || quitting || closing || page.gestureActive()) {
+        if (!canOpen(request)) {
             return;
         }
         if (editingOnWorker) {
@@ -683,31 +706,25 @@ final class NotebookFiles extends JMenu {
         }
         List<Path> pending = pendingPaths;
         if (pending.isEmpty()) {
-            readDocument(path, saved);
+            readDocument(path, request, saved);
             return;
         }
-        CompletableFuture.supplyAsync(() -> {
-            for (Path target : pending) {
-                if (DocumentPaths.readsDestination(target, path)) {
-                    return target;
-                }
-            }
-            return null;
-        }).thenAcceptAsync(target -> {
-            if (request != openRequest || quitting || page.gestureActive()) {
+        CompletableFuture<Path> match = CompletableFuture.supplyAsync(() -> DocumentPaths.pendingDestination(pending, path));
+        match.thenAcceptAsync(target -> {
+            if (!canOpen(request)) {
                 return;
             }
             if (editingOnWorker || pendingPaths != pending) {
                 waitToOpen(path, request, saved);
             } else if (target == null) {
-                readDocument(path, saved);
+                readDocument(path, request, saved);
             } else {
                 saves.publication(target).thenRunAsync(() -> waitToOpen(path, request, saved), SwingUtilities::invokeLater);
             }
         }, SwingUtilities::invokeLater);
     }
 
-    private void readDocument(Path path, boolean saved) {
+    private void readDocument(Path path, long request, boolean saved) {
         waitingToOpen = false;
         Notebook previous = page.getNotebook();
         boolean discard = !saved && checkpoints != null && checkpoints.owns(previous);
@@ -718,7 +735,13 @@ final class NotebookFiles extends JMenu {
                 if (discard) {
                     discardDraft(previous).join();
                 }
-                return () -> showDocument(publication, opened);
+                return () -> {
+                    if (canOpen(request)) {
+                        showDocument(publication, opened);
+                    } else {
+                        release(opened);
+                    }
+                };
             } catch (RuntimeException failure) {
                 opened.close();
                 throw failure;
@@ -823,24 +846,20 @@ final class NotebookFiles extends JMenu {
     }
 
     private void save(boolean copy, Runnable afterSave) {
-        Publication current = copy ? null : destination();
-        if (current != null) {
-            saveTo(current, afterSave, false);
-            return;
+        if (!copy) {
+            NotebookSave pending = latestSave();
+            Publication current = pending == null ? currentDocument : pending.publication;
+            if (current != null) {
+                saveTo(current, pending, afterSave, false);
+                return;
+            }
         }
-        chooseDestination(false, publication -> saveTo(publication, afterSave, copy));
+        chooseDestination(false, publication -> saveTo(publication, latestSave(), afterSave, copy));
     }
 
     private void chooseDestination(boolean recovering, Consumer<Publication> approved) {
         if (chooseSave != null) {
-            Path chosen = chooseSave.get();
-            if (chosen != null) {
-                if (recovering) {
-                    confirmDestination(chosen, true, approved);
-                } else {
-                    approved.accept(Publication.create(chosen));
-                }
-            }
+            confirmDestination(chooseSave.get(), recovering, approved);
             return;
         }
         run("file.save", null, () -> {
@@ -859,13 +878,12 @@ final class NotebookFiles extends JMenu {
         }));
     }
 
-    private void saveTo(Publication publication, Runnable afterSave, boolean copy) {
+    private void saveTo(Publication publication, NotebookSave prior, Runnable afterSave, boolean copy) {
         Path target = publication.getPath();
         if (isDraftPath(target)) {
             showError.accept(I18n.text("draft.reserved"));
             return;
         }
-        NotebookSave prior = latestSave();
         boolean continuation = prior != null && prior.publication == publication;
         if (!continuation && saves.reserved(target)) {
             showError.accept(I18n.text("file.destinationBusy", target.getFileName()));
@@ -920,11 +938,7 @@ final class NotebookFiles extends JMenu {
             warnings.add(I18n.text("file.positionFailure", target.getFileName(), failure.getMessage()));
         }
         if (draft != null) {
-            try {
-                checkpoints.discardSaved(save.owner, save.draftLimit());
-            } catch (IOException failure) {
-                warnings.add(I18n.text("file.draftCleanupFailure", target.getFileName(), failure.getMessage()));
-            }
+            discardSavedDraft(save, save.draftLimit(), warnings::add);
         }
         return warnings;
     }
@@ -1044,11 +1058,8 @@ final class NotebookFiles extends JMenu {
         saves.writer.execute(() -> {
             try (Notebook snapshot = save.snapshot) {
                 if (removeDraft) {
-                    checkpoints.discardSaved(save.owner, save.draftLimit());
+                    discardSavedDraft(save, save.draftLimit(), this::reportWarning);
                 }
-            } catch (IOException failure) {
-                SwingUtilities.invokeLater(() -> showError.accept(I18n.text("file.draftCleanupFailure",
-                        save.path().getFileName(), failure.getMessage())));
             }
         });
     }
@@ -1079,9 +1090,12 @@ final class NotebookFiles extends JMenu {
         try {
             result = task.get();
         } catch (ExecutionException exception) {
+            Throwable cause = exception.getCause();
+            System.getLogger(NotebookFiles.class.getName()).log(System.Logger.Level.DEBUG,
+                    "Could not complete " + operation, cause);
             showError.accept(I18n.text("file.failure", I18n.text(operation),
                     path == null ? I18n.text("file.notebook") : path.getFileName(),
-                    exception.getCause().getMessage()));
+                    cause.getMessage()));
             return;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();

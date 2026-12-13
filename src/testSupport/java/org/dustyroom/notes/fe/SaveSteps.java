@@ -2,8 +2,6 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Color;
 import java.awt.Point;
-import java.awt.SecondaryLoop;
-import java.awt.Toolkit;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,9 +12,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
-import javax.swing.SwingUtilities;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.Publication;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.SheetSize;
@@ -39,16 +37,42 @@ final class SaveSteps {
     private Path failed;
     private UUID failedId;
     private Notebook current;
+    private int[] currentInk;
 
-    void chooseReservedDraft() {
-        editor.chooseDestination("draft.tif");
+    void chooseReservedDraft(String destination) throws Exception {
+        if (!destination.equals("draft.tif")) {
+            new DestinationFiles(editor.directory, "draft.tif", destination).prepare("file-link");
+        }
+        editor.chooseDestination(destination);
         editor.decision = SaveDecision.SAVE;
     }
 
     void assertReservedNameRejected() throws Exception {
         editor.assertErrorContains(I18n.text("draft.reserved"));
         assertTrue(Edt.call(() -> editor.files.getPendingPaths().isEmpty()));
-        assertTrue(Files.notExists(editor.destination));
+        assertTrue(Files.notExists(editor.path("draft.tif")));
+        assertNull(editor.replacementPrompt);
+    }
+
+    void declineReplacement(String fixture) throws Exception {
+        editor.chooseDestination("existing.tif");
+        ROOT.copy(fixture, editor.destination);
+        editor.replaceExisting = false;
+        Edt.run(() -> {
+            current = editor.page.getNotebook();
+            currentInk = RasterChecks.pixels(editor.page.page());
+            editor.clickFile(3, "Save As…");
+        });
+    }
+
+    void assertDeclinedReplacement(String fixture) throws Exception {
+        Edt.run(() -> {
+            assertEquals(editor.destination, editor.replacementPrompt);
+            assertTrue(editor.files.getPendingPaths().isEmpty());
+            assertNull(editor.error);
+        });
+        ROOT.assertBytes(fixture, editor.destination);
+        assertCurrentInkUnchanged();
     }
 
     private void recover() {
@@ -82,10 +106,12 @@ final class SaveSteps {
         failed = editor.destination;
         editor.withWriterPaused(() -> {
             failedId = editor.page.getNotebook().getId();
-            editor.files.requestSave();
-            editor.drawDot(12, 14);
             snapshot = RasterChecks.pixels(editor.page.page());
-            editor.files.requestSave();
+            editor.requestSave();
+            editor.drawDot(12, 14);
+            laterInk = RasterChecks.pixels(editor.page.page());
+            assertFalse(Arrays.equals(snapshot, laterInk));
+            editor.requestSave();
             editor.clickFile(0, "New Notebook");
         });
         awaitFailure();
@@ -102,8 +128,10 @@ final class SaveSteps {
                 editor.save();
             }
             editor.drawDot(10, 11);
-            current = Edt.call(editor.page::getNotebook);
-            laterInk = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+            Edt.run(() -> {
+                current = editor.page.getNotebook();
+                currentInk = RasterChecks.pixels(editor.page.page());
+            });
             editor.busy(this::recover);
         } finally {
             if (resume != null) {
@@ -116,16 +144,11 @@ final class SaveSteps {
 
     private void publishWhileChoosing(CompletableFuture<Void> resume) throws Exception {
         Edt.run(() -> {
-            editor.files.requestSave();
+            editor.requestSave();
             CompletableFuture<Void> saved = editor.files.saves.publication(editor.destination);
             editor.duringSaveDialog = () -> {
-                // Keep dispatching publication callbacks just as a modal JFileChooser does.
-                SecondaryLoop modal = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
-                saved.copy().orTimeout(10, TimeUnit.SECONDS)
-                        .whenCompleteAsync((ignored, error) -> modal.exit(), SwingUtilities::invokeLater);
                 resume.complete(null);
-                assertTrue(modal.enter());
-                assertTrue(saved.isDone());
+                Edt.await(saved);
             };
         });
     }
@@ -155,19 +178,28 @@ final class SaveSteps {
         Edt.run(() -> editor.files.addPropertyChangeListener("documentSaved",
                 event -> writes.add((NotebookDocument) event.getNewValue())));
         editor.chooseDestination("recovered.tif");
-        editor.busy(this::recover);
+        // Only replacement takes this monitor. Inspect the new file before the second save overwrites it.
+        synchronized (Publication.class) {
+            editor.busy(this::recover);
+            FileSession.until("First recovered version published", () -> !writes.isEmpty());
+            editor.assertSavedInk(snapshot);
+        }
         editor.awaitSaves();
         try (Notebook saved = TiffReader.open(editor.destination)) {
             assertNotEquals(failedId, saved.getId());
             NotebookDocument expected = new NotebookDocument(editor.destination, saved.getId());
             assertEquals(List.of(expected, expected), writes);
-            assertArrayEquals(snapshot, RasterChecks.pixels(saved.getPage()));
+            assertArrayEquals(laterInk, RasterChecks.pixels(saved.getPage()));
         }
         assertTrue(Files.notExists(failed));
+        assertCurrentInkUnchanged();
+    }
+
+    private void assertCurrentInkUnchanged() throws Exception {
         Edt.run(() -> {
             assertSame(current, editor.page.getNotebook());
             assertTrue(current.isModified());
-            assertArrayEquals(laterInk, RasterChecks.pixels(editor.page.page()));
+            assertArrayEquals(currentInk, RasterChecks.pixels(editor.page.page()));
         });
     }
 
@@ -216,7 +248,7 @@ final class SaveSteps {
     }
 
     void assertFirstSave() throws Exception {
-        assertSavedInk(snapshot);
+        editor.assertSavedInk(snapshot);
     }
 
     void undoAndRedoAcrossSave() throws Exception {
@@ -232,7 +264,7 @@ final class SaveSteps {
 
     void saveLaterInk() throws Exception {
         editor.save();
-        assertSavedInk(laterInk);
+        editor.assertSavedInk(laterInk);
         assertFalse(Edt.call(() -> editor.page.getNotebook().isModified()));
     }
 
@@ -240,7 +272,7 @@ final class SaveSteps {
         snapshot = RasterChecks.pixels(editor.page.page());
         editor.page.clearInk();
         assertFalse(Arrays.equals(snapshot, RasterChecks.pixels(editor.page.page())));
-        editor.files.requestSave();
+        editor.requestSave();
         assertTrue(editor.files.getPendingPaths().contains(editor.destination));
 
         editor.page.undo.actionPerformed(null);
@@ -270,26 +302,26 @@ final class SaveSteps {
             assertEquals(1, editor.prompts);
         });
         editor.awaitQuit();
-        assertSavedInk(snapshot);
+        editor.assertSavedInk(snapshot);
     }
 
     void choosePendingNameInSecondNotebook() throws Exception {
         editor.chooseDestination("notebook.tif");
         editor.withWriterPaused(() -> {
             snapshot = RasterChecks.pixels(editor.page.page());
-            editor.files.requestSave();
+            editor.requestSave();
             editor.clickFile(0, "New Notebook");
             editor.drawDot(8, 8);
             laterInk = RasterChecks.pixels(editor.page.page());
             assertFalse(Arrays.equals(snapshot, laterInk));
-            editor.files.requestSave();
+            editor.requestSave();
             editor.assertErrorContains(editor.destination.getFileName().toString());
         });
         editor.awaitSaves();
     }
 
     void assertOnlyFirstNotebookPublished() throws Exception {
-        assertSavedInk(snapshot);
+        editor.assertSavedInk(snapshot);
         Edt.run(() -> {
             assertArrayEquals(laterInk, RasterChecks.pixels(editor.page.page()));
             assertTrue(editor.page.getNotebook().isModified());
@@ -300,9 +332,9 @@ final class SaveSteps {
         editor.chooseDestination("notebook.tif");
         CompletableFuture<Void> resume = editor.pauseWriter();
         try {
-            Edt.run(editor.files::requestSave);
+            Edt.run(editor::requestSave);
             editor.drawDot(8, 8);
-            Edt.run(editor.files::requestSave);
+            Edt.run(editor::requestSave);
             ROOT.copy(fixture, editor.destination);
         } finally {
             resume.complete(null);
@@ -350,7 +382,7 @@ final class SaveSteps {
     private void retryAndCheckSnapshot() throws Exception {
         Edt.run(() -> editor.files.retrySave(editor.destination));
         editor.awaitSaves();
-        assertSavedInk(snapshot);
+        editor.assertSavedInk(snapshot);
     }
 
     private void awaitFailure() throws Exception {
@@ -368,8 +400,8 @@ final class SaveSteps {
         editor.drawDot(3, 4);
         editor.withWriterPaused(() -> {
             snapshot = RasterChecks.pixels(editor.page.page());
-            editor.files.requestSave();
-            editor.files.requestSave();
+            editor.requestSave();
+            editor.requestSave();
             assertNull(editor.error);
             editor.drawDot(8, 8);
             laterInk = RasterChecks.pixels(editor.page.page());
@@ -396,7 +428,7 @@ final class SaveSteps {
         Edt.run(() -> {
             assertEquals(1, editor.page.getNotebook().currentIndex());
             snapshot = RasterChecks.pixels(editor.page.page());
-            editor.files.requestSave();
+            editor.requestSave();
             assertEquals(I18n.text("file.savePageTooLarge"), editor.error);
             assertTrue(editor.files.getPendingPaths().isEmpty());
             assertTrue(editor.page.getNotebook().isModified());
@@ -422,7 +454,7 @@ final class SaveSteps {
     void tryAnotherNameWhileFailedSnapshotIsHeld() throws Exception {
         Path failed = editor.destination;
         editor.chooseDestination("retry.tif");
-        Edt.run(editor.files::requestSave);
+        Edt.run(editor::requestSave);
         assertEquals(I18n.text("file.saveQueueFull"), editor.error);
         Edt.run(() -> editor.files.discardFailedSave(failed));
         editor.awaitSaves();
@@ -436,8 +468,8 @@ final class SaveSteps {
         editor.assertErrorContains(editor.destination.getFileName().toString());
         int previousErrors = editor.errors;
         editor.chooseDestination(second);
-        Edt.run(() -> editor.files.getItem(3).doClick(0));
-        editor.files.saves.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        Edt.run(() -> editor.clickFile(3, "Save As…"));
+        editor.awaitWriter();
         assertEquals(previousErrors, Edt.call(() -> editor.errors));
         assertSeparatePublications(editor.path(first), editor.destination);
     }
@@ -450,15 +482,19 @@ final class SaveSteps {
                                                .map(Path::toString)
                                                .toList();
             assertEquals(List.of(first.toString(), second.toString()), pending);
-            assertNotSame(saves.publication(first), saves.publication(second));
-            assertFalse(saves.publication(first).isDone());
-            assertFalse(saves.publication(second).isDone());
+            CompletableFuture<Void> firstPublication = saves.publication(first);
+            CompletableFuture<Void> secondPublication = saves.publication(second);
+            assertNotSame(firstPublication, secondPublication);
+            assertFalse(firstPublication.isDone());
+            assertFalse(secondPublication.isDone());
         });
     }
 
     void failBothDestinations(String first, String second) throws Exception {
         DestinationFiles paths = new DestinationFiles(editor.directory, first, second);
         paths.prepare("existing-sensitive");
+        // Both names must exist to prove they are distinct. Block replacement after approval.
+        Files.createDirectory(paths.getTarget().resolveSibling(".yonaka-save.lock"));
         editor.launchWithInk();
         editor.chooseDestination(first);
         editor.save();
@@ -494,10 +530,10 @@ final class SaveSteps {
                 editor.page.endStroke(new Point(3, 4));
                 snapshot = RasterChecks.pixels(editor.page.page());
                 Notebook owner = editor.page.getNotebook();
-                editor.files.requestSave();
+                editor.requestSave();
                 NotebookSave first = editor.files.saves.latest(owner);
                 assertNotNull(first);
-                editor.files.requestSave();
+                editor.requestSave();
                 assertSame(first, editor.files.saves.latest(owner));
                 editor.files.saves.writer.execute(() -> {
                     firstOnDisk.complete(null);
@@ -508,7 +544,7 @@ final class SaveSteps {
                 editor.page.endStroke(later);
                 laterInk = RasterChecks.pixels(editor.page.page());
                 assertFalse(Arrays.equals(snapshot, laterInk));
-                editor.files.requestSave();
+                editor.requestSave();
                 assertNotSame(first, editor.files.saves.latest(owner));
                 assertTrue(editor.files.isEnabled());
                 editor.files.requestQuit();
@@ -517,18 +553,12 @@ final class SaveSteps {
                 assertEquals(1L, editor.quit.getCount());
             });
             firstOnDisk.get(10, TimeUnit.SECONDS);
-            assertSavedInk(snapshot);
+            editor.assertSavedInk(snapshot);
         } finally {
             allowSecond.complete(null);
         }
         editor.awaitQuit();
         assertEquals(2, publications);
-        assertSavedInk(laterInk);
-    }
-
-    private void assertSavedInk(int[] expected) throws Exception {
-        try (Notebook saved = TiffReader.open(editor.destination)) {
-            assertArrayEquals(expected, RasterChecks.pixels(saved.getPage()));
-        }
+        editor.assertSavedInk(laterInk);
     }
 }

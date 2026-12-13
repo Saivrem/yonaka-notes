@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class PublicationTest extends TiffTestBase {
     @Test
     void anotherProcessRechecksTheVersionAfterAcquiringThePublicationLock() throws Exception {
-        StagingFiles files = new StagingFiles(workspace);
+        StagingFiles files = stagingFiles();
         files.install("home/red-ink.tif");
         PublicationProbe.replaceWhileAnotherProcessWaits(files, "home/blue-ink.tif", "home/red-ink.tif");
         files.assertPublished("home/blue-ink.tif");
@@ -20,7 +20,7 @@ class PublicationTest extends TiffTestBase {
 
     @Test
     void cleanupFailureDoesNotUndoCreationOrPreventTheNextSave() throws Exception {
-        StagingFiles files = new StagingFiles(workspace);
+        StagingFiles files = stagingFiles();
         Publication publication = Publication.create(files.getTarget());
         publication.publish(files.stage("home/red-ink.tif"));
         Path blocked = files.blockCleanup();
@@ -32,7 +32,7 @@ class PublicationTest extends TiffTestBase {
 
     @Test
     void confirmedOverwriteRejectsAnInPlaceEdit() throws Exception {
-        StagingFiles files = new StagingFiles(workspace);
+        StagingFiles files = stagingFiles();
         files.install("home/red-ink.tif");
         Publication publication = Publication.inspect(files.getTarget());
         files.editInPlace("home/blue-ink.tif");

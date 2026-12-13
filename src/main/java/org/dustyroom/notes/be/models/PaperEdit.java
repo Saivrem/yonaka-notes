@@ -58,8 +58,6 @@ final class PaperEdit {
         } else {
             // Preset rasters may refer to a TIFF that the next Save will replace.
             release();
-            background.reset();
-            original.reset();
         }
     }
 

@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import javax.imageio.stream.ImageInputStream;
 import org.dustyroom.notes.be.io.TiffLayers;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
@@ -73,11 +72,7 @@ public final class SaveRevisions implements AutoCloseable {
     }
 
     public void assertOriginalReleased() {
-        assertThrows(IOException.class, () -> {
-            try (ImageInputStream input = original.open(0)) {
-                input.read();
-            }
-        }, "All owners of the original TIFF generation released it");
+        MultipageChecks.assertReleased(original);
     }
 
     public void assertOriginalAvailable() throws IOException {

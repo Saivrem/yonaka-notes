@@ -78,6 +78,29 @@ class SaveSnapshotTest extends PageTestBase {
     }
 
     @Test
+    void aSaveFinishingAfterDeletionLeavesUndoIndependentOfBothTiffVersions() throws Exception {
+        PageFixture pages = pages("multipage/edit");
+        pages.save("source", false);
+        Notebook book = pages.getBook();
+        SaveRevisions saves = revisions(pages);
+        saves.capture("first");
+        book.deletePage(0);
+
+        saves.publish(0);
+        saves.assertOriginalReleased();
+        StoredPage published = book.storedPage(0);
+        saves.close();
+        pages.save("source", false);
+        MultipageChecks.assertReleased(published);
+
+        book.undo();
+        pages.assertPixel("first-marked");
+        assertTrue(book.isModified());
+        book.redo();
+        assertFalse(book.isModified());
+    }
+
+    @Test
     void retainsBothRevisionsForRetryAfterAWriteFailure() throws Exception {
         SaveRevisions saves = revisions(pages("multipage/edit"));
         saves.capture("first");

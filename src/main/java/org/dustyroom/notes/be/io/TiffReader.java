@@ -118,7 +118,7 @@ public final class TiffReader {
     }
 
     public static BufferedImage readDirectory(StoredPage page, int size) throws IOException {
-        try (TiffSource source = new TiffSource(page.open(page.getOffset()))) {
+        try (TiffSource source = new TiffSource(page)) {
             return source.read(size);
         }
     }

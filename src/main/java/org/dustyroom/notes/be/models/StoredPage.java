@@ -21,36 +21,22 @@ public final class StoredPage {
     private final int index;
     @EqualsAndHashCode.Include
     private final long offset;
-    @Getter(AccessLevel.NONE)
-    private final TemporaryLayer staged;
-
-    StoredPage(TiffGeneration source, int index, long offset) {
-        this(source, index, offset, null);
-    }
 
     @EqualsAndHashCode.Include
     public Path getFile() {
         return source.getFile();
     }
 
-    void pin() throws IOException {
-        if (staged == null) {
-            source.pin();
-        }
+    boolean isStaged() {
+        return source.isLayer();
     }
 
     public void retain() {
         source.retain();
-        if (staged != null) {
-            staged.retain();
-        }
     }
 
     public void release() {
         source.close();
-        if (staged != null) {
-            staged.release();
-        }
     }
 
     public ImageInputStream open(long directory) throws IOException {

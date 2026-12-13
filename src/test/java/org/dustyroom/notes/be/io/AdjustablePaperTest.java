@@ -125,8 +125,7 @@ class AdjustablePaperTest extends PaperHistoryTestBase {
 
     @Test
     void copiedImagePaperRemainsIndependentAfterEvictionAndReopening() throws Exception {
-        PageFixture pages = pages("adjust/copy");
-        pages.fitImage("adjust/blue-12.png");
+        PageFixture pages = fittedImagePage();
         pages.adjust("shifted");
         pages.draw("dot");
         int[] paper = rendered(pages);

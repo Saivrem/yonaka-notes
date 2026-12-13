@@ -5,6 +5,12 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.Paper;
 
 public abstract class PaperHistoryTestBase extends PageTestBase {
+    protected final PageFixture fittedImagePage() throws IOException {
+        PageFixture pages = pages("adjust/copy");
+        pages.fitImage("adjust/blue-12.png");
+        return pages;
+    }
+
     protected final PageFixture threeImagePages() throws IOException {
         PageFixture pages = pages("adjust/copy");
         pages.fitImage("adjust/red-4.png");

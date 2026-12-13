@@ -2,14 +2,13 @@ package org.dustyroom.notes.be.models;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.concurrent.Executor;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
-import org.dustyroom.notes.be.io.TiffWriter;
+import org.dustyroom.notes.be.io.JpegPaper;
 import org.dustyroom.notes.be.io.TiffGeneration;
+import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.utils.RasterImages;
 
 final class SheetLayer {
@@ -18,7 +17,6 @@ final class SheetLayer {
     private BufferedImage image;
     @Getter(AccessLevel.PACKAGE)
     private StoredPage stored;
-    private TemporaryLayer temporary;
     private Object version = new Object();
 
     BufferedImage read() throws IOException {
@@ -47,7 +45,7 @@ final class SheetLayer {
 
     void stageOriginal(BufferedImage source) throws IOException {
         change(source);
-        stage(true);
+        stage(false);
         image = null;
     }
 
@@ -75,46 +73,41 @@ final class SheetLayer {
         stored = value;
     }
 
-    void change(BufferedImage value) {
+    private void change(BufferedImage value) {
+        change(value, Runnable::run);
+    }
+
+    void change(BufferedImage value, Executor cleanup) {
         image = value;
-        setStored(null);
+        setStored(null, cleanup);
         version = new Object();
     }
 
-    void reset() {
-        change(null);
-    }
-
     void stage(boolean independent) throws IOException {
-        if (stored != null && (!independent || temporary != null && stored.getFile().equals(temporary.getPath()))) {
+        if (stored != null && (!independent || stored.isStaged())) {
             return;
         }
-        BufferedImage raster = read();
-        if (raster == null) {
-            return;
-        }
-        Path path = Files.createTempFile("yonaka-page-", ".tif");
-        try {
-            long offset = TiffWriter.stageRaster(raster, path);
-            release();
-            temporary = new TemporaryLayer(path);
-            try (TiffGeneration source = new TiffGeneration(path)) {
-                setStored(new StoredPage(source, 0, offset, temporary));
-            }
-        } catch (IOException | RuntimeException | Error failure) {
-            Files.deleteIfExists(path);
-            throw failure;
-        }
+        writeLayer(null, independent);
     }
 
-    /** Keep the exact TIFF layer, including any original JPEG tiles, for copies and Undo. */
-    StoredPage stagePaper() throws IOException {
-        if (stored == null) {
-            stage(false);
-        } else {
-            stored.pin();
+    /** Detach the fitted paper without recompressing its original JPEG tiles. */
+    void stagePaper() throws IOException {
+        if (stored != null && stored.isStaged()) {
+            return;
         }
-        return stored;
+        writeLayer(JpegPaper.read(stored), true);
+    }
+
+    private void writeLayer(JpegPaper paper, boolean compress) throws IOException {
+        if (image == null && stored == null) {
+            return;
+        }
+        try (TiffGeneration layer = TiffGeneration.createLayer()) {
+            long offset = paper == null
+                    ? TiffWriter.stageRaster(read(), layer.getFile(), compress)
+                    : paper.stage(layer.getFile());
+            setStored(new StoredPage(layer, 0, offset));
+        }
     }
 
     void snapshotTo(SheetLayer target, boolean mutable) {
@@ -128,23 +121,10 @@ final class SheetLayer {
     void acceptSavedLayer(SheetLayer saved, Executor cleanup) {
         if (version == saved.version) {
             setStored(saved.stored, cleanup);
-            releaseTemporary(cleanup);
-        }
-    }
-
-    private void releaseTemporary(Executor executor) {
-        if (temporary != null) {
-            executor.execute(temporary::release);
-            temporary = null;
         }
     }
 
     void release() {
         setStored(null);
-        releaseTemporary();
-    }
-
-    void releaseTemporary() {
-        releaseTemporary(Runnable::run);
     }
 }

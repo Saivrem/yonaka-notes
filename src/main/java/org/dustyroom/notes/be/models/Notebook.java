@@ -2,6 +2,7 @@ package org.dustyroom.notes.be.models;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Transparency;
 import java.awt.image.BufferedImage;
 import java.awt.image.IndexColorModel;
 import java.io.IOException;
@@ -9,11 +10,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -70,15 +69,7 @@ public final class Notebook implements AutoCloseable {
             for (NotebookSheet sheet : sheets) {
                 NotebookSheet copy = new NotebookSheet(sheet.getIdentity());
                 snapshot.sheets.add(copy);
-                copy.setPaper(sheet.getPaper());
-                copy.setPaperName(sheet.getPaperName());
-                copy.setRevision(sheet.getRevision());
-                copy.setDensity(sheet.getDensity());
-                copy.setResolution(sheet.getResolution());
-                copy.setPlacement(sheet.getPlacement());
-                sheet.getInk().snapshotTo(copy.getInk(), true);
-                sheet.getOriginal().snapshotTo(copy.getOriginal(), false);
-                sheet.getBackground().snapshotTo(copy.getBackground(), false);
+                sheet.snapshotTo(copy);
             }
             NotebookSheet activeCopy = snapshot.active();
             snapshot.page = activeCopy.getInk().getImage();
@@ -194,12 +185,23 @@ public final class Notebook implements AutoCloseable {
     }
 
     public BufferedImage readOriginal(int index) throws IOException {
-        StoredPage stored = sheets.get(index).getOriginal().getStored();
-        if (stored != null) {
-            return stored.read(0);
+        return readOriginal(index, null);
+    }
+
+    /** The writer may already have decoded the unchanged source as the fitted paper. */
+    public BufferedImage readOriginal(int index, BufferedImage rendered) throws IOException {
+        NotebookSheet sheet = sheets.get(index);
+        StoredPage original = sheet.getOriginal().getStored();
+        if (original == null) {
+            // Notebooks saved before adjustable paper carry only the fitted sheet.
+            return rendered != null ? rendered : readBackground(index);
         }
-        // Notebooks saved before adjustable paper carry the original fitted sheet.
-        return readBackground(index);
+
+        SheetLayer background = sheet.getBackground();
+        if (rendered != null && original == background.getStored() && background.getImage() == null) {
+            return rendered;
+        }
+        return original.read(0);
     }
 
     public void fitImagePaper(BufferedImage original) throws IOException {
@@ -294,7 +296,7 @@ public final class Notebook implements AutoCloseable {
         }
         if (defaultPaper != preset || sheets.stream().anyMatch(sheet -> sheet.getPaper() != null && sheet.getPaper() != preset)) {
             defaultPaper = preset;
-            sheets.forEach(NotebookSheet::clearPaper);
+            sheets.forEach(sheet -> sheet.clearPaper(historyWorker));
             visiblePaper = null;
             documentRevision = ++sequence;
         }
@@ -372,11 +374,11 @@ public final class Notebook implements AutoCloseable {
         }
         if (RasterImages.isGray(page) && (pen.color().getRGB() & 0xffffff) != 0) {
             page = RasterImages.colorizeGray(page);
-            active().getInk().change(page);
-        } else if (page.getColorModel() instanceof java.awt.image.IndexColorModel
-                || (pen.isErasing() && page.getTransparency() != java.awt.Transparency.TRANSLUCENT)) {
+            active().getInk().change(page, historyWorker);
+        } else if (page.getColorModel() instanceof IndexColorModel
+                || (pen.isErasing() && page.getTransparency() != Transparency.TRANSLUCENT)) {
             page = RasterImages.withAlpha(page);
-            active().getInk().change(page);
+            active().getInk().change(page, historyWorker);
         }
         boolean standalone = gesture == null;
         if (standalone) {
@@ -416,8 +418,8 @@ public final class Notebook implements AutoCloseable {
     }
 
     private BufferedImage editableInk() {
-        if (page.getTransparency() != java.awt.Transparency.TRANSLUCENT
-                || page.getColorModel() instanceof java.awt.image.IndexColorModel) {
+        if (page.getTransparency() != Transparency.TRANSLUCENT
+                || page.getColorModel() instanceof IndexColorModel) {
             return RasterImages.withAlpha(page);
         }
         return page;
@@ -427,7 +429,6 @@ public final class Notebook implements AutoCloseable {
         if (!edit.isEmpty()) {
             edit.applyResident(target, true);
             page = target;
-            active().getInk().change(target);
             commitEdit(edit);
         }
     }
@@ -449,7 +450,7 @@ public final class Notebook implements AutoCloseable {
 
     private void commitEdit(InkEdit edit) {
         NotebookSheet sheet = active();
-        sheet.getInk().change(page);
+        sheet.getInk().change(page, historyWorker);
         sheet.setRevision(edit.getAfter());
         remember(new NotebookEdit(sheet, edit, null, -1));
     }
@@ -527,7 +528,7 @@ public final class Notebook implements AutoCloseable {
     }
 
     private void finishInkReplay(NotebookEdit step, boolean forward) {
-        active().getInk().change(page);
+        active().getInk().change(page, historyWorker);
         active().setRevision(forward ? step.getInk().getAfter() : step.getInk().getBefore());
     }
 
@@ -599,11 +600,16 @@ public final class Notebook implements AutoCloseable {
         NotebookSheet sheet = sheets.get(index);
         Paper preset = paper(index);
         sheet.getInk().stage(true);
-        sheet.stagePaper();
+        if (preset == Paper.IMAGE) {
+            sheet.stagePaper();
+        }
         int neighbor = index + 1 < sheets.size() ? index + 1 : index - 1;
         select(neighbor);
         sheets.remove(index);
         current = Math.min(index, sheets.size() - 1);
+        if (preset != Paper.IMAGE) {
+            sheet.clearPaper(Runnable::run);
+        }
         sheet.setPaper(preset);
     }
 
@@ -665,7 +671,10 @@ public final class Notebook implements AutoCloseable {
         int factor = appendFactor();
         int width = page.getWidth() * factor;
         int height = page.getHeight() * factor;
-        ImagePlacement placement = placement(current);
+        NotebookSheet source = active();
+        NotebookSheet copy = new NotebookSheet();
+        copy.setPaperName(source.getPaperName());
+        ImagePlacement placement = source.getPlacement();
         if (factor != 1) {
             try {
                 placement = new ImagePlacement(Math.multiplyExact(placement.getX(), factor),
@@ -673,24 +682,21 @@ public final class Notebook implements AutoCloseable {
             } catch (ArithmeticException failure) {
                 throw new IOException(I18n.text("error.backgroundOffset"), failure);
             }
-        }
-        NotebookSheet copy = new NotebookSheet();
-        copy.setPaperName(paperName(current));
-        if (factor != 1) {
             BufferedImage original = readOriginal(current);
             BufferedImage paper = PaperRenderer.renderImage(original, width, height, placement);
-            appendImageSheet(copy, original, paper, density(current) * factor, resolution(current), placement);
+            appendImageSheet(copy, original, paper, source.getDensity() * factor, source.getResolution(), placement);
             return;
         }
 
-        NotebookSheet source = active();
+        // Both live sheets can share the existing immutable layers until the next Save.
+        source.getBackground().stage(false);
         BufferedImage display = visiblePaper;
         copy.setPaper(Paper.IMAGE);
         copy.setPlacement(placement);
         try {
-            copy.getBackground().setStored(source.getBackground().stagePaper());
-            copy.getOriginal().setStored(source.getOriginal().stagePaper());
-            appendBlank(copy, width, height, density(current), resolution(current));
+            copy.getBackground().setStored(source.getBackground().getStored());
+            copy.getOriginal().setStored(source.getOriginal().getStored());
+            appendBlank(copy, width, height, source.getDensity(), source.getResolution());
         } catch (IOException | RuntimeException | Error failure) {
             copy.release();
             throw failure;
@@ -784,11 +790,7 @@ public final class Notebook implements AutoCloseable {
     public void releaseSnapshotImages() {
         page = null;
         visiblePaper = null;
-        for (NotebookSheet sheet : sheets) {
-            sheet.getInk().setImage(null);
-            sheet.getBackground().setImage(null);
-            sheet.getOriginal().setImage(null);
-        }
+        sheets.forEach(NotebookSheet::releaseImages);
     }
 
     /** Mark the captured revision. A later edit may have moved or removed any of its sheets. */
@@ -804,13 +806,17 @@ public final class Notebook implements AutoCloseable {
         for (NotebookSheet sheet : snapshot.sheets) {
             revisions.put(sheet.getIdentity(), sheet);
         }
-        Set<NotebookSheet> currentSheets = new HashSet<>(sheets);
+        // A Save started before a deletion can mark its revision, but must leave Undo detached.
         for (NotebookEdit edit : undo) {
             if (edit.isDeletion()) {
-                currentSheets.add(edit.getSheet());
+                NotebookSheet removed = edit.getSheet();
+                NotebookSheet saved = revisions.get(removed.getIdentity());
+                if (saved != null) {
+                    removed.markSaved(saved.getRevision());
+                }
             }
         }
-        for (NotebookSheet sheet : currentSheets) {
+        for (NotebookSheet sheet : sheets) {
             NotebookSheet saved = revisions.get(sheet.getIdentity());
             if (saved == null) {
                 continue;
@@ -834,9 +840,6 @@ public final class Notebook implements AutoCloseable {
         savedOrder = sheetOrder();
         for (NotebookSheet sheet : sheets) {
             sheet.markSaved(sheet.getRevision());
-            sheet.getInk().releaseTemporary();
-            sheet.getBackground().releaseTemporary();
-            sheet.getOriginal().releaseTemporary();
         }
         savedDocumentRevision = documentRevision;
     }

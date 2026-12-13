@@ -25,6 +25,17 @@ public final class TiffGeneration implements AutoCloseable {
         this.file = file;
     }
 
+    /** A detached layer owns its file from creation until the last reader closes. */
+    public static TiffGeneration createLayer() throws IOException {
+        TiffGeneration layer = new TiffGeneration(Files.createTempFile("yonaka-page-", ".tif"));
+        layer.backing = layer.file;
+        return layer;
+    }
+
+    public synchronized boolean isLayer() {
+        return file.equals(backing);
+    }
+
     public synchronized TiffGeneration retain() {
         if (references == 0) {
             throw new IllegalStateException("Released TIFF generation");
@@ -140,11 +151,7 @@ public final class TiffGeneration implements AutoCloseable {
             return;
         }
         if (--references == 0 && backing != null) {
-            try {
-                Files.deleteIfExists(backing);
-            } catch (IOException failure) {
-                backing.toFile().deleteOnExit();
-            }
+            StagedFile.discardTemporary(backing);
             backing = null;
         }
     }

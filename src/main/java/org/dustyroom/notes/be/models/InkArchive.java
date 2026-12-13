@@ -23,6 +23,7 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.io.StagedFile;
 
 /** Session-only native raster samples. Each direction can be read independently. */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
@@ -139,10 +140,6 @@ final class InkArchive {
     }
 
     void close() {
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException failure) {
-            file.toFile().deleteOnExit();
-        }
+        StagedFile.discardTemporary(file);
     }
 }

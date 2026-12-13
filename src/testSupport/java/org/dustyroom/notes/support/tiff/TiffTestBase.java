@@ -18,6 +18,10 @@ public abstract class TiffTestBase extends NotebookTestBase {
         return resource(PaperFiles.class, () -> new PaperFiles(workspace, getProfile().papers()));
     }
 
+    protected final StagingFiles stagingFiles() {
+        return resource(StagingFiles.class, () -> new StagingFiles(workspace));
+    }
+
     protected final Path install(String fixture) throws IOException {
         return resources.copy(fixture, workspace.resolve(Path.of(fixture).getFileName()));
     }

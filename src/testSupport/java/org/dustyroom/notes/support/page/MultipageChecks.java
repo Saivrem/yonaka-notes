@@ -4,14 +4,24 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.imageio.stream.ImageInputStream;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.StoredPage;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MultipageChecks {
+    public static void assertReleased(StoredPage original) {
+        assertThrows(IOException.class, () -> {
+            try (ImageInputStream input = original.open(0)) {
+                input.read();
+            }
+        }, "All owners of the original TIFF generation released it");
+    }
+
     public static void assertOnlyActiveSheetLoaded(Notebook book, int active) {
         assertEquals(active, book.currentIndex());
         assertSame(book.getPage(), book.cachedPage(active), "Visible ink " + active);

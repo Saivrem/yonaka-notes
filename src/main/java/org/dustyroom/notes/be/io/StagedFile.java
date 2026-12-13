@@ -10,6 +10,14 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StagedFile {
+    public static void discardTemporary(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException failure) {
+            file.toFile().deleteOnExit();
+        }
+    }
+
     public static void write(Path target, FileContent content, CopyOption... moveOptions) throws IOException {
         Path temporary = Files.createTempFile(target.toAbsolutePath().getParent(), ".yonaka-", ".tmp");
         try {

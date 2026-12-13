@@ -1,6 +1,7 @@
 package org.dustyroom.notes.be.models;
 
 import java.io.IOException;
+import java.util.concurrent.Executor;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
@@ -38,24 +39,41 @@ final class NotebookSheet {
         saved = revision;
     }
 
-    void clearPaper() {
+    void snapshotTo(NotebookSheet copy) {
+        copy.paper = paper;
+        copy.paperName = paperName;
+        copy.revision = revision;
+        copy.density = density;
+        copy.resolution = resolution;
+        copy.placement = placement;
+        ink.snapshotTo(copy.ink, true);
+        original.snapshotTo(copy.original, false);
+        background.snapshotTo(copy.background, false);
+    }
+
+    void clearPaper(Executor cleanup) {
         paper = null;
         paperName = null;
         placement = ImagePlacement.FIT;
-        background.reset();
-        original.reset();
+        background.change(null, cleanup);
+        original.change(null, cleanup);
     }
 
     void stagePaper() throws IOException {
         background.stagePaper();
-        original.stagePaper();
+        original.stage(true);
     }
 
     void unload() throws IOException {
         ink.stage(false);
         background.stage(false);
+        releaseImages();
+    }
+
+    void releaseImages() {
         ink.setImage(null);
         background.setImage(null);
+        original.setImage(null);
     }
 
     void release() {

@@ -7,7 +7,17 @@ import org.dustyroom.notes.support.tiff.TiffTestBase;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 class RasterImagesTest extends TiffTestBase {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/tiff/pixel-bytes.csv", numLinesToSkip = 1)
+    void countsTheEntirePixelBufferForTheSaveBudget(String name, String fixture, int border, String layout, long bytes)
+            throws IOException {
+        BufferedImage image = displaySource(fixture, border, layout);
+        assertEquals(bytes, RasterImages.pixelBytes(image));
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvFileSource(resources = "/tiff/display.csv", numLinesToSkip = 1)
     void displayCopyMatchesJava2D(String name, String fixture, int border, String layout) throws IOException {

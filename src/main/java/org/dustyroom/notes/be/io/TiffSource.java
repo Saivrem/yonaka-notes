@@ -12,6 +12,7 @@ import javax.imageio.plugins.tiff.TIFFDirectory;
 import javax.imageio.stream.ImageInputStream;
 import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.StoredPage;
 
 final class TiffSource implements AutoCloseable {
     private final ImageInputStream input;
@@ -19,6 +20,10 @@ final class TiffSource implements AutoCloseable {
 
     TiffSource(Path path, long offset) throws IOException {
         this(new DirectoryInput(path, offset));
+    }
+
+    TiffSource(StoredPage page) throws IOException {
+        this(page.open(page.getOffset()));
     }
 
     TiffSource(ImageInputStream input) throws IOException {

@@ -1,6 +1,9 @@
 package org.dustyroom.notes.fe;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.support.editor.CanvasCase;
 import org.dustyroom.notes.support.editor.Edt;
 import org.dustyroom.notes.support.scenario.ScenarioStep;
@@ -16,6 +19,18 @@ abstract class CanvasTestBase extends EditorTestBase {
         Edt.run(() -> {
             fixture.open();
             steps.run(fixture);
+        });
+    }
+
+    final void onRepaintCanvas(String file, ScenarioStep<CanvasFixture> steps) throws Exception {
+        Path input = workspace.resolve("repaint.tif");
+        Notebook loaded = file == null ? null : own(TiffReader.open(resources.copy(file, input)));
+        onCanvas("repaint", canvas -> {
+            if (loaded != null) {
+                canvas.getPage().showNotebook(loaded);
+            }
+            canvas.attachCanvasToRoot();
+            steps.run(canvas);
         });
     }
 }

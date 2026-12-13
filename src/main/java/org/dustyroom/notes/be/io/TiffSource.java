@@ -9,25 +9,40 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.plugins.tiff.TIFFImageReadParam;
 import javax.imageio.plugins.tiff.TIFFDirectory;
-import javax.imageio.stream.FileImageInputStream;
-import org.dustyroom.notes.be.i18n.I18n;
+import javax.imageio.stream.ImageInputStream;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.models.StoredPage;
 
 final class TiffSource implements AutoCloseable {
-    private final FileImageInputStream input;
+    private final ImageInputStream input;
     private final ImageReader reader;
 
     TiffSource(Path path, long offset) throws IOException {
-        input = new DirectoryInput(path, offset);
-        reader = ImageIO.getImageReadersByFormatName("TIFF").next();
+        this(new DirectoryInput(path, offset));
+    }
+
+    TiffSource(StoredPage page) throws IOException {
+        this(page.open(page.getOffset()));
+    }
+
+    TiffSource(ImageInputStream input) throws IOException {
+        this.input = input;
+        ImageReader decoder = null;
         try {
-            if (!reader.getOriginatingProvider().canDecodeInput(input)) {
-                throw new IOException(I18n.text("error.unrecognized"));
+            decoder = ImageIO.getImageReadersByFormatName("TIFF").next();
+            if (!decoder.getOriginatingProvider().canDecodeInput(input)) {
+                throw new LocalizedIOException("error.unrecognized");
             }
-            reader.setInput(input, false, false);
-        } catch (IOException | RuntimeException failure) {
-            close();
-            throw failure;
+            decoder.setInput(input, false, false);
+            reader = decoder;
+        } catch (IOException | RuntimeException | Error failure) {
+            try (input) {
+                if (decoder != null) {
+                    decoder.dispose();
+                }
+                throw failure;
+            }
         }
     }
 
@@ -43,11 +58,7 @@ final class TiffSource implements AutoCloseable {
         return NotebookXmp.read(reader.getImageMetadata(0));
     }
 
-    TiffPreview preview(int size) throws IOException {
-        return new TiffPreview(read(size), reader.getWidth(0), reader.getHeight(0));
-    }
-
-    private BufferedImage read(int previewSize) throws IOException {
+    BufferedImage read(int previewSize) throws IOException {
         TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
         if (previewSize > 0) {
             int longest = Math.max(reader.getWidth(0), reader.getHeight(0));
@@ -64,7 +75,8 @@ final class TiffSource implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        reader.dispose();
-        input.close();
+        try (input) {
+            reader.dispose();
+        }
     }
 }

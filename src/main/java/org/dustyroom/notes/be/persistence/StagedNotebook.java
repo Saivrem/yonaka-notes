@@ -1,16 +1,14 @@
 package org.dustyroom.notes.be.persistence;
 
 import java.io.IOException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.io.Publication;
 
 @RequiredArgsConstructor
 final class StagedNotebook {
@@ -36,21 +34,7 @@ final class StagedNotebook {
         if (staged == null) {
             return;
         }
-        Path path = entry.getPath();
-        try {
-            // Linking preserves the inode and claims the original name without replacing a new file.
-            Files.createLink(path, staged);
-        } catch (FileAlreadyExistsException occupied) {
-            throw occupied;
-        } catch (IOException | UnsupportedOperationException unavailable) {
-            // Volumes such as FAT do not support hard links. Copy without replacement there.
-            try {
-                Files.copy(staged, path, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.COPY_ATTRIBUTES);
-            } catch (IOException failure) {
-                failure.addSuppressed(unavailable);
-                throw failure;
-            }
-        }
+        Publication.createFile(staged, entry.getPath());
         discard();
     }
 

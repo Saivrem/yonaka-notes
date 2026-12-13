@@ -7,11 +7,67 @@ import org.dustyroom.notes.support.page.PageFixture;
 import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.dustyroom.notes.support.page.PaperHistoryTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 import static org.dustyroom.notes.support.page.ImagePaperChecks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AdjustablePaperTest extends PaperHistoryTestBase {
+    @ParameterizedTest(name = "Missing {0} on the destination sheet")
+    @CsvFileSource(resources = "/pages/adjust/missing-layer.csv", numLinesToSkip = 1)
+    void failedSelectionKeepsEditsOnBothSheetsForRetry(String layer) throws Exception {
+        PageFixture pages = threeImagePages();
+        Notebook book = pages.getBook();
+        book.select(1);
+        pages.draw("dot");
+        book.select(0);
+        book.clearInk();
+
+        assertSelectionFailsWithoutLayer(pages, 1, layer);
+        assertVisibleLayers(pages, 0, "blank");
+        book.select(1);
+        assertVisibleLayers(pages, 1, "ink");
+        book.select(0);
+        assertVisibleLayers(pages, 0, "blank");
+    }
+
+    @Test
+    void interruptedSelectionKeepsTheActiveImageSheet() throws Exception {
+        PageFixture pages = threeImagePages();
+
+        assertInterruptedSelection(pages.getBook(), 1);
+        assertVisibleLayers(pages, 0, "ink");
+        pages.getBook().select(1);
+        assertVisibleLayers(pages, 1, "blank");
+    }
+
+    @Test
+    void cachesInkAndPaperOnlyForTheActiveSheetAcrossUndoAndRedo() throws Exception {
+        PageFixture pages = threeImagePages();
+        Notebook book = pages.getBook();
+        assertOnlyCachedSheet(book, 0);
+        book.select(1);
+        assertOnlyCachedSheet(book, 1);
+        pages.draw("dot");
+        pages.save("marked", false);
+
+        book.select(0);
+        assertOnlyCachedSheet(book, 0);
+        book.undo();
+        assertOnlyCachedSheet(book, 1);
+        pages.assertPixel("blank");
+        book.select(2);
+        assertOnlyCachedSheet(book, 2);
+        book.redo();
+        assertOnlyCachedSheet(book, 1);
+        pages.assertPixel("ink");
+
+        pages.saveAndReopen("restored", false);
+        assertLayersMatch(pages, "marked");
+        assertOnlyCachedSheet(pages.getBook(), 0);
+    }
+
     @Test
     void undoRestoresReplacedImageAfterSaveAndPageDeletion() throws Exception {
         PageFixture pages = editedGridPage();
@@ -69,19 +125,20 @@ class AdjustablePaperTest extends PaperHistoryTestBase {
 
     @Test
     void copiedImagePaperRemainsIndependentAfterEvictionAndReopening() throws Exception {
-        PageFixture pages = pages("adjust/copy");
-        pages.fitImage("adjust/blue-12.png");
+        PageFixture pages = fittedImagePage();
         pages.adjust("shifted");
         pages.draw("dot");
         int[] paper = rendered(pages);
         Notebook book = pages.getBook();
         book.appendWithSamePaper();
-        assertEquals(1, book.currentIndex());
+        assertOnlyCachedSheet(book, 1);
         assertPlacement(pages, "shifted");
         pages.assertPixel("blank");
         assertArrayEquals(paper, rendered(pages));
 
         book.select(0);
+        assertOnlyCachedSheet(book, 0);
+        pages.assertPixel("ink");
         pages.fitImage("adjust/red-4.png");
         pages.append(2);
         pages.saveAndReopen("practice", false);

@@ -37,39 +37,45 @@ public final class TiffWriter {
         if (Files.exists(destination) && TiffReader.pageCount(destination) > 1) {
             throw new IOException(I18n.text("error.singleRaster"));
         }
-        save(new Notebook(page), destination);
-    }
-
-    public static void save(Notebook notebook, Path destination) throws IOException {
-        save(notebook, destination, notebook.getId());
-    }
-
-    public static List<TiffPage> save(Notebook notebook, Path destination, UUID id) throws IOException {
-        return save(notebook, destination, id, null);
-    }
-
-    public static List<TiffPage> save(Notebook notebook, Path destination, UUID id, BufferedImage activeInk) throws IOException {
-        Path target = destination.toAbsolutePath();
-        Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
-        try {
-            List<JpegPaper> papers = encode(notebook, staging, id, activeInk);
-            TiffLayers.link(staging, papers);
-            List<TiffPage> layout = TiffLayers.read(staging);
-            Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
-            return layout;
-        } finally {
-            Files.deleteIfExists(staging);
+        try (Notebook notebook = new Notebook(page)) {
+            save(notebook, destination);
         }
     }
 
-    private static List<JpegPaper> encode(Notebook notebook, Path staging, UUID id, BufferedImage activeInk) throws IOException {
+    public static void save(Notebook notebook, Path destination) throws IOException {
+        write(notebook, destination, notebook.getId(), null);
+    }
+
+    public static void saveDocument(Notebook notebook, UUID id, Publication publication) throws IOException {
+        notebook.pinSource();
+        write(notebook, publication.getPath(), id, publication);
+    }
+
+    private static void write(Notebook notebook, Path destination, UUID id, Publication publication) throws IOException {
+        Path target = destination.toAbsolutePath();
+        Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
+        try {
+            List<JpegPaper> papers = encode(notebook, staging, id);
+            TiffLayers.link(staging, papers);
+            List<TiffPage> layout = TiffLayers.read(staging);
+            if (publication == null) {
+                Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+                return;
+            }
+            try (TiffGeneration generation = TiffGeneration.published(target, staging)) {
+                publication.publish(staging);
+                notebook.savedTo(generation, layout);
+            }
+        } finally {
+            Publication.cleanup(staging);
+        }
+    }
+
+    private static List<JpegPaper> encode(Notebook notebook, Path staging, UUID id) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(staging.toFile())) {
             writer.setOutput(output);
-            ImageWriteParam parameters = writer.getDefaultWriteParam();
-            parameters.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            parameters.setCompressionType("Deflate");
-            parameters.setCompressionQuality(0.8f);
+            ImageWriteParam parameters = lossless(writer);
             ImageWriteParam jpeg = writer.getDefaultWriteParam();
             jpeg.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
             jpeg.setCompressionType("JPEG");
@@ -77,11 +83,12 @@ public final class TiffWriter {
             List<JpegPaper> papers = new ArrayList<>(notebook.pageCount());
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
+                Paper preset = notebook.paper(index);
                 int density = notebook.density(index);
-                BufferedImage ink = activeInk != null && index == notebook.currentIndex() ? activeInk : notebook.readPage(index);
+                BufferedImage ink = notebook.readPage(index);
                 BufferedImage paper = notebook.readBackground(index);
                 if (paper == null) {
-                    paper = PaperRenderer.render(notebook.paper(index), ink.getWidth(), ink.getHeight(), density);
+                    paper = PaperRenderer.render(preset, ink.getWidth(), ink.getHeight(), density);
                 }
                 BufferedImage composite = new BufferedImage(ink.getWidth(), ink.getHeight(), BufferedImage.TYPE_INT_RGB);
                 Graphics2D graphics = composite.createGraphics();
@@ -91,8 +98,8 @@ public final class TiffWriter {
                 } finally {
                     graphics.dispose();
                 }
-                String description = TiffLayers.FORMAT + notebook.paper(index).name() + " " + notebook.getDefaultPaper().name();
-                boolean hasOriginal = notebook.paper(index) == Paper.IMAGE;
+                String description = TiffLayers.FORMAT + preset.name() + " " + notebook.getDefaultPaper().name();
+                boolean hasOriginal = preset == Paper.IMAGE;
                 if (composite.getWidth() > 65000) {
                     jpeg.setTilingMode(ImageWriteParam.MODE_EXPLICIT);
                     jpeg.setTiling(512, 512, 0, 0);
@@ -106,7 +113,7 @@ public final class TiffWriter {
                     ImagePlacement placement = notebook.placement(index);
                     String settings = "%s%d %d %d %d".formatted(TiffLayers.ORIGINAL, placement.getX(), placement.getY(),
                             placement.getScale(), placement.getOpacity());
-                    writeImage(writer, parameters, notebook.readOriginal(index), settings, 0, null, false, null, null);
+                    writeImage(writer, parameters, notebook.readOriginal(index, paper), settings, 0, null, false, null, null);
                 }
             }
             writer.endWriteSequence();
@@ -159,14 +166,27 @@ public final class TiffWriter {
         writer.writeToSequence(new IIOImage(image, null, metadata), params);
     }
 
+    private static ImageWriteParam lossless(ImageWriter writer) {
+        ImageWriteParam parameters = writer.getDefaultWriteParam();
+        parameters.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        parameters.setCompressionType("Deflate");
+        parameters.setCompressionQuality(0.8f);
+        return parameters;
+    }
+
     public static long stageRaster(BufferedImage image, Path target) throws IOException {
+        return stageRaster(image, target, false);
+    }
+
+    public static long stageRaster(BufferedImage image, Path target, boolean compress) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "yonaka-stage-", ".tif");
         try {
             ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
             try (FileImageOutputStream output = new FileImageOutputStream(temporary.toFile())) {
                 writer.setOutput(output);
                 writer.prepareWriteSequence(null);
-                writeImage(writer, writer.getDefaultWriteParam(), image, TiffLayers.INK, 0, null, false, null, null);
+                ImageWriteParam parameters = compress ? lossless(writer) : writer.getDefaultWriteParam();
+                writeImage(writer, parameters, image, TiffLayers.INK, 0, null, false, null, null);
                 writer.endWriteSequence();
             } finally {
                 writer.dispose();

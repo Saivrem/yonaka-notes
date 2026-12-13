@@ -33,8 +33,9 @@ class HomePanelTest extends FileWorkflowBase {
 
     @Test
     void mottoSitsBelowTheTitleAtTheSameLeadingEdge() throws Exception {
-        home().launch();
-        home().assertMotto();
+        HomePanelSteps home = home();
+        home.launch();
+        home.assertMotto();
     }
 
     @Test
@@ -58,13 +59,11 @@ class HomePanelTest extends FileWorkflowBase {
 
         home.tryReturnHome();
         home.assertEditingUnsavedInk();
-        editor().decision = SaveDecision.SAVE;
+        FileSession editor = editor();
+        editor.decision = SaveDecision.SAVE;
         home.tryReturnHome();
         home.assertEditingUnsavedInk();
-        editor().chooseDestination("absent/file.tiff");
-        home.tryReturnHome();
-        home.awaitSaveError();
-        editor().chooseDestination("notebook.tiff");
+        editor.chooseDestination("notebook.tiff");
         home.tryReturnHome();
         home.assertSavedCard();
 
@@ -75,6 +74,51 @@ class HomePanelTest extends FileWorkflowBase {
         home.reopenCard();
         home.discardReopenedEdits();
         assertArrayEquals(saved, home.savedBytes());
+    }
+
+    @Test
+    void aPendingFirstSaveCanBeRetriedWhileAnotherNotebookIsBeingEdited() throws Exception {
+        HomePanelSteps home = home();
+        home.returnHomeWithFailedFirstSave();
+        home.openPendingThenChooseExisting();
+        home.drawInExistingNotebook();
+        home.restoreFolderAndRetry();
+        home.assertExistingNotebookStillActive();
+    }
+
+    @Test
+    void homeProtectsBothNamesOfASavingNotebookUntilPublication() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithLinkTo("notebook.tiff");
+        home.assertSavingNotebookAndLinkProtected();
+        home.assertLinkedNotebookAvailableAfterSave();
+    }
+
+    @Test
+    void editingDetailsThroughALinkRefreshesTheOriginalBeforeItsNextEdit() throws Exception {
+        HomePanelSteps home = home();
+        home.launchLinkedCards("notebook.tiff");
+        home.saveCoverThroughLink();
+        home.assertCoverOnOriginalOnly();
+        home.renameInspectedNotebook();
+        home.assertSavedDetails();
+    }
+
+    @Test
+    void savingDetailsRechecksALinkRedirectedAfterLoadingHome() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithLinkTo("other.tiff");
+        home.redirectLinkWhileEditingDetails();
+        home.assertPendingTitlePreserved();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/files/failed-destinations.csv", numLinesToSkip = 1)
+    void homeKeepsSeparateCardsForNamesDifferingOnlyInCase(String label, String first, String second) throws Exception {
+        HomePanelSteps home = home();
+        home.launch();
+        home.showSeparateEntries(first, second);
+        home.assertBothCardsLockedDuringInspection(first, second);
     }
 
     @Test

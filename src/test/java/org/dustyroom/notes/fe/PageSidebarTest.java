@@ -12,6 +12,18 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 @Isolated("Switches paper colors to verify thumbnail contrast")
 class PageSidebarTest extends FileWorkflowBase {
     @Test
+    void quitReleasesTheTiffEvenWhenANeighboringPreviewHasNotStarted() throws Exception {
+        sidebar().openSavedPair();
+        sidebar().quitBeforeThumbnailStarts();
+    }
+
+    @Test
+    void failedQuitAllowsReplacementPreviewsBeforeTheRetiredWorkerRuns() throws Exception {
+        sidebar().openSavedPair();
+        sidebar().resumePreviewsAfterFailedQuit();
+    }
+
+    @Test
     void restoredPageAndSelectionAreReadyBeforeFirstPaintStartsTheThumbnails() throws Exception {
         SidebarSteps pages = sidebar();
         pages.openSavedPair();

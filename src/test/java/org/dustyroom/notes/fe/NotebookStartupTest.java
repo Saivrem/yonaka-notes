@@ -1,8 +1,20 @@
 package org.dustyroom.notes.fe;
 
+import org.dustyroom.notes.support.editor.Edt;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 
 class NotebookStartupTest extends FileWorkflowBase {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/startup/parent-paths.csv", numLinesToSkip = 1)
+    void saveAndHomeUseTheOpenedDirectoryEntry(String label, String layout, String target, String alias) throws Exception {
+        startup().openThroughDirectoryAlias(layout, target, alias);
+        Edt.run(editor().page::clearInk);
+        editor().save();
+        startup().assertOnlyOpenedFileChanged();
+    }
+
     @Test
     void startsInTheLibraryWithoutBuildingTheEditor() throws Exception {
         startup().launch("library");

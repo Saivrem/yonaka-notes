@@ -51,17 +51,24 @@ final class RecentRepository {
                 .execute());
     }
 
-    void remember(Path path, UUID id, byte[] cover, boolean opened) throws SQLException, IOException {
+    void remember(Path path, UUID id, byte[] cover, boolean opened, List<String> aliases) throws SQLException, IOException {
         // Compute the next position inside the INSERT so concurrent opens have distinct timestamps.
         Field<Long> next = select(max(OPENED).plus(1L)).from(RECENT).asField();
         Field<Long> timestamp = greatest(val(System.currentTimeMillis()), coalesce(next, 0L));
-        database.transaction(sql -> sql.insertInto(RECENT, PATH, ID, COVER, OPENED)
-                .values(val(path.toString()), val(id.toString()), val(cover), timestamp)
-                .onConflict(PATH).doUpdate()
-                .set(ID, excluded(ID))
-                .set(COVER, excluded(COVER))
-                .set(OPENED, opened ? excluded(OPENED) : OPENED)
-                .execute());
+        database.transaction(sql -> {
+            sql.insertInto(RECENT, PATH, ID, COVER, OPENED)
+                    .values(val(path.toString()), val(id.toString()), val(cover), timestamp)
+                    .onConflict(PATH).doUpdate()
+                    .set(ID, excluded(ID))
+                    .set(COVER, excluded(COVER))
+                    .set(OPENED, opened ? excluded(OPENED) : OPENED)
+                    .execute();
+            if (!aliases.isEmpty()) {
+                sql.update(RECENT).set(COVER, cover)
+                        .where(ID.eq(id.toString())).and(PATH.in(aliases))
+                        .execute();
+            }
+        });
     }
 
     void hide(RecentNotebook entry, int hidden) throws SQLException, IOException {

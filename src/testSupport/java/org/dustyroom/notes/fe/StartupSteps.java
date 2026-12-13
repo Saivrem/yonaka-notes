@@ -19,6 +19,7 @@ import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.support.editor.Edt;
 import org.dustyroom.notes.support.notebook.RasterChecks;
+import org.dustyroom.notes.support.persistence.DestinationFiles;
 import org.dustyroom.notes.support.persistence.SettingsFixture;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
@@ -34,6 +35,32 @@ final class StartupSteps {
     private List<Path> requested;
     private boolean libraryOnStart;
     private UUID positionedNotebook;
+
+    void openThroughDirectoryAlias(String layout, String target, String alias) throws Exception {
+        DestinationFiles files = new DestinationFiles(editor.directory, target, alias);
+        files.prepare(layout);
+        Path original = ROOT.copy("home/red-ink.tif", files.getTarget());
+        requested = List.of(original.toRealPath());
+        start(new StartupFiles(files.getRequested().toString()));
+        FileSession.until("Opening the requested path", () -> !opened.isEmpty() && editor.files.isEnabled());
+        assertDisplayedPage("home/red-ink.tif");
+        editor.page = Edt.call(() -> find(editor.root, PageCanvas.class));
+    }
+
+    void assertOnlyOpenedFileChanged() throws Exception {
+        Edt.run(editor.files::requestQuit);
+        editor.awaitQuit();
+        ROOT.assertBytes("home/blue-ink.tif", editor.path("requested.tif"));
+        try (Notebook saved = TiffReader.open(requested.getFirst())) {
+            int[] ink = RasterChecks.pixels(saved.getPage());
+            assertArrayEquals(new int[ink.length], ink);
+        }
+        List<Path> recent = editor.files.profile.recent().entries()
+                                               .stream()
+                                               .map(RecentNotebook::getPath)
+                                               .toList();
+        assertEquals(requested, recent);
+    }
 
     void launch(String scenario) throws Exception {
         requested = requestedPaths(scenario);

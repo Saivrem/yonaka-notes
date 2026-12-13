@@ -95,6 +95,44 @@ class NotebookWindowTest extends FileWorkflowBase {
     }
 
     @Test
+    void publishedSnapshotReleasesInkBeforeBackgroundCleanup() throws Exception {
+        editor().launchWithInk();
+        editor().chooseDestination("notes.tif");
+        window().saveAndCheckSnapshotRelease();
+        editor().assertSavedInk();
+    }
+
+    @Test
+    void oversizedPageCanBeSavedFromASmallerPage() throws Exception {
+        editor().launchWithOneSnapshotBudget();
+        saves().saveOversizedPage();
+        saves().retryFromSmallerPage();
+    }
+
+    @Test
+    void failedSaveCountsAgainstTheBudgetUntilDiscarded() throws Exception {
+        editor().launchWithOneSnapshotBudget();
+        saves().failFirstSave();
+        saves().tryAnotherNameWhileFailedSnapshotIsHeld();
+        editor().save();
+        editor().assertSavedInk();
+    }
+
+    @Test
+    void fullSaveQueueKeepsLaterInkAndAllowsRetryAfterPublication() throws Exception {
+        editor().launchWithOneSnapshotBudget();
+        saves().quitWithAnEditBeyondTheBudget();
+        saves().saveLaterInk();
+    }
+
+    @Test
+    void repeatedSaveReusesThePendingSnapshotAndPublishesEachRevisionOnceInOrder() throws Exception {
+        SaveSteps steps = saves();
+        steps.startWriting(3, 4);
+        steps.repeatSaveThenEditAndSaveBeforeQuit();
+    }
+
+    @Test
     void unavailablePositionDatabaseStillAllowsSavingAndOpening() throws Exception {
         FileSession editor = editor();
         window().useUnavailablePositionStore();

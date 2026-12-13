@@ -12,7 +12,6 @@ import java.util.Locale;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 
-import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 @Value
@@ -50,14 +49,19 @@ public class Worksheet {
     }
 
     public void export(Path path) throws IOException {
+        export(Publication.inspect(path));
+    }
+
+    public void export(Publication publication) throws IOException {
+        Path path = publication.getPath();
         Path staged = Files.createTempFile(path.toAbsolutePath().getParent(), ".yonaka-", ".png");
         try {
             try (InputStream input = open()) {
                 Files.copy(input, staged, REPLACE_EXISTING);
             }
-            Files.move(staged, path, ATOMIC_MOVE, REPLACE_EXISTING);
+            publication.publish(staged);
         } finally {
-            Files.deleteIfExists(staged);
+            Publication.cleanup(staged);
         }
     }
 }

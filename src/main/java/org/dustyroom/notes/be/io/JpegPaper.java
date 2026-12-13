@@ -6,13 +6,14 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.plugins.tiff.TIFFDirectory;
 import javax.imageio.plugins.tiff.TIFFField;
-import javax.imageio.stream.FileImageInputStream;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.FileImageOutputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.dustyroom.notes.be.models.StoredPage;
@@ -90,7 +91,7 @@ public final class JpegPaper {
             return null;
         }
         TIFFDirectory directory;
-        try (TiffSource source = new TiffSource(stored.getFile(), stored.getOffset())) {
+        try (TiffSource source = new TiffSource(stored)) {
             directory = source.metadata();
         }
         TIFFField marker = directory.getTIFFField(TAG_SOFTWARE);
@@ -110,7 +111,7 @@ public final class JpegPaper {
             throw new IOException("Invalid JPEG paper tiles");
         }
         JpegPaper paper = new JpegPaper(width, height);
-        try (FileImageInputStream in = new FileImageInputStream(stored.getFile().toFile())) {
+        try (ImageInputStream in = stored.open(0)) {
             for (int i = 0; i < paper.tiles.length; i++) {
                 long start = offsets.getAsLong(i);
                 long size = sizes.getAsLong(i);
@@ -124,6 +125,19 @@ public final class JpegPaper {
             }
         }
         return paper;
+    }
+
+    /** Store just this directory and its unchanged JPEG tiles in an empty layer file. */
+    public long stage(Path file) throws IOException {
+        try (FileImageOutputStream out = new FileImageOutputStream(file.toFile())) {
+            out.writeShort(0x4d4d);
+            out.writeShort(42);
+            out.writeInt(0);
+            long offset = append(out);
+            out.seek(4);
+            out.writeInt((int) offset);
+            return offset;
+        }
     }
 
     /** Append tile data and its classic TIFF directory, returning the new IFD offset. */

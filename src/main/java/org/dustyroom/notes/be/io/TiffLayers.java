@@ -2,7 +2,7 @@ package org.dustyroom.notes.be.io;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import java.io.IOException;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -35,14 +35,14 @@ public final class TiffLayers {
             Set<Long> visited = new HashSet<>();
             while (offset != 0) {
                 if (!visited.add(offset)) {
-                    throw new IOException(I18n.text("error.cycle"));
+                    throw new LocalizedIOException("error.cycle");
                 }
                 TiffDirectory dir = directory(in, offset);
                 String description = dir.getDescription();
                 if (description.startsWith(FORMAT) && dir.getChildrenField() != 0) {
                     String[] fields = description.substring(FORMAT.length()).split(" ");
                     if (fields.length != 2) {
-                        throw new IOException(I18n.text("error.description"));
+                        throw new LocalizedIOException("error.description");
                     }
                     in.seek(dir.getChildrenField());
                     long paper = in.readUnsignedInt();
@@ -50,30 +50,30 @@ public final class TiffLayers {
                     TiffDirectory background = directory(in, paper);
                     TiffDirectory strokes = directory(in, ink);
                     if (!matches(background, dir, PAPER) || !matches(strokes, dir, INK)) {
-                        throw new IOException(I18n.text("error.layers"));
+                        throw new LocalizedIOException("error.layers");
                     }
                     try {
                         Paper defaultPaper = Paper.valueOf(fields[1]);
                         if (defaultPaper == Paper.IMAGE) {
-                            throw new IOException(I18n.text("error.defaultImage"));
+                            throw new LocalizedIOException("error.defaultImage");
                         }
                         Paper preset = Paper.valueOf(fields[0]);
                         ImagePlacement placement = ImagePlacement.FIT;
                         if (dir.getOriginalField() != 0) {
                             TiffDirectory original = directory(in, dir.getOriginal());
                             if (preset != Paper.IMAGE || !original.getDescription().startsWith(ORIGINAL)) {
-                                throw new IOException(I18n.text("error.source"));
+                                throw new LocalizedIOException("error.source");
                             }
                             String[] values = original.getDescription().substring(ORIGINAL.length()).split(" ");
                             if (values.length != 4) {
-                                throw new IOException(I18n.text("error.placement"));
+                                throw new LocalizedIOException("error.placement");
                             }
                             placement = new ImagePlacement(Integer.parseInt(values[0]), Integer.parseInt(values[1]),
                                     Integer.parseInt(values[2]), Integer.parseInt(values[3]));
                         }
                         pages.add(new TiffPage(offset, paper, ink, preset, defaultPaper, dir.getDensity(), dir.getOriginal(), placement, dir.getResolution(), preset == Paper.IMAGE ? dir.getPaperName() : null));
                     } catch (IllegalArgumentException failure) {
-                        throw new IOException(I18n.text("error.paper"), failure);
+                        throw new LocalizedIOException("error.paper", failure);
                     }
                 } else {
                     pages.add(new TiffPage(offset, 0, offset, Paper.PLAIN, Paper.PLAIN, 1, 0, ImagePlacement.FIT, dir.getResolution(), null));
@@ -81,7 +81,7 @@ public final class TiffLayers {
                 offset = dir.getNext();
             }
             if (pages.isEmpty()) {
-                throw new IOException(I18n.text("error.empty"));
+                throw new LocalizedIOException("error.empty");
             }
             return List.copyOf(pages);
         }
@@ -91,14 +91,14 @@ public final class TiffLayers {
     static void link(Path path, List<JpegPaper> papers) throws IOException {
         try (FileImageOutputStream file = new FileImageOutputStream(path.toFile())) {
             if (file.length() > 0xffffffffL) {
-                throw new IOException(I18n.text("error.limit"));
+                throw new LocalizedIOException("error.limit");
             }
             long offset = first(file);
             for (JpegPaper paper : papers) {
                 TiffDirectory page = directory(file, offset);
                 TiffDirectory ink = directory(file, page.getNext());
                 if (page.getChildrenField() == 0 || !INK.equals(ink.getDescription())) {
-                    throw new IOException(I18n.text("error.link"));
+                    throw new LocalizedIOException("error.link");
                 }
                 long paperOffset = paper.append(file);
                 file.seek(page.getChildrenField());
@@ -108,7 +108,7 @@ public final class TiffLayers {
                 if (page.getOriginalField() != 0) {
                     TiffDirectory original = directory(file, next);
                     if (!original.getDescription().startsWith(ORIGINAL)) {
-                        throw new IOException(I18n.text("error.missing"));
+                        throw new LocalizedIOException("error.missing");
                     }
                     file.seek(page.getOriginalField());
                     file.writeInt((int) original.getOffset());
@@ -123,7 +123,7 @@ public final class TiffLayers {
                 offset = next;
             }
             if (offset != 0) {
-                throw new IOException(I18n.text("error.extra"));
+                throw new LocalizedIOException("error.extra");
             }
         }
     }
@@ -137,17 +137,17 @@ public final class TiffLayers {
         if (order == 0x4949) {
             in.setByteOrder(ByteOrder.LITTLE_ENDIAN);
         } else if (order != 0x4d4d) {
-            throw new IOException(I18n.text("error.byteOrder"));
+            throw new LocalizedIOException("error.byteOrder");
         }
         if (in.readUnsignedShort() != 42) {
-            throw new IOException(I18n.text("error.header"));
+            throw new LocalizedIOException("error.header");
         }
         return in.readUnsignedInt();
     }
 
     private static TiffDirectory directory(ImageInputStream in, long offset) throws IOException {
         if (offset < 8 || offset >= in.length()) {
-            throw new IOException(I18n.text("error.offset"));
+            throw new LocalizedIOException("error.offset");
         }
         in.seek(offset);
         int entries = in.readUnsignedShort();

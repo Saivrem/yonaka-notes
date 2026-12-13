@@ -18,6 +18,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HomeNotebookTest extends HomeTestBase {
     @Test
+    void savingRefreshesTheLinkedCoverButKeepsTheIndependentCopy() throws Exception {
+        HomeSteps home = getHome();
+        Notebook book = createNotebook("home/small.json");
+        Copies copies = home.saveAndRememberCopies(book, "first.tif", "duplicate.tif");
+        home.indexLinkTo(copies.getOriginal());
+        home.drawAndSave(copies.getOriginal(), book);
+
+        home.reopenHistory();
+        home.assertLinkedCovers(copies);
+    }
+
+    @Test
     void hiddenNotebookStaysHiddenAcrossScansUntilExplicitlyReopened() throws Exception {
         HomeSteps home = getHome();
         Notebook book = createNotebook("home/small.json");

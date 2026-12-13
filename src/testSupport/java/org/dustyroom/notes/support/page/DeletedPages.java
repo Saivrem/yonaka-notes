@@ -29,7 +29,7 @@ public final class DeletedPages {
 
     public static void assertRestoredAt(PageFixture pages, int index) throws IOException {
         Notebook book = pages.getBook();
-        assertEquals(index, book.currentIndex());
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, index);
         assertEquals(3, book.pageCount());
         assertTrue(book.isModified());
         try (Notebook source = TiffReader.open(pages.file("source"))) {

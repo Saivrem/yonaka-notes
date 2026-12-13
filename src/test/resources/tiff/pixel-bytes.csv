@@ -1,0 +1,5 @@
+case,fixture,border,layout,bytes
+60x40 RGB,tiff/blue-page.tif,0,original,7200
+90x120 RGBA,home/red-ink.tif,0,original,43200
+48x32 16-bit grayscale,ink/gray16.tif,0,original,3072
+256x256 RGB view of a 258x258 RGBA buffer,tiff/rgba-ramp.tif,1,reordered-rgb,266256

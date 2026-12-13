@@ -1,13 +1,17 @@
 package org.dustyroom.notes.be.utils;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
-import java.awt.color.ColorSpace;
-import java.awt.image.ColorConvertOp;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.Transparency;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorConvertOp;
 import java.awt.image.ComponentColorModel;
+import java.awt.image.ComponentSampleModel;
 import java.awt.image.DataBuffer;
+import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
 import java.util.Arrays;
 import java.util.stream.IntStream;
@@ -16,8 +20,112 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RasterImages {
+    public static long pixelBytes(BufferedImage image) {
+        DataBuffer data = image.getRaster().getDataBuffer();
+        return (long) data.getSize() * data.getNumBanks() * DataBuffer.getDataTypeSize(data.getDataType()) / 8;
+    }
+
     public static BufferedImage copy(BufferedImage source) {
         return new BufferedImage(source.getColorModel(), source.copyData(null), source.isAlphaPremultiplied(), null);
+    }
+
+    public static boolean isOpaqueRgb8(BufferedImage source) {
+        return source.getColorModel() instanceof ComponentColorModel colors
+                && !colors.hasAlpha() && colors.getColorSpace().isCS_sRGB()
+                && colors.getTransferType() == DataBuffer.TYPE_BYTE && colors.getPixelSize() == 24;
+    }
+
+    private static boolean isStraightRgba8(BufferedImage source) {
+        return source.getColorModel() instanceof ComponentColorModel colors
+                && colors.getTransparency() == Transparency.TRANSLUCENT && !colors.isAlphaPremultiplied()
+                && colors.getColorSpace().isCS_sRGB() && colors.getTransferType() == DataBuffer.TYPE_BYTE
+                && Arrays.equals(colors.getComponentSize(), new int[]{8, 8, 8, 8})
+                && source.getSampleModel() instanceof ComponentSampleModel;
+    }
+
+    public static BufferedImage displayCopy(BufferedImage source) {
+        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
+        BufferedImage display = new BufferedImage(source.getWidth(), source.getHeight(), type);
+        if (source.getType() == BufferedImage.TYPE_CUSTOM) {
+            if (isOpaqueRgb8(source)) {
+                if (source.getSampleModel() instanceof ComponentSampleModel
+                        && Arrays.equals(source.getColorModel().getComponentSize(), new int[]{8, 8, 8})) {
+                    copyRgb(source.getRaster(), display.getRaster());
+                } else {
+                    display.getRaster().setRect(source.getRaster());
+                }
+                return display;
+            }
+            if (isStraightRgba8(source)) {
+                copyPremultiplied(source.getRaster(), display.getRaster());
+                return display;
+            }
+        }
+
+        drawDisplay(source, display, 0, 0);
+        return display;
+    }
+
+    public static void updateDisplay(BufferedImage source, BufferedImage display, Rectangle region) {
+        Rectangle area = region.intersection(source.getRaster().getBounds());
+        if (!area.isEmpty()) {
+            drawDisplay(source.getSubimage(area.x, area.y, area.width, area.height), display, area.x, area.y);
+        }
+    }
+
+    private static void drawDisplay(BufferedImage source, BufferedImage display, int x, int y) {
+        Graphics2D graphics = display.createGraphics();
+        try {
+            graphics.setComposite(AlphaComposite.Src);
+            graphics.drawImage(source, x, y, null);
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    private static void copyRgb(Raster source, WritableRaster display) {
+        int width = source.getWidth();
+        byte[] rgb = new byte[width * 3];
+        int[] pixels = new int[width];
+        for (int y = 0; y < source.getHeight(); y++) {
+            source.getDataElements(0, y, width, 1, rgb);
+            for (int x = 0, offset = 0; x < width; x++, offset += 3) {
+                int red = rgb[offset] & 255;
+                int green = rgb[offset + 1] & 255;
+                int blue = rgb[offset + 2] & 255;
+                pixels[x] = red << 16 | green << 8 | blue;
+            }
+            display.setDataElements(0, y, width, 1, pixels);
+        }
+    }
+
+    private static void copyPremultiplied(Raster source, WritableRaster display) {
+        int width = source.getWidth();
+        byte[] rgba = new byte[width * 4];
+        int[] argb = new int[width];
+        for (int y = 0; y < source.getHeight(); y++) {
+            // Read in component order, including for subimages with an offset or a larger stride.
+            source.getDataElements(0, y, width, 1, rgba);
+            for (int x = 0, offset = 0; x < width; x++, offset += 4) {
+                int alpha = rgba[offset + 3] & 255;
+                if (alpha == 0) {
+                    argb[x] = 0;
+                    continue;
+                }
+
+                int red = rgba[offset] & 255;
+                int green = rgba[offset + 1] & 255;
+                int blue = rgba[offset + 2] & 255;
+                if (alpha != 255) {
+                    // Round to the nearest byte, as Java2D does for AlphaComposite.Src.
+                    red = (red * alpha + 127) / 255;
+                    green = (green * alpha + 127) / 255;
+                    blue = (blue * alpha + 127) / 255;
+                }
+                argb[x] = alpha << 24 | red << 16 | green << 8 | blue;
+            }
+            display.setDataElements(0, y, width, 1, argb);
+        }
     }
 
     public static BufferedImage blank(int width, int height) {

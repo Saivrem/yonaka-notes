@@ -19,9 +19,11 @@ import java.util.HashMap;
 import java.util.Map;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.NotebookPaper;
+import org.dustyroom.notes.be.persistence.FileStamp;
 import org.dustyroom.notes.be.persistence.PaperStore;
 import javax.imageio.stream.FileImageInputStream;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.StoredPage;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TiffReader {
@@ -30,9 +32,38 @@ public final class TiffReader {
     }
 
     public static Notebook open(Path path, PaperStore store) throws IOException {
+        try (TiffGeneration generation = new TiffGeneration(path)) {
+            return decode(generation, store);
+        }
+    }
+
+    /** Capture once before reading any offsets, pixels, XMP or legacy paper settings. */
+    public static Notebook openDocument(Path path, PaperStore store) throws IOException {
+        try (TiffGeneration generation = new TiffGeneration(path)) {
+            generation.capture(FileStamp.read(path.toRealPath()));
+            return decode(generation, store);
+        }
+    }
+
+    static Notebook decode(TiffGeneration generation, PaperStore store) throws IOException {
+        Path path = generation.readPath();
         List<TiffPage> layout = TiffLayers.read(path);
         TiffPage first = layout.getFirst();
-        Notebook notebook = new Notebook(path, layout.size(), readDirectory(path, first.getInk(), 0).getImage());
+        Notebook notebook = new Notebook(generation, layout.size(), readDirectory(path, first.getInk(), 0));
+        try {
+            loadMetadata(notebook, path, layout, store);
+            notebook.attachLayers(layout);
+            notebook.select(0);
+            return notebook;
+        } catch (IOException | RuntimeException | Error failure) {
+            notebook.close();
+            throw failure;
+        }
+    }
+
+    private static void loadMetadata(Notebook notebook, Path path, List<TiffPage> layout, PaperStore store)
+            throws IOException {
+        TiffPage first = layout.getFirst();
         try (TiffSource source = new TiffSource(path, first.getImage())) {
             // Read only metadata from the primary IFD. XMP tag 700 is an extension tag.
             NotebookInfo info = source.readInfo();
@@ -55,9 +86,6 @@ public final class TiffReader {
                 }
             }
         }
-        notebook.attachLayers(layout);
-        notebook.select(0);
-        return notebook;
     }
 
     private static String hash(Path path) throws IOException {
@@ -81,7 +109,7 @@ public final class TiffReader {
 
     public static BufferedImage cover(Path path, int size) throws IOException {
         try (FileImageInputStream input = new FileImageInputStream(path.toFile())) {
-            return readDirectory(path, TiffLayers.first(input), size).getImage();
+            return readDirectory(path, TiffLayers.first(input), size);
         }
     }
 
@@ -89,13 +117,15 @@ public final class TiffReader {
         return TiffLayers.read(path).size();
     }
 
-    public static BufferedImage read(Path path, int index, int previewSize) throws IOException {
-        return readDirectory(path, TiffLayers.read(path).get(index).getInk(), previewSize).getImage();
+    public static BufferedImage readDirectory(StoredPage page, int size) throws IOException {
+        try (TiffSource source = new TiffSource(page)) {
+            return source.read(size);
+        }
     }
 
-    public static TiffPreview readDirectory(Path path, long offset, int size) throws IOException {
+    public static BufferedImage readDirectory(Path path, long offset, int size) throws IOException {
         try (TiffSource source = new TiffSource(path, offset)) {
-            return source.preview(size);
+            return source.read(size);
         }
     }
 }

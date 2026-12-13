@@ -1,0 +1,3 @@
+case,layout,replacement
+Original TIFF replaced during Open,direct,home/blue-ink.tif
+Target replaced behind an unchanged symbolic link,file-link,home/blue-ink.tif

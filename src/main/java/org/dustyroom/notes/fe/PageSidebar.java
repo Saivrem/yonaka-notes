@@ -72,6 +72,13 @@ final class PageSidebar extends JPanel {
             generation++;
         });
         canvas.addPropertyChangeListener("ink", event -> inkChanged(event.getNewValue()));
+        files.addPropertyChangeListener("quitWaiting", event -> {
+            if (Boolean.TRUE.equals(event.getNewValue()) && loader != null) {
+                files.release(loader);
+                loader = null;
+                pendingInk = null;
+            }
+        });
         files.addPropertyChangeListener("enabled", event -> {
             boolean enabled = files.isEnabled();
             pages.setEnabled(enabled);
@@ -171,7 +178,7 @@ final class PageSidebar extends JPanel {
         }
         int active = notebook.currentIndex();
         if (!previews.containsKey(active)) {
-            loadPreview(active);
+            preparePreview(active).execute();
             return;
         }
 
@@ -179,19 +186,23 @@ final class PageSidebar extends JPanel {
         int last = pages.getLastVisibleIndex();
         for (int index = first; index >= 0 && index <= last; index++) {
             if (!previews.containsKey(index)) {
-                loadPreview(index);
+                preparePreview(index).execute();
                 return;
             }
         }
     }
 
-    private void loadPreview(int index) {
+    ThumbnailLoader preparePreview(int index) {
         pendingInk = null;
         loader = new ThumbnailLoader(this, notebook, index, generation);
-        loader.execute();
+        return loader;
     }
 
     void previewLoaded(ThumbnailLoader finished) {
+        if (finished != loader) {
+            // A failed Quit may already have started a replacement for this preview.
+            return;
+        }
         int index = finished.getIndex();
         if (finished.getGeneration() == generation && painted && canvas.isEnabled() && pages.isEnabled()) {
             try {

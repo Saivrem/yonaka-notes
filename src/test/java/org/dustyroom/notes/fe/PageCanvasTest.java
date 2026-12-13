@@ -62,9 +62,10 @@ class PageCanvasTest extends CanvasTestBase {
         });
     }
 
-    @Test
-    void paintsCurrentInkDuringDrawingAndAfterEraseUndoAndRedo() throws Exception {
-        onCanvas("repaint", canvas -> {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/canvas/repaint.csv", numLinesToSkip = 1)
+    void paintsCurrentInkDuringDrawingAndAfterEraseUndoAndRedo(String name, String file) throws Exception {
+        onRepaintCanvas(file, canvas -> {
             canvas.assertRenderedPage();
             canvas.getPage().selectTool(DrawingTool.HIGHLIGHTER);
             canvas.gesture("highlight");

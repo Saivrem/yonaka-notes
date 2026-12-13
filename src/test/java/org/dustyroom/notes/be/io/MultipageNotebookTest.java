@@ -28,11 +28,10 @@ class MultipageNotebookTest extends PageTestBase {
         book.select(1);
         pages.assertPixel("marked");
         assertArrayEquals(original, Files.readAllBytes(file));
-        assertThrows(IOException.class, () -> TiffWriter.save(book, pages.file("missing/out")));
+        assertThrows(IOException.class, () -> pages.save("missing/out", false));
         assertTrue(book.isModified());
         assertTrue(Files.exists(staged));
-        TiffWriter.save(book, file);
-        book.savedTo(file);
+        pages.save("source", false);
         assertFalse(Files.exists(staged));
         assertFalse(book.isModified());
 
@@ -51,14 +50,16 @@ class MultipageNotebookTest extends PageTestBase {
         PageFixture pages = pages("multipage/edit");
         Notebook book = pages.getBook();
         pages.draw("first");
-        book.select(2);
+        book.select(1);
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, 1);
         Path staged = MultipageChecks.staged(book, 0, pages.file("source"));
         pages.discardFile("source");
 
         book.select(0);
         pages.assertPixel("first-marked");
-        assertThrows(IOException.class, () -> book.select(2));
-        assertEquals(0, book.currentIndex());
+        assertThrows(IOException.class, () -> book.select(1));
+        MultipageChecks.assertOnlyActiveSheetLoaded(book, 0);
+        pages.assertPixel("first-marked");
         assertTrue(book.isModified());
         pages.close();
         assertFalse(Files.exists(staged));

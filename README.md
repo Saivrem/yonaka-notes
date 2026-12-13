@@ -19,7 +19,7 @@ Launch Yonaka Notes to see your **Home** library. If there is a recoverable draf
 To run from source with JDK 25, see [Building Yonaka Notes](docs/building.md).
 
 1. On **Home**, choose **New Notebook** and write on the blank page.
-2. Tap the toolbar’s **Save** button or choose **File → Save** (⌘S on macOS, Ctrl+S on Windows and Linux) and give your TIFF a name.
+2. Tap the toolbar’s **Save** button or choose **File → Save** (⌘S on macOS, Ctrl+S on Windows and Linux) and give your TIFF a name. You can keep writing or return to Home while it saves.
 3. Choose **Home** on the toolbar. Click the notebook’s cover to return to the page you last saved, or use the folder button to open another TIFF. Choose **Details** to see the page count, file location and size.
 
 <p align="center">
@@ -33,6 +33,7 @@ Choose **Help → Report an issue** to open the new issue form for Yonaka Notes 
 | To… | Use |
 | --- | --- |
 | Switch the library layout | Choose **Grid** or **List** on Home. Notes remembers your choice across launches. Resetting local settings restores Grid. |
+| Recover a failed save after leaving a notebook | Choose **Save As…** in the error row to write the queued changes to another TIFF. **Retry save** uses the original location. |
 | Write, highlight or erase | Choose a tool after Home and Save on the toolbar. Drag the slider for stroke width and click the colour swatch for ink colour. |
 | Move handwriting | Choose the dashed rectangle between the ink color and Clear Ink buttons. Drag around the ink, then drag inside the frame to move it. Clear Ink erases the framed area, dismisses the frame and keeps the selection tool active. Without a frame it clears the sheet. |
 | Undo or redo | Click the curved arrows just before the divider leading to the three fit buttons. |

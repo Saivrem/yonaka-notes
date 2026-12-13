@@ -2,11 +2,10 @@ package org.dustyroom.notes.be.services;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.dustyroom.notes.be.io.TiffPage;
+import org.dustyroom.notes.be.io.Publication;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
@@ -22,11 +21,11 @@ public final class NotebookDocuments {
             draft.checkDocumentPath(path);
         }
 
-        Notebook notebook = TiffReader.open(path, papers);
+        Notebook notebook = TiffReader.openDocument(path, papers);
         try {
             restorePosition(notebook, recent);
             return notebook;
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             notebook.close();
             throw failure;
         }
@@ -48,10 +47,15 @@ public final class NotebookDocuments {
         }
     }
 
+    public static void save(Notebook notebook, Publication publication) throws IOException {
+        TiffWriter.saveDocument(notebook, notebook.getId(), publication);
+    }
+
     public static void save(Notebook notebook, Path target, boolean saveAs) throws IOException {
         UUID id = saveAs ? UUID.randomUUID() : notebook.getId();
-        List<TiffPage> pages = TiffWriter.save(notebook, target, id);
-        notebook.savedTo(target, pages);
-        notebook.setId(id);
+        TiffWriter.saveDocument(notebook, id, Publication.inspect(target));
+        if (saveAs) {
+            notebook.setId(id);
+        }
     }
 }

@@ -1,0 +1,4 @@
+case,layout,target,requested
+Parent reached through a symbolic link,parent-link,library/requested.tif,alias/../requested.tif
+Parent of a child directory,parent,library/requested.tif,library/child/../requested.tif
+Current directory,empty,library/requested.tif,library/./requested.tif

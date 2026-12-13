@@ -4,7 +4,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
-import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.util.EnumMap;
 import org.dustyroom.notes.be.models.DrawingTool;
@@ -14,23 +13,19 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.geom.Point2D;
 import java.awt.Rectangle;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
-import java.awt.event.ActionEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.KeyStroke;
 import javax.swing.JComponent;
-import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
+import org.dustyroom.notes.be.utils.RasterImages;
 
 final class PageCanvas extends JComponent {
     @Getter(AccessLevel.PACKAGE)
@@ -51,8 +46,6 @@ final class PageCanvas extends JComponent {
     private Rectangle strokeBounds;
     private BufferedImage inkSource;
     private BufferedImage inkDisplay;
-    private BufferedImage paperSource;
-    private BufferedImage paperDisplay;
     @Getter(AccessLevel.PACKAGE)
     private boolean pagePainted;
 
@@ -211,8 +204,6 @@ final class PageCanvas extends JComponent {
         selection.reset();
         this.notebook = notebook;
         pagePainted = false;
-        paperSource = null;
-        paperDisplay = null;
         inkSource = null;
         inkDisplay = null;
         firePropertyChange("page", null, contentChanged);
@@ -337,9 +328,11 @@ final class PageCanvas extends JComponent {
         }
         // Commit the part already on paper and keep tracking the same pen contact.
         notebook.finishGesture();
-        Notebook snapshot = notebook.snapshot();
-        notebook.beginGesture();
-        return snapshot;
+        try {
+            return notebook.snapshot();
+        } finally {
+            notebook.beginGesture();
+        }
     }
 
     void finishStroke() {
@@ -376,7 +369,7 @@ final class PageCanvas extends JComponent {
             strokeBounds.add(dirty);
         }
         if (inkDisplay != null && inkSource == page()) {
-            updateDisplay(inkSource, inkDisplay, dirty);
+            RasterImages.updateDisplay(inkSource, inkDisplay, dirty);
         }
         double scale = scale();
         int left = (int) Math.floor(dirty.x * scale);
@@ -386,27 +379,6 @@ final class PageCanvas extends JComponent {
         previous = next;
         previousWidth = width;
         previousPressure = pressure;
-    }
-
-    private static void updateDisplay(BufferedImage source, BufferedImage display, Rectangle region) {
-        Rectangle area = region.intersection(source.getRaster().getBounds());
-        if (area.isEmpty()) {
-            return;
-        }
-        Graphics2D graphics = display.createGraphics();
-        try {
-            graphics.setComposite(AlphaComposite.Src);
-            graphics.drawImage(source.getSubimage(area.x, area.y, area.width, area.height), area.x, area.y, null);
-        } finally {
-            graphics.dispose();
-        }
-    }
-
-    private static BufferedImage displayCopy(BufferedImage source) {
-        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_RGB;
-        BufferedImage copy = new BufferedImage(source.getWidth(), source.getHeight(), type);
-        updateDisplay(source, copy, source.getRaster().getBounds());
-        return copy;
     }
 
     @Override
@@ -439,18 +411,14 @@ final class PageCanvas extends JComponent {
         try {
             sheet.scale(scale(), verticalScale());
             BufferedImage background = notebook.cachedBackground(notebook.currentIndex());
-            if (paperSource != background) {
-                paperSource = background;
-                paperDisplay = background == null ? null : displayCopy(background);
-            }
-            PaperRenderer.paintBackground(sheet, paperDisplay,
+            PaperRenderer.paintBackground(sheet, background,
                     notebook.paper(notebook.currentIndex()), page().getWidth(), page().getHeight(), density());
             if (selecting) {
                 selection.paintInk(sheet, page());
             } else {
                 if (inkDisplay == null || inkSource != page()) {
                     inkSource = page();
-                    inkDisplay = displayCopy(inkSource);
+                    inkDisplay = RasterImages.displayCopy(inkSource);
                 }
                 sheet.drawImage(inkDisplay, 0, 0, null);
             }

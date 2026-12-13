@@ -19,22 +19,19 @@ final class PaperEdit {
 
     void image(BufferedImage rendered, BufferedImage source, String name) throws IOException {
         this.name = name;
-        original.change(source);
-        original.stage(true);
-        original.setImage(null);
-        background.change(rendered);
+        original.stageOriginal(source);
+        background.changeBackground(rendered, source, original);
     }
 
     /** Complete all file I/O before transferring ownership or changing the active page. */
     BufferedImage prepare(NotebookSheet sheet) throws IOException {
         if (sheet.getPaper() == Paper.IMAGE) {
-            sheet.getBackground().stagePaper();
-            sheet.getOriginal().stage(true);
+            sheet.stagePaper();
         }
-        return background.read();
+        return background.prepareBackground();
     }
 
-    void exchange(NotebookSheet sheet, BufferedImage rendered) {
+    void exchange(NotebookSheet sheet) {
         SheetLayer previousBackground = sheet.getBackground();
         SheetLayer previousOriginal = sheet.getOriginal();
         String previousName = sheet.getPaperName();
@@ -43,7 +40,6 @@ final class PaperEdit {
         long previousRevision = sheet.getRevision();
 
         sheet.setBackground(background);
-        sheet.getBackground().setImage(rendered);
         sheet.setOriginal(original);
         sheet.setPaper(preset);
         sheet.setPaperName(name);
@@ -62,8 +58,6 @@ final class PaperEdit {
         } else {
             // Preset rasters may refer to a TIFF that the next Save will replace.
             release();
-            background.reset();
-            original.reset();
         }
     }
 

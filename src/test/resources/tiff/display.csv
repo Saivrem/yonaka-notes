@@ -1,0 +1,7 @@
+case,fixture,border,layout
+RGBA ink,home/red-ink.tif,0,original
+Offset RGBA with every color and alpha pair,tiff/rgba-ramp.tif,1,original
+Premultiplied RGBA,tiff/rgba-ramp.tif,0,premultiplied
+Opaque RGB,tiff/blue-page.tif,0,original
+Offset RGB with reordered channels and padded pixels,tiff/rgba-ramp.tif,1,reordered-rgb
+16-bit gray,ink/gray16.tif,0,original

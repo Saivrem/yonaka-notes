@@ -1,0 +1,4 @@
+{
+  "sensitive": ["book.tif", "Book.tif"],
+  "insensitive": ["book.tif"]
+}

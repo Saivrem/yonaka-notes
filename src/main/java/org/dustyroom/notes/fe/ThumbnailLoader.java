@@ -9,7 +9,7 @@ import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.StoredPage;
 import org.dustyroom.notes.be.utils.RasterImages;
 
-final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
+final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> implements AutoCloseable {
     private final PageSidebar sidebar;
     private final StoredPage source;
     private final StoredPage background;
@@ -17,6 +17,7 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
     private final BufferedImage paperImage;
     private final Paper paper;
     private final int density;
+    private boolean closed;
     @Getter
     private final int index;
     @Getter
@@ -32,20 +33,45 @@ final class ThumbnailLoader extends SwingWorker<PageThumbnail, Void> {
         BufferedImage cachedPaper = notebook.cachedBackground(index);
         // Paper edits replace the fitted raster. They never paint into it.
         paperImage = cachedPaper == cached ? ink : cachedPaper;
-        source = notebook.storedPage(index);
-        background = notebook.storedBackground(index);
+        source = ink == null ? notebook.storedPage(index) : null;
         paper = notebook.paper(index);
+        background = paperImage == null && paper == Paper.IMAGE ? notebook.storedBackground(index) : null;
+        if (source != null) {
+            source.retain();
+        }
+        if (background != null) {
+            background.retain();
+        }
         density = notebook.density(index);
     }
 
     @Override
-    protected PageThumbnail doInBackground() throws IOException {
-        BufferedImage renderedPaper = paperImage;
-        if (renderedPaper == null && background != null) {
-            renderedPaper = background.read(0);
+    protected synchronized PageThumbnail doInBackground() throws IOException {
+        if (closed) {
+            return null;
         }
-        BufferedImage renderedInk = ink == null ? source.read(0) : ink;
-        return new PageThumbnail(renderedInk, renderedPaper, paper, density);
+        try {
+            BufferedImage renderedPaper = background == null ? paperImage : background.read(0);
+            BufferedImage renderedInk = ink == null ? source.read(0) : ink;
+            return new PageThumbnail(renderedInk, renderedPaper, paper, density);
+        } finally {
+            close();
+        }
+    }
+
+    /** Off the EDT, release a queued preview or wait for its decoder to finish using the TIFF. */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (source != null) {
+            source.release();
+        }
+        if (background != null) {
+            background.release();
+        }
     }
 
     @Override

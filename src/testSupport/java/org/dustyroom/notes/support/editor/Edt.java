@@ -1,8 +1,12 @@
 package org.dustyroom.notes.support.editor;
 
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -32,6 +36,17 @@ public final class Edt {
         } catch (ExecutionException failure) {
             throw propagate(failure.getCause());
         }
+    }
+
+    /** Keep dispatching Swing events while a test waits inside a modal interaction. */
+    public static void await(CompletableFuture<?> completion) {
+        SecondaryLoop modal = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        CompletableFuture<?> result = completion.copy().orTimeout(10, TimeUnit.SECONDS);
+        result.whenCompleteAsync((ignored, error) -> modal.exit(), SwingUtilities::invokeLater);
+        if (!modal.enter()) {
+            throw new IllegalStateException("Could not enter the Swing event loop");
+        }
+        result.join();
     }
 
     private static Exception propagate(Throwable failure) {

@@ -1,0 +1,3 @@
+scenario,action
+Duplicate an image background from a pinned TIFF,same-paper
+Import an image as a new sheet,import

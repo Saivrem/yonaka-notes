@@ -1,15 +1,15 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Container;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -17,11 +17,14 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
+import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.NotebookCover;
 import org.dustyroom.notes.be.persistence.LocalSettings;
+import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.support.persistence.DestinationFiles;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
 import static org.dustyroom.notes.support.editor.EditorComponents.button;
@@ -35,14 +38,12 @@ final class HomePanelSteps {
     private final Path path;
     private final Map<String, String> text;
     private HomePanel home;
-    HomePanelSteps(FileSession editor) {
+    private Notebook existing;
+
+    HomePanelSteps(FileSession editor, Map<String, String> text) {
         this.editor = editor;
         path = editor.path("notebook.tiff");
-        try {
-            text = ROOT.jsonMap("editor/home/cards.json", String.class);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
+        this.text = text;
     }
 
     void launch() throws Exception {
@@ -65,6 +66,122 @@ final class HomePanelSteps {
     void launchWithNotebook() throws Exception {
         ROOT.copy("home/red-ink.tif", path);
         launch();
+    }
+
+    void launchLinkedCards(String name) throws Exception {
+        ROOT.copy("home/red-ink.tif", editor.path("other.tiff"));
+        new DestinationFiles(editor.directory, name, "link.tiff").prepare("file-link");
+        launchWithNotebook();
+    }
+
+    void launchWithLinkTo(String name) throws Exception {
+        launchLinkedCards(name);
+        Edt.run(() -> button(home, "notebook.tiff").doClick(0));
+        FileSession.until("Open notebook", () -> !home.isVisible() && editor.files.isEnabled());
+        drawInExistingNotebook();
+    }
+
+    private void startSaveAndReturnHome() throws Exception {
+        Edt.run(editor::requestSave);
+        tryReturnHome();
+        FileSession.until("Pending cards resolved", () -> home.isVisible() && button(home, "List").isEnabled());
+    }
+
+    void assertSavingNotebookAndLinkProtected() throws Exception {
+        CompletableFuture<Void> resume = editor.pauseWriter();
+        try {
+            startSaveAndReturnHome();
+            Edt.run(() -> {
+                assertPendingCard("notebook.tiff");
+                assertPendingCard("link.tiff");
+                assertTrue(button(home, "Details · other.tiff").isEnabled());
+                assertTrue(button(home, "Remove notebook · other.tiff").isEnabled());
+            });
+        } finally {
+            resume.complete(null);
+        }
+    }
+
+    private void assertPendingCard(String name) {
+        AbstractButton card = button(home, name);
+        assertTrue(card.isEnabled(), name);
+        assertEquals("Save pending", card.getAccessibleContext().getAccessibleDescription(), name);
+        assertFalse(button(home, "Details · " + name).isEnabled(), name);
+        assertFalse(button(home, "Remove notebook · " + name).isEnabled(), name);
+    }
+
+    void assertLinkedNotebookAvailableAfterSave() throws Exception {
+        editor.awaitSaves();
+        FileSession.until("Link unlocked", () -> button(home, "List").isEnabled()
+                && button(home, "Details · link.tiff").isEnabled());
+        Edt.run(() -> assertTrue(button(home, "Remove notebook · link.tiff").isEnabled()));
+    }
+
+    void saveCoverThroughLink() throws Exception {
+        Edt.run(() -> {
+            button(home, "Details · link.tiff").doClick(0);
+            button(home, "Plum").doClick(0);
+            button(home, "Save").doClick(0);
+        });
+        FileSession.until("Cover saved", () -> button(home, "List").isEnabled());
+    }
+
+    void assertCoverOnOriginalOnly() throws Exception {
+        Edt.run(() -> {
+            CoverPicker covers = EditorComponents.find(home, CoverPicker.class);
+            button(home, "Details · other.tiff").doClick(0);
+            assertEquals(NotebookCover.PAGE, covers.selected());
+            button(home, "Close").doClick(0);
+            button(home, "Details · notebook.tiff").doClick(0);
+            assertEquals(NotebookCover.PLUM, covers.selected());
+        });
+    }
+
+    void renameInspectedNotebook() throws Exception {
+        Edt.run(() -> {
+            EditorComponents.find(home, JTextField.class).setText(text.get("edited"));
+            button(home, "Save").doClick(0);
+        });
+        FileSession.until("Title update settled", editor.files::isEnabled);
+    }
+
+    void redirectLinkWhileEditingDetails() throws Exception {
+        CompletableFuture<Void> resume = editor.pauseWriter();
+        try {
+            startSaveAndReturnHome();
+            Edt.run(() -> button(home, "Details · link.tiff").doClick(0));
+            DestinationFiles link = new DestinationFiles(editor.directory, "notebook.tiff", "link.tiff");
+            Files.delete(link.getRequested());
+            link.prepare("file-link");
+            renameInspectedNotebook();
+            editor.assertErrorContains(I18n.text("file.destinationBusy", "link.tiff"));
+        } finally {
+            resume.complete(null);
+            Edt.run(() -> EditorComponents.find(home, JTextField.class).setText(""));
+        }
+    }
+
+    void assertPendingTitlePreserved() throws Exception {
+        editor.awaitSaves();
+        assertEquals("", TiffReader.details(path).getInfo().getTitle());
+    }
+
+    void showSeparateEntries(String first, String second) throws Exception {
+        List<RecentNotebook> entries = List.of(new RecentNotebook(editor.path(first), null, null, null, null),
+                new RecentNotebook(editor.path(second), null, null, null, null));
+        Edt.run(() -> home.enter(CompletableFuture.completedFuture(entries)));
+        FileSession.until("Cards displayed", () -> button(home, "List").isEnabled());
+    }
+
+    void assertBothCardsLockedDuringInspection(String first, String second) throws Exception {
+        Edt.run(() -> {
+            String left = Path.of(first).getFileName().toString();
+            String right = Path.of(second).getFileName().toString();
+            assertEquals(2, EditorComponents.find(home, HomeCards.class).getComponentCount());
+            button(home, "Details · " + right).doClick(0);
+            assertFalse(button(home, left).isEnabled());
+            assertFalse(button(home, right).isEnabled());
+        });
     }
 
     void selectLayout(String layout) throws Exception {
@@ -185,7 +302,7 @@ final class HomePanelSteps {
     }
 
     void tryReturnHome() throws Exception {
-        Edt.run(() -> button(editor.root.getContentPane(), "← Home").doClick(0));
+        Edt.run(() -> editor.runWithChooser(() -> button(editor.root.getContentPane(), "← Home").doClick(0)));
     }
 
     void assertEditingUnsavedInk() throws Exception {
@@ -193,17 +310,74 @@ final class HomePanelSteps {
             assertFalse(home.isVisible());
             PageCanvas page = EditorComponents.find(editor.root, PageCanvas.class);
             assertTrue(page.getNotebook().isModified());
+            assertEquals(Color.BLACK.getRGB(), page.page().getRGB(20, 20));
         });
     }
 
-    void awaitSaveError() throws Exception {
-        FileSession.until("Save error", () -> editor.error != null);
-        assertFalse(Edt.call(home::isVisible));
+    void returnHomeWithFailedFirstSave() throws Exception {
+        launchWithNotebook();
+        drawInNewNotebook();
+        editor.chooseDestination("absent/first.tiff");
+        editor.decision = SaveDecision.SAVE;
+        tryReturnHome();
+        awaitPendingCardWithRetry();
+    }
+
+    void awaitPendingCardWithRetry() throws Exception {
+        FileSession.until("First-save card with retry", () -> home.isVisible()
+                && button(editor.root, "Retry save") != null && button(home, "first.tiff") != null);
+        Edt.run(() -> {
+            assertPendingCard("first.tiff");
+            assertTrue(button(home, "notebook.tiff").isEnabled());
+        });
+        assertFalse(Files.exists(editor.destination));
+    }
+
+    void openPendingThenChooseExisting() throws Exception {
+        Edt.run(() -> {
+            button(home, "first.tiff").doClick(0);
+            assertTrue(home.isVisible());
+            button(home, "notebook.tiff").doClick(0);
+        });
+        FileSession.until("Other notebook open", () -> !home.isVisible() && editor.files.isEnabled());
+    }
+
+    void drawInExistingNotebook() throws Exception {
+        Edt.run(() -> {
+            PageCanvas canvas = EditorComponents.find(editor.root, PageCanvas.class);
+            canvas.setSize(canvas.getPreferredSize());
+            existing = canvas.getNotebook();
+            Point dot = new Point(2, 2);
+            canvas.beginStroke(dot, 1);
+            canvas.endStroke(dot);
+            assertTrue(existing.isModified());
+        });
+    }
+
+    void restoreFolderAndRetry() throws Exception {
+        Files.createDirectories(editor.destination.getParent());
+        Edt.run(() -> button(editor.root, "Retry save").doClick(0));
+        editor.awaitSaves();
+        assertEquals(1, TiffReader.details(editor.destination).getPages());
+    }
+
+    void assertExistingNotebookStillActive() throws Exception {
+        Edt.run(() -> {
+            assertFalse(home.isVisible());
+            assertNull(button(editor.root, "Retry save"));
+            assertSame(existing, EditorComponents.find(editor.root, PageCanvas.class).getNotebook());
+            assertTrue(existing.isModified());
+        });
     }
 
     void assertSavedCard() throws Exception {
-        FileSession.until("Saved notebook card", () -> home.isVisible() && button(home, "List").isEnabled()
-                && EditorComponents.find(home, HomeCards.class).getComponentCount() == 1);
+        FileSession.until("Saved notebook card", () -> {
+            if (!home.isVisible() || !button(home, "List").isEnabled()) {
+                return false;
+            }
+            AbstractButton details = button(home, "Details · notebook.tiff");
+            return details != null && details.isEnabled();
+        });
         assertEquals(NotebookCover.PAGE, TiffReader.details(path).getInfo().getCover());
     }
 

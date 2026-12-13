@@ -3,10 +3,13 @@ package org.dustyroom.notes.fe;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.awt.image.MultiResolutionImage;
+import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 import javax.swing.ImageIcon;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,24 @@ import static org.junit.jupiter.api.Assertions.*;
 @RequiredArgsConstructor
 final class WindowSteps {
     private final FileSession editor;
+
+    void saveAndCheckSnapshotRelease() throws Exception {
+        AtomicBoolean released = new AtomicBoolean();
+        // The editor receives this notification before the queue schedules file cleanup.
+        PropertyChangeListener listener = event -> {
+            Notebook live = editor.page.getNotebook();
+            Notebook snapshot = editor.files.saves.latest(live).snapshot;
+            released.set(snapshot.getPage() == null && snapshot.cachedPage(snapshot.currentIndex()) == null);
+        };
+        Edt.run(() -> editor.files.addPropertyChangeListener("documentOpened", listener));
+        try {
+            editor.save();
+            assertTrue(released.get(), "Published ink still retained before cleanup");
+            editor.assertInk(Color.BLACK.getRGB(), false);
+        } finally {
+            Edt.run(() -> editor.files.removePropertyChangeListener("documentOpened", listener));
+        }
+    }
 
     static void assertAbout(String about) throws Exception {
         for (String required : ROOT.jsonList("editor/files/about.json", String.class)) {
@@ -78,6 +99,20 @@ final class WindowSteps {
         assertEquals(Paper.RULED, Edt.call(() -> editor.page.getNotebook().getDefaultPaper()));
         assertPage("persistence/user/page.tif");
         assertNull(editor.error);
+    }
+
+    void failSaveOnQuit() throws Exception {
+        editor.chooseDestination("missing/failed.tif");
+        Edt.run(editor.files::requestQuit);
+        FileSession.until("Failed write restored the editor", () -> editor.files.isEnabled() && editor.error != null);
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void retrySaveOnQuit() throws Exception {
+        Files.createDirectory(editor.destination.getParent());
+        Edt.run(() -> editor.files.retrySave(editor.destination));
+        editor.awaitQuit();
     }
 
     void cancelOpen() throws Exception {

@@ -21,12 +21,11 @@ public final class NotebookDocuments {
             draft.checkDocumentPath(path);
         }
 
-        Notebook notebook = TiffReader.open(path, papers);
+        Notebook notebook = TiffReader.openDocument(path, papers);
         try {
-            notebook.pinSource();
             restorePosition(notebook, recent);
             return notebook;
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             notebook.close();
             throw failure;
         }

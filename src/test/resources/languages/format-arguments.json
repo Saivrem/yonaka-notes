@@ -7,6 +7,7 @@
   "translations.replace": ["Custom English"],
   "file.replace": ["chapter"],
   "file.destinationBusy": ["notes.tif"],
+  "file.destinationOpen": ["notes.tif"],
   "file.confirmDiscardPending": ["notes.tif"],
   "file.draftCleanupFailure": ["notes.tif", "disk full"],
   "file.positionFailure": ["notes.tif", "disk full"],

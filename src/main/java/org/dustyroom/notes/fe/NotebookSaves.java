@@ -2,16 +2,19 @@ package org.dustyroom.notes.fe;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.swing.SwingUtilities;
 import lombok.RequiredArgsConstructor;
+import org.dustyroom.notes.be.io.Publication;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.utils.DocumentPaths;
 
@@ -97,6 +100,11 @@ final class NotebookSaves {
                       .anyMatch(save -> save.failed && save.targets(path));
     }
 
+    boolean failedElsewhere(Path path, Notebook current) {
+        return pending.stream()
+                      .anyMatch(save -> save.failed && save.owner != current && save.targets(path));
+    }
+
     boolean reserved(Path path) {
         return pending.stream()
                       .anyMatch(save -> save.targets(path));
@@ -113,6 +121,36 @@ final class NotebookSaves {
 
     void retry(Path path) {
         resolve(path, false);
+    }
+
+    /** Reserve the new name on the EDT. The writer transfers the snapshots in their original order. */
+    void redirect(Path path, Publication destination) {
+        Map<NotebookSave, NotebookSave> redirects = new HashMap<>();
+        pending.replaceAll(save -> {
+            if (!save.targets(path)) {
+                return save;
+            }
+            NotebookSave replacement = new NotebookSave(save.number, save.draftMark, save.owner,
+                    save.snapshot, destination, save.inkBytes);
+            redirects.put(save, replacement);
+            return replacement;
+        });
+        writer.execute(() -> {
+            UUID id = UUID.randomUUID();
+            stalled.replaceAll(save -> {
+                NotebookSave replacement = redirects.get(save);
+                if (replacement == null) {
+                    return save;
+                }
+                failedWrites.remove(save);
+                save.published.cancel(false);
+                replacement.retireThrough = save.retireThrough;
+                replacement.snapshot.setId(id);
+                return replacement;
+            });
+            resume(destination.getPath());
+        });
+        files.pendingChanged();
     }
 
     void discard(Path path) {

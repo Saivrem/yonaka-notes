@@ -23,15 +23,21 @@ final class TiffSource implements AutoCloseable {
 
     TiffSource(ImageInputStream input) throws IOException {
         this.input = input;
-        reader = ImageIO.getImageReadersByFormatName("TIFF").next();
+        ImageReader decoder = null;
         try {
-            if (!reader.getOriginatingProvider().canDecodeInput(input)) {
+            decoder = ImageIO.getImageReadersByFormatName("TIFF").next();
+            if (!decoder.getOriginatingProvider().canDecodeInput(input)) {
                 throw new IOException(I18n.text("error.unrecognized"));
             }
-            reader.setInput(input, false, false);
-        } catch (IOException | RuntimeException failure) {
-            close();
-            throw failure;
+            decoder.setInput(input, false, false);
+            reader = decoder;
+        } catch (IOException | RuntimeException | Error failure) {
+            try (input) {
+                if (decoder != null) {
+                    decoder.dispose();
+                }
+                throw failure;
+            }
         }
     }
 
@@ -64,7 +70,8 @@ final class TiffSource implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        reader.dispose();
-        input.close();
+        try (input) {
+            reader.dispose();
+        }
     }
 }

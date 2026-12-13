@@ -31,6 +31,7 @@ import org.dustyroom.notes.support.editor.Edt;
 import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.dustyroom.notes.support.persistence.DestinationFiles;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.function.Executable;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
 import static org.junit.jupiter.api.Assertions.*;
@@ -345,6 +346,87 @@ final class DraftSteps {
         FileSession.until("Final draft failed again", () -> editor.files.isEnabled() && editor.errors > failures);
         assertEquals(1L, editor.quit.getCount());
         editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void retryPreviousSaveDuringFinalDraft() throws Exception {
+        Files.createDirectory(draft());
+        editor.drawDot(8, 8);
+        retryDuringQuit(editor.files::requestSave, () -> {
+            editor.clickFile(0, "New Notebook");
+            editor.drawDot(3, 4);
+        }, this::clickRetry);
+        FileSession.until("The new draft still needs recovery", () -> editor.files.isEnabled()
+                && failureButton("file.retrySave") != null);
+        editor.assertErrorContains(draft().getFileName().toString());
+        assertEquals(1L, editor.quit.getCount());
+        editor.assertInk(Color.BLACK.getRGB(), true);
+    }
+
+    void retrySaveAsDuringDiscard() throws Exception {
+        editor.drawDot(3, 4);
+        editor.decision = SaveDecision.DISCARD;
+        retryDuringQuit(() -> editor.clickFile(3, "Save As…"), () -> {
+            editor.drawDot(8, 8);
+            assertFalse(editor.files.checkpoints.checkpoint().isDone());
+        }, () -> {
+            editor.drawDot(18, 18);
+            clickRetry();
+        });
+        Edt.run(() -> {
+            assertTrue(editor.files.isEnabled());
+            assertEquals(1, editor.prompts);
+            assertTrue(editor.page.getNotebook().isModified());
+            assertEquals(Color.BLACK.getRGB(), editor.page.page().getRGB(36, 36));
+        });
+    }
+
+    private void retryDuringQuit(Runnable save, Executable beforeQuit, Executable afterRestore) throws Exception {
+        editor.chooseDestination("missing/failed.tif");
+        try {
+            Edt.run(() -> {
+                save.run();
+                resumeWriter = editor.pauseWriter();
+                beforeQuit.execute();
+                editor.files.requestQuit();
+            });
+            FileSession.until("Failed Save restored the editor before the draft finished",
+                    () -> editor.files.isEnabled() && editor.files.saves.failed(editor.destination));
+            Files.createDirectory(editor.destination.getParent());
+            Edt.run(afterRestore);
+        } finally {
+            if (resumeWriter != null) {
+                resumeWriter.complete(null);
+            }
+        }
+        editor.awaitSaves();
+    }
+
+    private void clickRetry() {
+        failureButton("file.retrySave").doClick(0);
+    }
+
+    void saveAndVerifyLatestInk() throws Exception {
+        int[] expected = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+        editor.save();
+        try (Notebook saved = TiffReader.open(editor.destination)) {
+            assertArrayEquals(expected, RasterChecks.pixels(saved.getPage()));
+        }
+    }
+
+    void saveInsteadOfRetryingDraft() throws Exception {
+        Files.delete(draft());
+        AbstractButton retry = Edt.call(() -> failureButton("file.retrySave"));
+        editor.withWriterPaused(() -> {
+            editor.files.requestSave();
+            retry.doClick(0);
+        });
+        editor.awaitSaves();
+        Edt.run(() -> {
+            assertNull(failureButton("file.retrySave"));
+            assertNull(failureButton("file.discardPending"));
+            retry.doClick(0);
+        });
+        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     void failFinalDraft() throws Exception {

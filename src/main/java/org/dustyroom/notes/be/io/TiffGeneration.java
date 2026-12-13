@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.stream.ImageInputStream;
 import lombok.Getter;
+import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.persistence.FileStamp;
 
 /** One version shared by the live notebook, its snapshots and outstanding image readers. */
 public final class TiffGeneration implements AutoCloseable {
@@ -60,6 +62,18 @@ public final class TiffGeneration implements AutoCloseable {
         } finally {
             close();
         }
+    }
+
+    /** Check the actual TIFF, including changes behind an unchanged symbolic link. */
+    void capture(FileStamp expected) throws IOException {
+        pin();
+        if (!expected.equals(FileStamp.read(file.toRealPath()))) {
+            throw new IOException(I18n.text("file.changedDuringOpen"));
+        }
+    }
+
+    synchronized Path readPath() {
+        return backing == null ? file : backing;
     }
 
     static TiffGeneration published(Path file, Path staging) throws IOException {

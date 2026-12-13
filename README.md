@@ -33,6 +33,7 @@ Choose **Help → Report an issue** to open the new issue form for Yonaka Notes 
 | To… | Use |
 | --- | --- |
 | Switch the library layout | Choose **Grid** or **List** on Home. Notes remembers your choice across launches. Resetting local settings restores Grid. |
+| Recover a failed save after leaving a notebook | Choose **Save As…** in the error row to write the queued changes to another TIFF. **Retry save** uses the original location. |
 | Write, highlight or erase | Choose a tool after Home and Save on the toolbar. Drag the slider for stroke width and click the colour swatch for ink colour. |
 | Move handwriting | Choose the dashed rectangle between the ink color and Clear Ink buttons. Drag around the ink, then drag inside the frame to move it. Clear Ink erases the framed area, dismisses the frame and keeps the selection tool active. Without a frame it clears the sheet. |
 | Undo or redo | Click the curved arrows just before the divider leading to the three fit buttons. |

@@ -101,7 +101,7 @@ final class SheetLayer {
             try (TiffGeneration source = new TiffGeneration(path)) {
                 setStored(new StoredPage(source, 0, offset, temporary));
             }
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             Files.deleteIfExists(path);
             throw failure;
         }

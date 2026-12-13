@@ -1,9 +1,12 @@
 package org.dustyroom.notes.support.home;
 
+import java.awt.Point;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,6 +20,8 @@ import org.dustyroom.notes.be.persistence.RecentNotebooks;
 import org.dustyroom.notes.be.persistence.RecentNotebook;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.support.FixtureFiles;
+import org.dustyroom.notes.support.notebook.RasterChecks;
+import org.dustyroom.notes.support.persistence.DestinationFiles;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -61,6 +66,32 @@ public final class HomeSteps {
 
     public void refresh(Path file, Notebook book) throws IOException {
         recent.remember(file, book.getId(), false);
+    }
+
+    public void indexLinkTo(Path file) throws IOException {
+        DestinationFiles names = new DestinationFiles(profile.getDirectory(), file.getFileName().toString(), "alias.tif");
+        names.prepare("file-link");
+        assertHistory("linked", scan());
+    }
+
+    public void drawAndSave(Path file, Notebook book) throws IOException {
+        BufferedImage page = book.getPage();
+        book.draw(new Point(), new Point(page.getWidth() - 1, page.getHeight() - 1), 4);
+        NotebookDocuments.save(book, file, false);
+        refresh(file, book);
+    }
+
+    public void assertLinkedCovers(Copies copies) throws IOException {
+        List<RecentNotebook> entries = scan();
+        assertHistory("linked", entries);
+        BufferedImage changed = TiffReader.cover(copies.getOriginal(), 160);
+        BufferedImage original = TiffReader.cover(copies.getCopy(), 160);
+        assertFalse(Arrays.equals(RasterChecks.pixels(original), RasterChecks.pixels(changed)));
+        for (RecentNotebook entry : entries) {
+            Path path = entry.getPath();
+            BufferedImage expected = path.equals(copies.getCopy()) ? original : changed;
+            RasterChecks.assertPixels(expected, entry.getCover(), path.toString());
+        }
     }
 
     public void assertScanned(String state) throws IOException {

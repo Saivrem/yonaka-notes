@@ -6,6 +6,37 @@ import org.junit.jupiter.params.provider.CsvFileSource;
 
 class SaveDestinationTest extends FileWorkflowBase {
     @Test
+    void reservedDraftNameIsRejectedBeforeLeavingTheEditor() throws Exception {
+        HomePanelSteps home = home();
+        home.launch();
+        home.drawInNewNotebook();
+        saves().chooseReservedDraft();
+        home.tryReturnHome();
+        home.assertEditingUnsavedInk();
+        saves().assertReservedNameRejected();
+    }
+
+    @Test
+    void cancellingRecoveryOnHomeKeepsTheFailedSnapshotAvailable() throws Exception {
+        HomePanelSteps home = home();
+        home.launchWithNotebook();
+        home.drawInNewNotebook();
+        home.saveToUnavailableFolderAndReturn();
+        home.awaitPendingCardWithRetry();
+        saves().cancelRecovery();
+        home.awaitPendingCardWithRetry();
+        saves().recoverFromHome();
+    }
+
+    @Test
+    void recoveringAClosedNotebookPreservesSaveOrderAndTheActiveNotebook() throws Exception {
+        editor().launchWithInk();
+        saves().failTwoSavesAndSwitchNotebook();
+        saves().rejectRecoveryOverActiveNotebook();
+        saves().recoverBothVersions();
+    }
+
+    @Test
     void anotherNotebookCannotClaimThePendingFirstSave() throws Exception {
         editor().launchWithInk();
         saves().choosePendingNameInSecondNotebook();

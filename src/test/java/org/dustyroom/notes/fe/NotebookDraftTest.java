@@ -50,6 +50,30 @@ class NotebookDraftTest extends FileWorkflowBase {
     }
 
     @Test
+    void retryingAnEarlierSaveCannotCloseTheEditorWhenTheNewDraftFails() throws Exception {
+        drafts().launch();
+        drafts().retryPreviousSaveDuringFinalDraft();
+        drafts().retryFinalDraft();
+    }
+
+    @Test
+    void pendingDiscardCannotCloseTheRestoredEditorAfterAnotherStroke() throws Exception {
+        drafts().launch();
+        editor().save();
+        drafts().retrySaveAsDuringDiscard();
+        drafts().saveAndVerifyLatestInk();
+    }
+
+    @Test
+    void savingTheFailedDraftAsATiffRetiresItsRetryAction() throws Exception {
+        drafts().launch();
+        drafts().failFinalDraft();
+        drafts().saveInsteadOfRetryingDraft();
+        editor().assertSavedInk();
+        drafts().assertDraft(false);
+    }
+
+    @Test
     void earlierRetryCannotFinishQuitWhenItsReplacementFails() throws Exception {
         drafts().launch();
         drafts().failFinalDraft();

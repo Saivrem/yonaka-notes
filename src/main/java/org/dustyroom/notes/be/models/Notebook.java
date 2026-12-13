@@ -5,7 +5,6 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.awt.image.IndexColorModel;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -110,14 +109,14 @@ public final class Notebook implements AutoCloseable {
         return sheets.get(index).getDensity();
     }
 
-    public Notebook(Path source, int count, BufferedImage first) {
-        this.source = source == null ? null : new TiffGeneration(source);
+    public Notebook(TiffGeneration source, int count, BufferedImage first) {
         for (int index = 0; index < count; index++) {
             sheets.add(new NotebookSheet());
         }
         savedOrder = sheetOrder();
         page = Objects.requireNonNull(first);
         active().getInk().setImage(first);
+        replaceSource(source);
     }
 
     public PrintResolution resolution(int index) {
@@ -234,7 +233,7 @@ public final class Notebook implements AutoCloseable {
             sheet.getBackground().changeBackground(paper, original, sheet.getOriginal());
             display = sheet.getBackground().prepareBackground();
             appendBlank(sheet, paper.getWidth(), paper.getHeight(), density, resolution);
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             sheet.release();
             throw failure;
         }
@@ -257,8 +256,13 @@ public final class Notebook implements AutoCloseable {
             sheet.getOriginal().stageOriginal(original);
         }
         SheetLayer background = new SheetLayer();
-        background.changeBackground(rendered, original, sheet.getOriginal());
-        visiblePaper = background.prepareBackground();
+        try {
+            background.changeBackground(rendered, original, sheet.getOriginal());
+            visiblePaper = background.prepareBackground();
+        } catch (IOException | RuntimeException | Error failure) {
+            background.release();
+            throw failure;
+        }
         sheet.getBackground().release();
         sheet.setBackground(background);
         sheet.setPlacement(placement);
@@ -277,7 +281,7 @@ public final class Notebook implements AutoCloseable {
         PaperEdit edit = new PaperEdit(Paper.IMAGE, ++sequence);
         try {
             edit.image(rendered, original, name);
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             edit.release();
             throw failure;
         }
@@ -314,7 +318,7 @@ public final class Notebook implements AutoCloseable {
             if (sheet == active()) {
                 visiblePaper = display;
             }
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             edit.release();
             throw failure;
         }
@@ -687,7 +691,7 @@ public final class Notebook implements AutoCloseable {
             copy.getBackground().setStored(source.getBackground().stagePaper());
             copy.getOriginal().setStored(source.getOriginal().stagePaper());
             appendBlank(copy, width, height, density(current), resolution(current));
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             copy.release();
             throw failure;
         }

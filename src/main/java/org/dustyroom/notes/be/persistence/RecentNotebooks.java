@@ -69,11 +69,34 @@ public final class RecentNotebooks {
         Path file = DocumentPaths.destination(path);
         BufferedImage cover = thumbnail(file, TiffReader.details(file));
         try {
-            getRepository().remember(file, id, png(cover), opened);
+            getRepository().remember(file, id, png(cover), opened, aliases(file, id));
             return cover;
         } catch (SQLException failure) {
             throw new IOException(failure);
         }
+    }
+
+    private List<String> aliases(Path file, UUID id) throws SQLException, IOException {
+        if (Files.notExists(database.getPath())) {
+            return List.of();
+        }
+        // Copies can share a UUID. Only update names that still read this file after replacement.
+        List<Path> copies = database.query(sql -> getRepository().copies(sql, id));
+        List<String> aliases = new ArrayList<>();
+        Path target = file.toRealPath();
+        for (Path candidate : copies) {
+            if (candidate.toString().equals(file.toString())) {
+                continue;
+            }
+            try {
+                if (DocumentPaths.sameDestination(target, candidate.toRealPath())) {
+                    aliases.add(candidate.toString());
+                }
+            } catch (IOException ignored) {
+                // An offline or missing copy must keep its own cover.
+            }
+        }
+        return aliases;
     }
 
     public void hide(RecentNotebook entry) throws IOException {

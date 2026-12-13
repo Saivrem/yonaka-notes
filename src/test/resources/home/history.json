@@ -1,5 +1,10 @@
 {
   "hidden": [],
+  "linked": [
+    "duplicate.tif",
+    "first.tif",
+    "alias.tif"
+  ],
   "reopened": [
     "night.tif"
   ],

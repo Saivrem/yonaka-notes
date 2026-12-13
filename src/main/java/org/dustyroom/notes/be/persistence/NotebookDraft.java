@@ -68,17 +68,9 @@ public final class NotebookDraft implements AutoCloseable {
         }
         acquire();
         try {
-            Notebook restored = TiffReader.open(file);
-            try {
-                // Later checkpoints replace this same file while inactive pages still read lazily.
-                restored.pinSource();
-                document = restored;
-                return restored;
-            } catch (IOException | RuntimeException failure) {
-                restored.close();
-                throw failure;
-            }
-        } catch (IOException | RuntimeException failure) {
+            document = TiffReader.openDocument(file, null);
+            return document;
+        } catch (IOException | RuntimeException | Error failure) {
             close();
             throw failure;
         }

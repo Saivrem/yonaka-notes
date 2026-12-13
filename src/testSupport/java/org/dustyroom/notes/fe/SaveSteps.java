@@ -1,12 +1,16 @@
 package org.dustyroom.notes.fe;
 
+import java.awt.Color;
 import java.awt.Point;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import javax.swing.AbstractButton;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
@@ -26,6 +30,93 @@ final class SaveSteps {
     private int[] snapshot;
     private int[] laterInk;
     private int publications;
+    private Path failed;
+    private UUID failedId;
+    private Notebook current;
+
+    void chooseReservedDraft() {
+        editor.chooseDestination("draft.tif");
+        editor.decision = SaveDecision.SAVE;
+    }
+
+    void assertReservedNameRejected() throws Exception {
+        editor.assertErrorContains(I18n.text("draft.reserved"));
+        assertTrue(Edt.call(() -> editor.files.getPendingPaths().isEmpty()));
+        assertTrue(Files.notExists(editor.destination));
+    }
+
+    private void recover() {
+        SaveFailures failures = EditorComponents.find(editor.root, SaveFailures.class);
+        AbstractButton saveAs = EditorComponents.button(failures, I18n.text("file.saveAs"));
+        assertTrue(saveAs.isVisible() && saveAs.isEnabled());
+        assertEquals(failed.toString(), saveAs.getAccessibleContext().getAccessibleDescription());
+        saveAs.doClick(0);
+    }
+
+    void cancelRecovery() throws Exception {
+        failed = editor.destination;
+        editor.chooseDestination(null);
+        Edt.run(this::recover);
+        assertTrue(Edt.call(() -> editor.files.saves.failed(failed)));
+        editor.destination = failed;
+    }
+
+    void recoverFromHome() throws Exception {
+        editor.chooseDestination("recovered.tif");
+        editor.busy(this::recover);
+        editor.awaitSaves();
+        try (Notebook saved = TiffReader.open(editor.destination)) {
+            assertEquals(Color.BLACK.getRGB(), saved.getPage().getRGB(20, 20));
+        }
+        Edt.run(() -> assertFalse(EditorComponents.find(editor.root, SaveFailures.class).isVisible()));
+    }
+
+    void failTwoSavesAndSwitchNotebook() throws Exception {
+        editor.chooseDestination("absent/notes.tif");
+        failed = editor.destination;
+        editor.withWriterPaused(() -> {
+            failedId = editor.page.getNotebook().getId();
+            editor.files.requestSave();
+            editor.drawDot(12, 14);
+            snapshot = RasterChecks.pixels(editor.page.page());
+            editor.files.requestSave();
+            editor.clickFile(0, "New Notebook");
+        });
+        awaitFailure();
+        editor.chooseDestination("current.tif");
+        editor.drawDot(8, 9);
+        editor.save();
+        editor.drawDot(10, 11);
+        current = Edt.call(editor.page::getNotebook);
+        laterInk = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+    }
+
+    void rejectRecoveryOverActiveNotebook() throws Exception {
+        editor.busy(this::recover);
+        editor.assertErrorContains(I18n.text("file.destinationOpen", editor.destination.getFileName()));
+        assertTrue(Edt.call(() -> editor.files.saves.failed(failed)));
+    }
+
+    void recoverBothVersions() throws Exception {
+        List<NotebookDocument> writes = new ArrayList<>();
+        Edt.run(() -> editor.files.addPropertyChangeListener("documentSaved",
+                event -> writes.add((NotebookDocument) event.getNewValue())));
+        editor.chooseDestination("recovered.tif");
+        editor.busy(this::recover);
+        editor.awaitSaves();
+        try (Notebook saved = TiffReader.open(editor.destination)) {
+            assertNotEquals(failedId, saved.getId());
+            NotebookDocument expected = new NotebookDocument(editor.destination, saved.getId());
+            assertEquals(List.of(expected, expected), writes);
+            assertArrayEquals(snapshot, RasterChecks.pixels(saved.getPage()));
+        }
+        assertTrue(Files.notExists(failed));
+        Edt.run(() -> {
+            assertSame(current, editor.page.getNotebook());
+            assertTrue(current.isModified());
+            assertArrayEquals(laterInk, RasterChecks.pixels(editor.page.page()));
+        });
+    }
 
     void openForSaving(String fixture) throws Exception {
         openForSaving(fixture, "notebook.tif");

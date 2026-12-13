@@ -46,23 +46,31 @@ final class SaveFailures extends JPanel {
             row.add(message, BorderLayout.CENTER);
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
             JButton retry = UiText.button("file.retrySave");
-            retry.getAccessibleContext().setAccessibleDescription(path.toString());
+            retry.getAccessibleContext().setAccessibleDescription(key);
             retry.addActionListener(event -> files.retrySave(path));
+            JButton saveAs = UiText.button("file.saveAs");
+            saveAs.getAccessibleContext().setAccessibleDescription(key);
+            saveAs.addActionListener(event -> files.saveElsewhere(path));
             JButton discard = UiText.button("file.discardPending");
-            discard.getAccessibleContext().setAccessibleDescription(path.toString());
+            discard.getAccessibleContext().setAccessibleDescription(key);
             discard.addActionListener(event -> confirmDiscard(path));
             actions.add(retry);
+            actions.add(saveAs);
             actions.add(discard);
             row.add(actions, BorderLayout.LINE_END);
             Runnable update = () -> {
                 retry.setEnabled(files.isEnabled());
+                saveAs.setVisible(files.canSaveElsewhere(path));
+                saveAs.setEnabled(files.isEnabled());
                 discard.setEnabled(files.isEnabled());
             };
             PropertyChangeListener listener = event -> update.run();
             files.addPropertyChangeListener("enabled", listener);
+            files.addPropertyChangeListener("notebookReplaced", listener);
             update.run();
             removeRow.put(key, () -> {
                 files.removePropertyChangeListener("enabled", listener);
+                files.removePropertyChangeListener("notebookReplaced", listener);
                 remove(row);
             });
             add(row);

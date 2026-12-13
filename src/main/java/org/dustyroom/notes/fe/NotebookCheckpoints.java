@@ -10,7 +10,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookDraft;
 
@@ -105,7 +105,7 @@ final class NotebookCheckpoints {
     static Throwable cause(Throwable failure) {
         Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
         if (cause instanceof OutOfMemoryError) {
-            return new IOException(I18n.text("file.saveMemory"), cause);
+            return new LocalizedIOException("file.saveMemory", cause);
         }
         return cause;
     }

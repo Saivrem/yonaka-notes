@@ -3,12 +3,11 @@ package org.dustyroom.notes.be.io;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.util.Objects;
 import javax.imageio.stream.FileImageOutputStream;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.dustyroom.notes.be.models.NotebookInfo;
+import org.dustyroom.notes.be.persistence.FileStamp;
 import static java.nio.file.StandardCopyOption.*;
 
 /** Updates tag 700 in a staged copy, retaining the original pixels, private tags and directory offsets. */
@@ -16,7 +15,7 @@ import static java.nio.file.StandardCopyOption.*;
 public final class TiffInfoWriter {
     public static void save(Path path, NotebookInfo expected, NotebookInfo replacement) throws IOException {
         Path file = path.toRealPath();
-        BasicFileAttributes before = Files.readAttributes(file, BasicFileAttributes.class);
+        FileStamp before = FileStamp.read(file);
         Path copy = Files.createTempFile(file.getParent(), ".yonaka-info-", ".tif");
         try {
             Files.copy(file, copy, REPLACE_EXISTING, COPY_ATTRIBUTES);
@@ -29,14 +28,9 @@ public final class TiffInfoWriter {
             if (!TiffReader.details(copy).getInfo().equals(replacement)) {
                 throw new IOException("Could not verify saved notebook details");
             }
-            BasicFileAttributes now = Files.readAttributes(file, BasicFileAttributes.class);
-            if (before.size() != now.size() || !before.lastModifiedTime().equals(now.lastModifiedTime())
-                    || !Objects.equals(before.fileKey(), now.fileKey())) {
-                throw new IOException("Notebook changed on disk");
-            }
-            Files.move(copy, file, ATOMIC_MOVE, REPLACE_EXISTING);
+            Publication.replace(copy, file, before, false);
         } finally {
-            Files.deleteIfExists(copy);
+            Publication.cleanup(copy);
         }
     }
 

@@ -95,6 +95,14 @@ class NotebookWindowTest extends FileWorkflowBase {
     }
 
     @Test
+    void publishedSnapshotReleasesInkBeforeBackgroundCleanup() throws Exception {
+        editor().launchWithInk();
+        editor().chooseDestination("notes.tif");
+        window().saveAndCheckSnapshotRelease();
+        editor().assertSavedInk();
+    }
+
+    @Test
     void oversizedPageCanBeSavedFromASmallerPage() throws Exception {
         editor().launchWithOneSnapshotBudget();
         saves().saveOversizedPage();

@@ -18,6 +18,8 @@ Repeated saves of the same revision on the same page share a pending write. Note
 
 If a save fails after you leave a notebook, choose **Retry save** in the error row to try the original location again. Choose **Save As…** in that row to save the queued versions in order to a different TIFF. Cancelling the dialog keeps the queued changes available. The notebook open in the editor stays where it was.
 
+When replacing a file, Notes keeps an empty `.yonaka-save.lock` in its folder so separate copies of Notes can check the file version and take turns writing. Leave it in place while Notes is running. If another copy has saved changes, choose **Save As…** with a different name to keep both versions. You only need the TIFF when moving or sharing a notebook.
+
 While you edit, Notes updates a single recovery draft beside the settings database about once a minute. You can change pages and use editor commands while the draft is being written. Changing the current page alone leaves the draft untouched. Quitting with an unnamed notebook writes its final draft. After recovery, the notebook opens as an unnamed document so you can choose where to save it. **Home**, **New** and **Open** let you save, discard or cancel. Saving the TIFF or discarding the notebook removes its draft.
 
 Before creating a new notebook, opening another file, or quitting (including closing the window), choose **Save**, **Discard**, or **Cancel** if you have edited the ink or paper. Cancelling the file picker keeps the notebook open. When you confirm a save and quit, the window hides while Notes finishes writing. A write failure brings the window back with the destination and a retry action.

@@ -67,10 +67,14 @@ final class HomePanelSteps {
         launch();
     }
 
-    void launchWithLinkTo(String name) throws Exception {
+    void launchLinkedCards(String name) throws Exception {
         ROOT.copy("home/red-ink.tif", editor.path("other.tiff"));
         new DestinationFiles(editor.directory, name, "link.tiff").prepare("file-link");
         launchWithNotebook();
+    }
+
+    void launchWithLinkTo(String name) throws Exception {
+        launchLinkedCards(name);
         Edt.run(() -> button(home, "notebook.tiff").doClick(0));
         FileSession.until("Open notebook", () -> !home.isVisible() && editor.files.isEnabled());
         drawInExistingNotebook();
@@ -112,6 +116,34 @@ final class HomePanelSteps {
         Edt.run(() -> assertTrue(button(home, "Remove notebook · link.tiff").isEnabled()));
     }
 
+    void saveCoverThroughLink() throws Exception {
+        Edt.run(() -> {
+            button(home, "Details · link.tiff").doClick(0);
+            button(home, "Plum").doClick(0);
+            button(home, "Save").doClick(0);
+        });
+        FileSession.until("Cover saved", () -> button(home, "List").isEnabled());
+    }
+
+    void assertCoverOnOriginalOnly() throws Exception {
+        Edt.run(() -> {
+            CoverPicker covers = EditorComponents.find(home, CoverPicker.class);
+            button(home, "Details · other.tiff").doClick(0);
+            assertEquals(NotebookCover.PAGE, covers.selected());
+            button(home, "Close").doClick(0);
+            button(home, "Details · notebook.tiff").doClick(0);
+            assertEquals(NotebookCover.PLUM, covers.selected());
+        });
+    }
+
+    void renameInspectedNotebook() throws Exception {
+        Edt.run(() -> {
+            EditorComponents.find(home, JTextField.class).setText(text.get("edited"));
+            button(home, "Save").doClick(0);
+        });
+        FileSession.until("Title update settled", editor.files::isEnabled);
+    }
+
     void redirectLinkWhileEditingDetails() throws Exception {
         CompletableFuture<Void> resume = editor.pauseWriter();
         try {
@@ -120,11 +152,7 @@ final class HomePanelSteps {
             DestinationFiles link = new DestinationFiles(editor.directory, "notebook.tiff", "link.tiff");
             Files.delete(link.getRequested());
             link.prepare("file-link");
-            Edt.run(() -> {
-                EditorComponents.find(home, JTextField.class).setText(text.get("edited"));
-                button(home, "Save").doClick(0);
-            });
-            FileSession.until("Link update settled", editor.files::isEnabled);
+            renameInspectedNotebook();
             editor.assertErrorContains(I18n.text("file.destinationBusy", "link.tiff"));
         } finally {
             resume.complete(null);

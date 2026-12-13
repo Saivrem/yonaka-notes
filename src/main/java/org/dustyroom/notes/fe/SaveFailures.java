@@ -6,6 +6,7 @@ import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -25,20 +26,21 @@ final class SaveFailures extends JPanel {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setVisible(false);
         files.addPropertyChangeListener("saveFailure", event ->
-                update((Path) event.getOldValue(), (String) event.getNewValue()));
+                update((Path) event.getOldValue(), (Throwable) event.getNewValue()));
     }
 
-    private void update(Path path, String detail) {
+    private void update(Path path, Throwable failure) {
         String key = path.toString();
         Runnable previous = removeRow.remove(key);
         if (previous != null) {
             previous.run();
         }
-        if (detail != null) {
+        if (failure != null) {
             JPanel row = new JPanel(new BorderLayout(8, 0));
             row.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
             JLabel message = new JLabel();
             UiText.bind(message, "text", label -> {
+                String detail = Objects.toString(failure.getLocalizedMessage(), failure.getClass().getSimpleName());
                 String text = I18n.text("file.failure", I18n.text("op.save"), path, detail);
                 label.setText(text);
                 label.setToolTipText(text);

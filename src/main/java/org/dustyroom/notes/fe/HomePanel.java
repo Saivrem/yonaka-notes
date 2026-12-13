@@ -1,7 +1,5 @@
 package org.dustyroom.notes.fe;
 
-import org.dustyroom.notes.be.io.TiffDetails;
-
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatFileViewDirectoryIcon;
 import com.formdev.flatlaf.util.UIScale;
@@ -11,7 +9,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -446,18 +443,16 @@ final class HomePanel extends JPanel {
 
     private void saveDetails(Runnable after) {
         RecentNotebook entry = selected;
+        List<RecentNotebook> visible = List.copyOf(entries);
         NotebookInfo expected = entry.getDetails().getInfo();
         NotebookInfo replacement = new NotebookInfo(Objects.requireNonNullElse(expected.getId(), entry.getId()),
                 title.getText(), description.getText(), covers.selected());
         busy(entry, () -> {
             TiffInfoWriter.save(entry.getPath(), expected, replacement);
-            BufferedImage cover = store.remember(entry.getPath(), replacement.getId(), false);
-            return RecentNotebook.read(entry.getPath(), replacement.getId(), cover,
-                    new TiffDetails(replacement, entry.getDetails().getPages()));
+            return store.rememberDetails(entry, replacement, visible);
         }, changed -> {
-            String saved = entry.getPath().toString();
-            entries.replaceAll(item -> item.getPath().toString().equals(saved) ? changed : item);
-            inspect(changed);
+            entries.replaceAll(item -> changed.getOrDefault(item.getPath().toString(), item));
+            inspect(changed.get(entry.getPath().toString()));
             layoutBooks();
             after.run();
         });

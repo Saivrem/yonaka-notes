@@ -96,6 +96,16 @@ class HomePanelTest extends FileWorkflowBase {
     }
 
     @Test
+    void editingDetailsThroughALinkRefreshesTheOriginalBeforeItsNextEdit() throws Exception {
+        HomePanelSteps home = home();
+        home.launchLinkedCards("notebook.tiff");
+        home.saveCoverThroughLink();
+        home.assertCoverOnOriginalOnly();
+        home.renameInspectedNotebook();
+        home.assertSavedDetails();
+    }
+
+    @Test
     void savingDetailsRechecksALinkRedirectedAfterLoadingHome() throws Exception {
         HomePanelSteps home = home();
         home.launchWithLinkTo("other.tiff");

@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -340,7 +339,7 @@ final class NotebookFiles extends JMenu {
                 retryQuit = exit;
                 failedDraft = notebook;
                 checkpoints.changed();
-                firePropertyChange("saveFailure", draft.getFile(), failure.getMessage());
+                firePropertyChange("saveFailure", draft.getFile(), failure);
             }
         });
     }
@@ -525,14 +524,12 @@ final class NotebookFiles extends JMenu {
         return path;
     }
 
-    private void confirmDestination(Path path, Consumer<Publication> approved) {
-        confirmDestination(path, null, approved);
-    }
-
-    private void confirmDestination(Path path, Path editing, Consumer<Publication> approved) {
+    private void confirmDestination(Path path, boolean recovering, Consumer<Publication> approved) {
         if (path == null) {
             return;
         }
+        // A modal chooser runs a nested event loop. A first Save may have just acquired a path.
+        Publication editing = recovering ? currentDocument : null;
         List<Path> pending = pendingPaths;
         run("op.save", path, () -> {
             Publication publication = Publication.inspect(path);
@@ -540,7 +537,7 @@ final class NotebookFiles extends JMenu {
             if (draft != null) {
                 draft.checkDocumentPath(target);
             }
-            if (editing != null && DocumentPaths.readsDestination(target, editing)) {
+            if (editing != null && DocumentPaths.readsDestination(target, editing.getPath())) {
                 throw new IOException(I18n.text("file.destinationOpen", target.getFileName()));
             }
             for (Path reserved : pending) {
@@ -549,8 +546,13 @@ final class NotebookFiles extends JMenu {
                 }
             }
             return () -> {
-                if (!publication.replacesFile() || JOptionPane.showConfirmDialog(page, I18n.text("file.replace", target.getFileName()),
-                        I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                if (publication.replacesFile() && JOptionPane.showConfirmDialog(page, I18n.text("file.replace", target.getFileName()),
+                        I18n.text("file.saveAs"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+                    return;
+                }
+                if (recovering && editing != currentDocument) {
+                    confirmDestination(path, true, approved);
+                } else {
                     approved.accept(publication);
                 }
             };
@@ -604,7 +606,7 @@ final class NotebookFiles extends JMenu {
 
     void exportTemplate(Path path) {
         if (path != null && isEnabled()) {
-            confirmDestination(path, publication -> run("op.save", publication.getPath(), () -> {
+            confirmDestination(path, false, publication -> run("op.save", publication.getPath(), () -> {
                 Worksheet.KANJI.export(publication);
                 return null;
             }, ignored -> {}));
@@ -830,12 +832,11 @@ final class NotebookFiles extends JMenu {
     }
 
     private void chooseDestination(boolean recovering, Consumer<Publication> approved) {
-        Path editing = recovering ? currentPath() : null;
         if (chooseSave != null) {
             Path chosen = chooseSave.get();
             if (chosen != null) {
                 if (recovering) {
-                    confirmDestination(chosen, editing, approved);
+                    confirmDestination(chosen, true, approved);
                 } else {
                     approved.accept(Publication.create(chosen));
                 }
@@ -854,7 +855,7 @@ final class NotebookFiles extends JMenu {
             if (folder == null) {
                 showError.accept(I18n.text("settings.unavailable"));
             }
-            confirmDestination(chooseFile(page, true, folder), editing, approved);
+            confirmDestination(chooseFile(page, true, folder), recovering, approved);
         }));
     }
 
@@ -935,8 +936,16 @@ final class NotebookFiles extends JMenu {
             activePublication = save.number;
             save.owner.acceptSavedSnapshot(save.snapshot, cleanup);
             currentDocument = save.publication;
-            if (failedDraft == save.owner && save.owner.matchesSnapshot(save.snapshot)) {
-                clearDraftFailure();
+            if (checkpoints != null && save.owner.matchesSnapshot(save.snapshot)) {
+                if (failedDraft == save.owner) {
+                    clearDraftFailure();
+                }
+                // A failed Save can acquire a draft while Open waits for its retry.
+                // A later queued revision may still replace this one on disk.
+                if (checkpoints.owns(save.owner) && latestSave() == null) {
+                    stopCheckpoint();
+                    retirePendingDraft(save);
+                }
             }
         }
         firePropertyChange(changedPath ? "documentOpened" : "documentSaved", null,
@@ -963,9 +972,7 @@ final class NotebookFiles extends JMenu {
         if (!onHome && page.getNotebook() == save.owner && checkpoints != null) {
             checkpoints.changed();
         }
-        Throwable cause = NotebookCheckpoints.cause(failure);
-        String detail = Objects.toString(cause.getLocalizedMessage(), cause.getClass().getSimpleName());
-        firePropertyChange("saveFailure", save.path(), detail);
+        firePropertyChange("saveFailure", save.path(), NotebookCheckpoints.cause(failure));
     }
 
     boolean canSaveElsewhere(Path path) {

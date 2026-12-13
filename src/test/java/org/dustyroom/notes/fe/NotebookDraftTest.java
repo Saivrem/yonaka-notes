@@ -32,6 +32,23 @@ class NotebookDraftTest extends FileWorkflowBase {
     }
 
     @Test
+    void reopeningAfterRetryFreesTheDraftForTheNextNotebook() throws Exception {
+        drafts().launch();
+        saves().openForSaving("home/red-ink.tif");
+        drafts().checkpointWhileReopenWaitsForRetry();
+        drafts().retryAndVerifyReopenedInk();
+        drafts().startNextNotebook();
+        drafts().checkpointInk();
+    }
+
+    @Test
+    void firstPublicationKeepsUndoCheckpointWhenANewerRevisionIsQueued() throws Exception {
+        drafts().launch();
+        drafts().checkpointUndoDuringTwoSaves();
+        drafts().assertDraftMatchesEditor();
+    }
+
+    @Test
     void leavingWithAPendingSaveKeepsRecoveryUntilRetrySucceeds() throws Exception {
         drafts().launch();
         drafts().leaveBeforeSaveFails();

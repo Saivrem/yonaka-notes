@@ -63,10 +63,20 @@ public final class GenerationReaders {
         assertTrue(Files.notExists(captured), "The captured TIFF must be released");
     }
 
-    public void rejectInvalidDecoderInput() throws IOException {
+    public void rejectInvalidCapture() throws IOException {
+        try (TiffGeneration generation = new TiffGeneration(file)) {
+            FileStamp before = FileStamp.read(file);
+            IOException failure = assertThrows(IOException.class, () -> generation.capture(before));
+            assertEquals(I18n.text("error.byteOrder"), failure.getMessage());
+            assertEquals(file, generation.readPath());
+        }
+    }
+
+    public void rejectInvalidDecoderInput(Path invalid) throws IOException {
         try (TiffGeneration generation = new TiffGeneration(file)) {
             generation.capture(FileStamp.read(file.toRealPath()));
             captured = generation.readPath();
+            Files.copy(invalid, captured, StandardCopyOption.REPLACE_EXISTING);
             ImageInputStream input = generation.open(0);
             assertThrows(IOException.class, () -> new TiffSource(input));
         }

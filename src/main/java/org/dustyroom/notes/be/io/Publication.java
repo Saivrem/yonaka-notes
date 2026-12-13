@@ -1,14 +1,17 @@
 package org.dustyroom.notes.be.io;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import lombok.Getter;
-import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.persistence.FileStamp;
 import org.dustyroom.notes.be.utils.DocumentPaths;
 
@@ -50,13 +53,11 @@ public final class Publication {
 
     void publish(Path staged) throws IOException {
         FileStamp next = FileStamp.read(staged);
-        FileStamp current = expected == null ? null : stamp(path);
-        if (current != null) {
-            if (!current.equals(expected)) {
-                throw new IOException(I18n.text("file.changed"));
-            }
-            Files.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } else if (!createFile(staged, path)) {
+        if (expected != null && replace(staged, path, expected, true)) {
+            expected = next;
+            return;
+        }
+        if (!createFile(staged, path)) {
             // A copy has its own file key. If it cannot be inspected, fail closed on the next Save.
             try {
                 next = FileStamp.read(path);
@@ -67,6 +68,36 @@ public final class Publication {
             }
         }
         expected = next;
+    }
+
+    /**
+     * The TIFF itself changes identity on replacement. Keep one stable lock file per directory,
+     * including across process exits. Unlinking it could split concurrent writers across two locks.
+     * The monitor serializes overlapping JVM locks. Encoding and copying happen outside both locks.
+     */
+    static synchronized boolean replace(Path staged, Path target, FileStamp expected, boolean allowMissing)
+            throws IOException {
+        Path guard = target.resolveSibling(".yonaka-save.lock");
+        boolean committed = false;
+        try (FileChannel channel = FileChannel.open(guard, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS); FileLock lock = channel.lock()) {
+            FileStamp current = stamp(target);
+            if (current == null && allowMissing) {
+                return false;
+            }
+            if (!expected.equals(current)) {
+                throw new LocalizedIOException("file.changed");
+            }
+            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            committed = true;
+        } catch (IOException failure) {
+            if (!committed) {
+                throw failure;
+            }
+            System.getLogger(Publication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Could not release publication lock " + guard, failure);
+        }
+        return true;
     }
 
     /** Creates a new entry without replacement. Returns true if it shares the staging file's identity. */

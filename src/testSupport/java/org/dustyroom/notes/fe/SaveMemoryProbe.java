@@ -20,6 +20,7 @@ import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.persistence.NotebookProfile;
 import org.dustyroom.notes.be.services.NotebookDocuments;
 import org.dustyroom.notes.be.utils.RasterImages;
+import org.dustyroom.notes.support.TestJvm;
 import org.dustyroom.notes.support.editor.Edt;
 
 import static org.dustyroom.notes.support.FixtureFiles.ROOT;
@@ -59,20 +60,8 @@ final class SaveMemoryProbe {
     }
 
     private static void verifyInSmallHeap(Path profile, String action, int heap) throws Exception {
-        Path output = profile.resolve("save-memory.log");
-        ProcessBuilder builder = new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(),
-                "-Xmx" + heap + "m", "-XX:+UseG1GC", "--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true",
-                "-Duser.home=" + profile, "-Djava.io.tmpdir=" + profile, "-Djava.util.prefs.userRoot=" + profile,
-                SaveMemoryProbe.class.getName(), action);
-        builder.environment().put("CLASSPATH", System.getProperty("yonaka.testClasspath", System.getProperty("java.class.path")));
-        Process process = builder.directory(profile.toFile()).redirectErrorStream(true).redirectOutput(output.toFile()).start();
-        try {
-            assertTrue(process.waitFor(45, TimeUnit.SECONDS), "Timed out waiting for the TIFF writer and Quit");
-            assertEquals(0, process.exitValue(), Files.readString(output));
-        } finally {
-            if (process.isAlive()) {
-                process.destroyForcibly().waitFor();
-            }
+        try (TestJvm child = new TestJvm(profile, SaveMemoryProbe.class, heap, action)) {
+            child.assertSucceeded();
         }
     }
 
@@ -114,7 +103,11 @@ final class SaveMemoryProbe {
         Notebook notebook = new Notebook(RasterImages.blank(size.width, size.height));
         Edt.run(() -> {
             install(notebook);
-            files.addPropertyChangeListener("saveFailure", event -> failure.complete((String) event.getNewValue()));
+            files.addPropertyChangeListener("saveFailure", event -> {
+                if (event.getNewValue() instanceof Throwable cause) {
+                    failure.complete(cause.getLocalizedMessage());
+                }
+            });
             Point point = new Point(30, 60);
             canvas.beginStroke(point, 1);
             canvas.endStroke(point);

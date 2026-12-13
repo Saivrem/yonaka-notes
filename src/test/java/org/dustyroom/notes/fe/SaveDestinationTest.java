@@ -28,11 +28,12 @@ class SaveDestinationTest extends FileWorkflowBase {
         saves().recoverFromHome();
     }
 
-    @Test
-    void recoveringAClosedNotebookPreservesSaveOrderAndTheActiveNotebook() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/files/recovery-timing.csv", numLinesToSkip = 1)
+    void recoveringAClosedNotebookPreservesSaveOrderAndTheActiveNotebook(String label, boolean duringDialog) throws Exception {
         editor().launchWithInk();
         saves().failTwoSavesAndSwitchNotebook();
-        saves().rejectRecoveryOverActiveNotebook();
+        saves().rejectRecoveryOverActiveNotebook(duringDialog);
         saves().recoverBothVersions();
     }
 

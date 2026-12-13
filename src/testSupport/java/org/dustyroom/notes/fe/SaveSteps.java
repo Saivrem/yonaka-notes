@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import java.awt.Color;
 import java.awt.Point;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -11,13 +13,17 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.swing.AbstractButton;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.models.SheetSize;
+import org.dustyroom.notes.fe.i18n.UiText;
 import org.dustyroom.notes.support.editor.EditorComponents;
 import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.support.languages.ShippedCatalogs;
 import org.dustyroom.notes.support.notebook.RasterChecks;
 import org.dustyroom.notes.support.persistence.DestinationFiles;
 
@@ -85,16 +91,63 @@ final class SaveSteps {
         awaitFailure();
         editor.chooseDestination("current.tif");
         editor.drawDot(8, 9);
-        editor.save();
-        editor.drawDot(10, 11);
-        current = Edt.call(editor.page::getNotebook);
-        laterInk = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
     }
 
-    void rejectRecoveryOverActiveNotebook() throws Exception {
-        editor.busy(this::recover);
+    void rejectRecoveryOverActiveNotebook(boolean duringDialog) throws Exception {
+        CompletableFuture<Void> resume = duringDialog ? editor.pauseWriter() : null;
+        try {
+            if (duringDialog) {
+                publishWhileChoosing(resume);
+            } else {
+                editor.save();
+            }
+            editor.drawDot(10, 11);
+            current = Edt.call(editor.page::getNotebook);
+            laterInk = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+            editor.busy(this::recover);
+        } finally {
+            if (resume != null) {
+                resume.complete(null);
+            }
+        }
         editor.assertErrorContains(I18n.text("file.destinationOpen", editor.destination.getFileName()));
         assertTrue(Edt.call(() -> editor.files.saves.failed(failed)));
+    }
+
+    private void publishWhileChoosing(CompletableFuture<Void> resume) throws Exception {
+        Edt.run(() -> {
+            editor.files.requestSave();
+            CompletableFuture<Void> saved = editor.files.saves.publication(editor.destination);
+            editor.duringSaveDialog = () -> {
+                // Keep dispatching publication callbacks just as a modal JFileChooser does.
+                SecondaryLoop modal = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+                saved.copy().orTimeout(10, TimeUnit.SECONDS)
+                        .whenCompleteAsync((ignored, error) -> modal.exit(), SwingUtilities::invokeLater);
+                resume.complete(null);
+                assertTrue(modal.enter());
+                assertTrue(saved.isDone());
+            };
+        });
+    }
+
+    void assertConflictIn(String catalog) throws Exception {
+        String language = ShippedCatalogs.read(catalog).getId();
+        Edt.run(() -> {
+            String previous = I18n.language().getId();
+            try {
+                I18n.select(language);
+                UiText.refresh();
+                SaveFailures failures = EditorComponents.find(editor.root, SaveFailures.class);
+                JLabel message = EditorComponents.find(failures, JLabel.class);
+                String expected = I18n.text("file.failure", I18n.text("op.save"), editor.destination, I18n.text("file.changed"));
+                assertEquals(expected, message.getText());
+                assertEquals(expected, message.getToolTipText());
+                assertTrue(EditorComponents.button(failures, I18n.text("file.retrySave")).isEnabled());
+            } finally {
+                I18n.select(previous);
+                UiText.refresh();
+            }
+        });
     }
 
     void recoverBothVersions() throws Exception {

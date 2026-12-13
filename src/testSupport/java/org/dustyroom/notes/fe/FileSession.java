@@ -41,6 +41,7 @@ class FileSession implements AutoCloseable {
     int prompts;
     int openDialogs;
     int saveDialogs;
+    Runnable duringSaveDialog;
     SaveDecision decision = SaveDecision.CANCEL;
     boolean repeatQuit;
     private boolean disabledForTest;
@@ -94,7 +95,8 @@ class FileSession implements AutoCloseable {
                 failedSaves.remove(path.toString());
             } else {
                 failedSaves.put(path.toString(), path);
-                reportError(I18n.text("file.failure", I18n.text("op.save"), path.getFileName(), event.getNewValue()));
+                Throwable failure = (Throwable) event.getNewValue();
+                reportError(I18n.text("file.failure", I18n.text("op.save"), path.getFileName(), failure.getLocalizedMessage()));
             }
         });
     }
@@ -122,6 +124,11 @@ class FileSession implements AutoCloseable {
 
     private Path chooseSave() {
         saveDialogs++;
+        if (duringSaveDialog != null) {
+            Runnable action = duringSaveDialog;
+            duringSaveDialog = null;
+            action.run();
+        }
         return destination;
     }
 

@@ -28,9 +28,14 @@ class TiffGenerationTest extends TiffTestBase {
     }
 
     @Test
+    void rejectsNonTiffInputBeforeCapturingItsBody() throws IOException {
+        new GenerationReaders(install("tiff/first-page.png")).rejectInvalidCapture();
+    }
+
+    @Test
     void rejectingAnInvalidHeaderReleasesTheReaderAndTheCapture() throws IOException {
-        GenerationReaders readers = new GenerationReaders(install("tiff/first-page.png"));
-        readers.rejectInvalidDecoderInput();
+        GenerationReaders readers = readers();
+        readers.rejectInvalidDecoderInput(install("tiff/first-page.png"));
         readers.assertCaptureReleased();
     }
 

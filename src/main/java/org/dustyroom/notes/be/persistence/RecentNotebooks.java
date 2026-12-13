@@ -12,6 +12,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +25,7 @@ import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.be.io.TiffDetails;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.NotebookCover;
+import org.dustyroom.notes.be.models.NotebookInfo;
 import org.dustyroom.notes.be.utils.DocumentPaths;
 
 public final class RecentNotebooks {
@@ -76,6 +78,32 @@ public final class RecentNotebooks {
         }
     }
 
+    public Map<String, RecentNotebook> rememberDetails(RecentNotebook entry, NotebookInfo info,
+                                                      List<RecentNotebook> visible) throws IOException {
+        Path path = entry.getPath();
+        BufferedImage cover = remember(path, info.getId(), false);
+        TiffDetails details = new TiffDetails(info, entry.getDetails().getPages());
+        Map<String, RecentNotebook> changed = new HashMap<>();
+        changed.put(path.toString(), RecentNotebook.read(path, info.getId(), cover, details));
+
+        // A TIFF without XMP can have a different provisional index ID for each name.
+        UUID previous = entry.getDetails().getInfo().getId();
+        Path target = path.toRealPath();
+        for (RecentNotebook item : visible) {
+            Path other = item.getPath();
+            if (item.getDetails() == null || !Objects.equals(previous, item.getDetails().getInfo().getId())
+                    || !isAlias(path, target, other)) {
+                continue;
+            }
+            try {
+                changed.put(other.toString(), RecentNotebook.read(other, item.getId(), cover, details));
+            } catch (IOException ignored) {
+                // A link may have disappeared while the inspector was open.
+            }
+        }
+        return changed;
+    }
+
     private List<String> aliases(Path file, UUID id) throws SQLException, IOException {
         if (Files.notExists(database.getPath())) {
             return List.of();
@@ -85,18 +113,23 @@ public final class RecentNotebooks {
         List<String> aliases = new ArrayList<>();
         Path target = file.toRealPath();
         for (Path candidate : copies) {
-            if (candidate.toString().equals(file.toString())) {
-                continue;
-            }
-            try {
-                if (DocumentPaths.sameDestination(target, candidate.toRealPath())) {
-                    aliases.add(candidate.toString());
-                }
-            } catch (IOException ignored) {
-                // An offline or missing copy must keep its own cover.
+            if (isAlias(file, target, candidate)) {
+                aliases.add(candidate.toString());
             }
         }
         return aliases;
+    }
+
+    private static boolean isAlias(Path file, Path target, Path candidate) {
+        if (candidate.toString().equals(file.toString())) {
+            return false;
+        }
+        try {
+            return DocumentPaths.sameDestination(target, candidate.toRealPath());
+        } catch (IOException ignored) {
+            // An offline or missing copy must keep its own cover.
+            return false;
+        }
     }
 
     public void hide(RecentNotebook entry) throws IOException {

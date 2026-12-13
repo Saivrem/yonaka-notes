@@ -72,6 +72,68 @@ final class DraftSteps {
         Edt.call(editor.files.checkpoints::checkpoint).get(10, TimeUnit.SECONDS);
     }
 
+    private void awaitWriter() throws Exception {
+        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+    }
+
+    void checkpointWhileReopenWaitsForRetry() throws Exception {
+        Path original = Files.move(editor.destination, editor.path("original.tif"));
+        Files.copy(original, editor.destination);
+        editor.drawDot(3, 4);
+        editor.withWriterPaused(() -> {
+            editor.files.requestSave();
+            editor.clickFile(1, "Open…");
+        });
+        FileSession.until("Conflicting save failed", () -> editor.files.saves.failed(editor.destination));
+        editor.assertErrorContains(I18n.text("file.changed"));
+        minuteElapsed();
+        assertDraft(true);
+        Files.move(editor.destination, editor.path("conflict.tif"));
+        Files.move(original, editor.destination);
+    }
+
+    void retryAndVerifyReopenedInk() throws Exception {
+        Notebook previous = Edt.call(editor.page::getNotebook);
+        int[] expected = Edt.call(() -> RasterChecks.pixels(previous.getPage()));
+        Edt.run(this::clickRetry);
+        FileSession.until("Reopen finished after retry",
+                () -> editor.files.isEnabled() && editor.page.getNotebook() != previous);
+        Edt.run(() -> {
+            assertFalse(editor.page.getNotebook().isModified());
+            assertArrayEquals(expected, RasterChecks.pixels(editor.page.page()));
+        });
+        awaitWriter();
+        assertDraft(false);
+    }
+
+    void startNextNotebook() throws Exception {
+        Edt.run(() -> editor.clickFile(0, "New Notebook"));
+        editor.assertInk(0, false);
+    }
+
+    void checkpointUndoDuringTwoSaves() throws Exception {
+        editor.drawDot(3, 4);
+        editor.withWriterPaused(() -> {
+            editor.files.requestSave();
+            editor.drawDot(8, 8);
+            editor.files.requestSave();
+            editor.page.undo.actionPerformed(null);
+            assertFalse(editor.files.checkpoints.checkpoint().isDone());
+        });
+        editor.awaitSaves();
+        awaitWriter();
+    }
+
+    void assertDraftMatchesEditor() throws Exception {
+        int[] expected = Edt.call(() -> RasterChecks.pixels(editor.page.page()));
+        assertTrue(Edt.call(() -> editor.page.getNotebook().isModified()));
+        try (Notebook recovered = TiffReader.open(draft());
+             Notebook saved = TiffReader.open(editor.destination)) {
+            assertArrayEquals(expected, RasterChecks.pixels(recovered.getPage()));
+            assertFalse(Arrays.equals(expected, RasterChecks.pixels(saved.getPage())));
+        }
+    }
+
     void navigateWithoutCheckpoint() throws Exception {
         FileTime written = Files.getLastModifiedTime(draft());
         editor.busy(() -> editor.files.selectPage(1));
@@ -304,7 +366,7 @@ final class DraftSteps {
     void leaveBeforeSaveFails() throws Exception {
         editor.chooseDestination("missing/failed.tif");
         leaveAfterReturningToPendingSave(false, () -> editor.clickFile(0, "New Notebook"));
-        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        awaitWriter();
         assertTrue(Edt.call(() -> editor.files.saves.failed(editor.destination)));
         editor.assertInk(0, false);
     }
@@ -330,7 +392,7 @@ final class DraftSteps {
             editor.files.retrySave(draft());
             editor.clickFile(0, "New Notebook");
         });
-        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        awaitWriter();
         FileSession.until("New notebook ready after discarding recovery", editor.files::isEnabled);
         editor.assertInk(0, false);
         assertDraft(false);
@@ -426,7 +488,7 @@ final class DraftSteps {
             assertNull(failureButton("file.discardPending"));
             retry.doClick(0);
         });
-        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        awaitWriter();
     }
 
     void failFinalDraft() throws Exception {
@@ -456,7 +518,7 @@ final class DraftSteps {
             assertTrue(retry.isEnabled());
             retry.doClick(0);
         });
-        editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        awaitWriter();
         assertTrue(Edt.call(editor.files::isEnabled));
         assertEquals(1L, editor.quit.getCount());
         try (Notebook saved = TiffReader.open(draft())) {

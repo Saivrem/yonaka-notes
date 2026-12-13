@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PublicationTest extends TiffTestBase {
     @Test
+    void anotherProcessRechecksTheVersionAfterAcquiringThePublicationLock() throws Exception {
+        StagingFiles files = new StagingFiles(workspace);
+        files.install("home/red-ink.tif");
+        PublicationProbe.replaceWhileAnotherProcessWaits(files, "home/blue-ink.tif", "home/red-ink.tif");
+        files.assertPublished("home/blue-ink.tif");
+    }
+
+    @Test
     void cleanupFailureDoesNotUndoCreationOrPreventTheNextSave() throws Exception {
         StagingFiles files = new StagingFiles(workspace);
         Publication publication = Publication.create(files.getTarget());

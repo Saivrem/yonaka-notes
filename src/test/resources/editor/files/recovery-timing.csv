@@ -1,0 +1,3 @@
+scenario,duringDialog
+Active document published before choosing a recovery path,false
+Active document published inside the recovery chooser,true

@@ -10,7 +10,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.plugins.tiff.TIFFImageReadParam;
 import javax.imageio.plugins.tiff.TIFFDirectory;
 import javax.imageio.stream.ImageInputStream;
-import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.models.NotebookInfo;
 
 final class TiffSource implements AutoCloseable {
@@ -27,7 +27,7 @@ final class TiffSource implements AutoCloseable {
         try {
             decoder = ImageIO.getImageReadersByFormatName("TIFF").next();
             if (!decoder.getOriginatingProvider().canDecodeInput(input)) {
-                throw new IOException(I18n.text("error.unrecognized"));
+                throw new LocalizedIOException("error.unrecognized");
             }
             decoder.setInput(input, false, false);
             reader = decoder;

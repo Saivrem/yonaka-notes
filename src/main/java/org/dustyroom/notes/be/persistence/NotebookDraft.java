@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import lombok.Getter;
-import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.io.TiffWriter;
 import org.dustyroom.notes.be.models.Notebook;
@@ -38,7 +38,7 @@ public final class NotebookDraft implements AutoCloseable {
 
     public void checkDocumentPath(Path path) throws IOException {
         if (reserved(path)) {
-            throw new IOException(I18n.text("draft.reserved"));
+            throw new LocalizedIOException("draft.reserved");
         }
     }
 
@@ -50,11 +50,11 @@ public final class NotebookDraft implements AutoCloseable {
         FileChannel channel = FileChannel.open(file.resolveSibling("draft.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         try {
             if (channel.tryLock() == null) {
-                throw new IOException(I18n.text("draft.busy"));
+                throw new LocalizedIOException("draft.busy");
             }
             owner = channel;
         } catch (OverlappingFileLockException failure) {
-            throw new IOException(I18n.text("draft.busy"), failure);
+            throw new LocalizedIOException("draft.busy", failure);
         } finally {
             if (owner == null) {
                 channel.close();
@@ -82,14 +82,14 @@ public final class NotebookDraft implements AutoCloseable {
 
     public void writeSnapshot(Notebook notebook, Notebook snapshot) throws IOException {
         if (document != null && !owns(notebook)) {
-            throw new IOException(I18n.text("draft.busy"));
+            throw new LocalizedIOException("draft.busy");
         }
         boolean firstWrite = owner == null;
         if (firstWrite) {
             acquire();
             if (!Files.notExists(file)) {
                 close();
-                throw new IOException(I18n.text("draft.busy"));
+                throw new LocalizedIOException("draft.busy");
             }
         }
         try {

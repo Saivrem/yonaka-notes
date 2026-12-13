@@ -780,6 +780,17 @@ public final class Notebook implements AutoCloseable {
         }
     }
 
+    /** After publication only the snapshot's TIFF sources and revisions are needed by the editor. */
+    public void releaseSnapshotImages() {
+        page = null;
+        visiblePaper = null;
+        for (NotebookSheet sheet : sheets) {
+            sheet.getInk().setImage(null);
+            sheet.getBackground().setImage(null);
+            sheet.getOriginal().setImage(null);
+        }
+    }
+
     /** Mark the captured revision. A later edit may have moved or removed any of its sheets. */
     public void acceptSavedSnapshot(Notebook snapshot, Executor cleanup) {
         List<Runnable> retired = new ArrayList<>();

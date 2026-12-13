@@ -78,6 +78,8 @@ final class NotebookSaves {
 
             List<String> warnings = files.writeDocument(save);
             save.written = true;
+            // Release ink before returning its budget, even when file cleanup is backlogged.
+            save.snapshot.releaseSnapshotImages();
             SwingUtilities.invokeLater(() -> files.whenDocumentIdle(() -> {
                 files.saved(save, warnings);
                 pending.remove(save);
@@ -181,6 +183,7 @@ final class NotebookSaves {
             }
             failedWrites.remove(save);
             if (save.published.isCancelled()) {
+                save.snapshot.releaseSnapshotImages();
                 abandoned.add(save);
             } else {
                 // Recheck in FIFO order. An uncertain alias can resume once its blocker is gone.

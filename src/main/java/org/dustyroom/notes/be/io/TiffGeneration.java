@@ -1,13 +1,15 @@
 package org.dustyroom.notes.be.io;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import lombok.Getter;
-import org.dustyroom.notes.be.i18n.I18n;
+import org.dustyroom.notes.be.i18n.LocalizedIOException;
 import org.dustyroom.notes.be.persistence.FileStamp;
 
 /** One version shared by the live notebook, its snapshots and outstanding image readers. */
@@ -66,9 +68,12 @@ public final class TiffGeneration implements AutoCloseable {
 
     /** Check the actual TIFF, including changes behind an unchanged symbolic link. */
     void capture(FileStamp expected) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            throw new LocalizedIOException("error.unrecognized");
+        }
         pin();
         if (!expected.equals(FileStamp.read(file.toRealPath()))) {
-            throw new IOException(I18n.text("file.changedDuringOpen"));
+            throw new LocalizedIOException("file.changedDuringOpen");
         }
     }
 
@@ -86,6 +91,12 @@ public final class TiffGeneration implements AutoCloseable {
         Path copy = Files.createTempFile("yonaka-source-", ".tif");
         try (InputStream input = Files.newInputStream(source);
              OutputStream output = Files.newOutputStream(copy)) {
+            // Reject non-TIFF input before copying its body. Never reopen the path between reads.
+            byte[] header = input.readNBytes(8);
+            try (ImageInputStream prefix = new MemoryCacheImageInputStream(new ByteArrayInputStream(header))) {
+                TiffLayers.first(prefix);
+            }
+            output.write(header);
             input.transferTo(output);
             return copy;
         } catch (IOException | RuntimeException | Error failure) {

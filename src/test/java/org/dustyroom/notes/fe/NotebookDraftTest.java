@@ -35,7 +35,7 @@ class NotebookDraftTest extends FileWorkflowBase {
     void reopeningAfterRetryFreesTheDraftForTheNextNotebook() throws Exception {
         drafts().launch();
         saves().openForSaving("home/red-ink.tif");
-        drafts().checkpointWhileReopenWaitsForRetry();
+        drafts().checkpointWhileReopenWaitsForRetry("home/blue-ink.tif");
         drafts().retryAndVerifyReopenedInk();
         drafts().startNextNotebook();
         drafts().checkpointInk();

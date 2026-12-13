@@ -76,9 +76,10 @@ final class DraftSteps {
         editor.files.saves.writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
-    void checkpointWhileReopenWaitsForRetry() throws Exception {
+    void checkpointWhileReopenWaitsForRetry(String replacement) throws Exception {
         Path original = Files.move(editor.destination, editor.path("original.tif"));
-        Files.copy(original, editor.destination);
+        // A byte-identical copy can preserve every attribute exposed by the Windows provider.
+        ROOT.copy(replacement, editor.destination);
         editor.drawDot(3, 4);
         editor.withWriterPaused(() -> {
             editor.files.requestSave();
@@ -86,6 +87,7 @@ final class DraftSteps {
         });
         FileSession.until("Conflicting save failed", () -> editor.files.saves.failed(editor.destination));
         editor.assertErrorContains(I18n.text("file.changed"));
+        ROOT.assertBytes(replacement, editor.destination);
         minuteElapsed();
         assertDraft(true);
         Files.move(editor.destination, editor.path("conflict.tif"));

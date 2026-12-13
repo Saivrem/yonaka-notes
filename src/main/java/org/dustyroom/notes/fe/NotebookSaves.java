@@ -91,7 +91,12 @@ final class NotebookSaves {
 
     boolean failed(Path path) {
         return pending.stream()
-                      .anyMatch(save -> save.failed && save.target.equals(path));
+                      .anyMatch(save -> save.failed && save.targets(path));
+    }
+
+    boolean reserved(Path path) {
+        return pending.stream()
+                      .anyMatch(save -> save.targets(path));
     }
 
     boolean hasOwner(Notebook owner) {
@@ -113,7 +118,7 @@ final class NotebookSaves {
 
     private void resolve(Path path, boolean discard) {
         for (NotebookSave save : pending) {
-            if (save.target.equals(path)) {
+            if (save.targets(path)) {
                 save.failed = false;
                 if (discard) {
                     // Quit still drains the writer, but must no longer rely on this publication.
@@ -129,7 +134,7 @@ final class NotebookSaves {
         List<NotebookSave> abandoned = new ArrayList<>();
         stalled.clear();
         for (NotebookSave save : waiting) {
-            if (failedWrites.contains(save) && !save.target.equals(path)) {
+            if (failedWrites.contains(save) && !save.targets(path)) {
                 stalled.add(save);
                 continue;
             }

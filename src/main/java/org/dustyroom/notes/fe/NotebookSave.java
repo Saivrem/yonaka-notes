@@ -19,6 +19,11 @@ final class NotebookSave {
     final CompletableFuture<Void> published = new CompletableFuture<>();
     boolean failed;
 
+    /** Windows Path.equals folds case even before the destination directory exists. */
+    boolean targets(Path path) {
+        return target.toString().equals(path.toString());
+    }
+
     boolean covers(long checkpoint) {
         return draftMark == checkpoint && owner.currentIndex() == snapshot.currentIndex()
                 && owner.matchesSnapshot(snapshot);

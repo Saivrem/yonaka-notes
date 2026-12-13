@@ -809,8 +809,8 @@ final class NotebookFiles extends JMenu {
 
         Path target = path.toAbsolutePath();
         NotebookSave prior = latestSave();
-        boolean continuation = !copy && prior != null && prior.target.equals(target);
-        if (!continuation && pendingPaths.contains(target)) {
+        boolean continuation = !copy && prior != null && prior.targets(target);
+        if (!continuation && saves.reserved(target)) {
             showError.accept(I18n.text("file.destinationBusy", target.getFileName()));
             return;
         }

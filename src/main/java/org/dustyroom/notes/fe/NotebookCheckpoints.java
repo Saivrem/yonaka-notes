@@ -125,9 +125,8 @@ final class NotebookCheckpoints {
             pendingDocument = null;
             pendingSnapshot = null;
         }
-        try (snapshot) {
-            draft.writeSnapshot(document, snapshot);
-            published = ticket;
+        try {
+            writeSnapshot(document, snapshot, ticket);
         } catch (IOException | RuntimeException failure) {
             SwingUtilities.invokeLater(() -> {
                 if (current.get() == document) {
@@ -142,6 +141,13 @@ final class NotebookCheckpoints {
         }
     }
 
+    private void writeSnapshot(Notebook document, Notebook snapshot, long ticket) throws IOException {
+        try (snapshot) {
+            draft.writeSnapshot(document, snapshot);
+            published = ticket;
+        }
+    }
+
     CompletableFuture<Void> flush(Notebook document) {
         stop();
         Notebook snapshot = document.snapshot();
@@ -152,9 +158,8 @@ final class NotebookCheckpoints {
         }
         try {
             return CompletableFuture.runAsync(() -> {
-                try (snapshot) {
-                    draft.writeSnapshot(document, snapshot);
-                    published = ticket;
+                try {
+                    writeSnapshot(document, snapshot, ticket);
                 } catch (IOException failure) {
                     throw new CompletionException(failure);
                 }

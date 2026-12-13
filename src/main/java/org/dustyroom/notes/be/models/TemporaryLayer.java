@@ -6,16 +6,15 @@ import java.nio.file.Path;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-/** A staged TIFF version shared by the live layer and draft snapshots. */
+/** A staged TIFF version shared by the editor, snapshots and thumbnail readers. */
 @RequiredArgsConstructor
 final class TemporaryLayer {
     @Getter
     private final Path path;
     private int references = 1;
 
-    synchronized TemporaryLayer retain() {
+    synchronized void retain() {
         references++;
-        return this;
     }
 
     synchronized void release() {

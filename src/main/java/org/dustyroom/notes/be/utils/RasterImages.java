@@ -3,6 +3,7 @@ package org.dustyroom.notes.be.utils;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.Transparency;
 import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
@@ -56,14 +57,25 @@ public final class RasterImages {
             }
         }
 
+        drawDisplay(source, display, 0, 0);
+        return display;
+    }
+
+    public static void updateDisplay(BufferedImage source, BufferedImage display, Rectangle region) {
+        Rectangle area = region.intersection(source.getRaster().getBounds());
+        if (!area.isEmpty()) {
+            drawDisplay(source.getSubimage(area.x, area.y, area.width, area.height), display, area.x, area.y);
+        }
+    }
+
+    private static void drawDisplay(BufferedImage source, BufferedImage display, int x, int y) {
         Graphics2D graphics = display.createGraphics();
         try {
             graphics.setComposite(AlphaComposite.Src);
-            graphics.drawImage(source, 0, 0, null);
+            graphics.drawImage(source, x, y, null);
         } finally {
             graphics.dispose();
         }
-        return display;
     }
 
     private static void copyRgb(Raster source, WritableRaster display) {

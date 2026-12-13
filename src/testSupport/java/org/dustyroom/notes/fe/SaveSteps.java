@@ -1,6 +1,7 @@
 package org.dustyroom.notes.fe;
 
 import java.awt.Point;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -18,7 +19,6 @@ final class SaveSteps {
     private final FileSession editor;
     private int[] snapshot;
     private int[] laterInk;
-    private Point end;
 
     void startWriting(int x, int y) throws Exception {
         editor.chooseDestination("notebook.tif");
@@ -33,7 +33,7 @@ final class SaveSteps {
     }
 
     void saveAndContinue(int x, int y, boolean releaseDuringSave) throws Exception {
-        end = new Point(x, y);
+        Point end = new Point(x, y);
         editor.saving(() -> {
             snapshot = RasterChecks.pixels(editor.page.page());
             editor.clickFile(2, "Save");
@@ -74,6 +74,26 @@ final class SaveSteps {
         editor.save();
         assertSavedInk(laterInk);
         assertFalse(Edt.call(() -> editor.page.getNotebook().isModified()));
+    }
+
+    void queueTwoPossibleDestinations(String first, String second) throws Exception {
+        editor.launch();
+        editor.drawDot(3, 4);
+        editor.chooseDestination(first);
+        editor.save();
+        editor.assertErrorContains(editor.destination.getFileName().toString());
+        int previousErrors = editor.errors;
+        editor.chooseDestination(second);
+        Edt.run(() -> editor.files.getItem(3).doClick(0));
+        editor.files.saves.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        assertEquals(previousErrors, Edt.call(() -> editor.errors));
+    }
+
+    void discardFirstDestination(String first) throws Exception {
+        Files.createDirectory(editor.destination.getParent());
+        Edt.run(() -> editor.files.discardFailedSave(editor.path(first)));
+        editor.awaitSaves();
+        editor.assertSavedInk();
     }
 
     void saveTwoRevisionsAndQuit() throws Exception {

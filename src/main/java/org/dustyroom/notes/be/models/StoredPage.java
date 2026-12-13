@@ -9,7 +9,6 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import javax.imageio.stream.ImageInputStream;
 import org.dustyroom.notes.be.io.TiffGeneration;
-import org.dustyroom.notes.be.io.TiffPreview;
 import org.dustyroom.notes.be.io.TiffReader;
 
 @Getter
@@ -27,10 +26,6 @@ public final class StoredPage {
 
     StoredPage(TiffGeneration source, int index, long offset) {
         this(source, index, offset, null);
-    }
-
-    public StoredPage(Path file, int index, long offset) {
-        this(new TiffGeneration(file), index, offset);
     }
 
     @EqualsAndHashCode.Include
@@ -63,10 +58,6 @@ public final class StoredPage {
     }
 
     public BufferedImage read(int previewSize) throws IOException {
-        return preview(previewSize).getImage();
-    }
-
-    public TiffPreview preview(int size) throws IOException {
-        return TiffReader.readDirectory(this, size);
+        return TiffReader.readDirectory(this, previewSize);
     }
 }

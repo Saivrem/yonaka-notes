@@ -84,22 +84,26 @@ final class DraftSteps {
         assertTrue(home.await(5, TimeUnit.SECONDS));
     }
 
+    private static void writeCheckpoint(NotebookDraft storage, Notebook notebook) throws IOException {
+        try (Notebook snapshot = notebook.snapshot()) {
+            storage.writeSnapshot(notebook, snapshot);
+        }
+    }
+
     void prepareDraft(String source) throws Exception {
         try (NotebookDraft storage = new NotebookDraft(editor.directory);
              Notebook notebook = TiffReader.open(ROOT.copy(source, editor.path("source.tif")))) {
-            storage.write(notebook, null);
+            writeCheckpoint(storage, notebook);
         }
     }
 
     void replaceDraftAfterFirstSave(String secondFile) throws IOException {
         try (NotebookDraft storage = new NotebookDraft(editor.directory);
              Notebook first = storage.restore();
-             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")));
-             Notebook snapshot = second.snapshot()) {
+             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")))) {
             second.setId(first.getId());
-            snapshot.setId(first.getId());
             storage.discard(first);
-            storage.writeSnapshot(second, snapshot);
+            writeCheckpoint(storage, second);
             storage.discard(first);
         }
     }
@@ -107,10 +111,9 @@ final class DraftSteps {
     void attemptCheckpointWhileFirstOwnsDraft(String secondFile) throws IOException {
         try (NotebookDraft storage = new NotebookDraft(editor.directory);
              Notebook first = storage.restore();
-             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")));
-             Notebook snapshot = second.snapshot()) {
+             Notebook second = TiffReader.open(ROOT.copy(secondFile, editor.path("second.tif")))) {
             assertTrue(storage.owns(first));
-            assertThrows(IOException.class, () -> storage.writeSnapshot(second, snapshot));
+            assertThrows(IOException.class, () -> writeCheckpoint(storage, second));
         }
     }
 
@@ -118,7 +121,7 @@ final class DraftSteps {
         try (NotebookDraft storage = new NotebookDraft(editor.directory);
              Notebook recovered = storage.restore();
              Notebook expected = TiffReader.open(ROOT.copy(fixture, editor.path("expected.tif")))) {
-            assertArrayEquals(RasterChecks.pixels(expected.getPage()), RasterChecks.pixels(recovered.getPage()));
+            RasterChecks.assertPixels(expected.getPage(), recovered.getPage(), fixture);
         }
     }
 
@@ -180,26 +183,6 @@ final class DraftSteps {
         }
     }
 
-    void queueTwoPossibleDestinations(String first, String second) throws Exception {
-        editor.launch();
-        editor.drawDot(3, 4);
-        editor.chooseDestination(first);
-        editor.save();
-        editor.assertErrorContains(editor.destination.getFileName().toString());
-        int previousErrors = editor.errors;
-        editor.chooseDestination(second);
-        Edt.run(() -> editor.files.getItem(3).doClick(0));
-        editor.files.saves.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
-        assertEquals(previousErrors, Edt.call(() -> editor.errors));
-    }
-
-    void discardFirstDestination(String first) throws Exception {
-        Files.createDirectory(editor.destination.getParent());
-        Edt.run(() -> editor.files.discardFailedSave(editor.path(first)));
-        FileSession.until("The independent Save finished", () -> editor.files.getPendingPaths().isEmpty());
-        editor.assertSavedInk();
-    }
-
     void requestFirstNotebookWhileEditingSecond() throws Exception {
         launch();
         editor.drawDot(3, 4);
@@ -228,7 +211,7 @@ final class DraftSteps {
         }
         firstPublication.get(10, TimeUnit.SECONDS);
         // The writer publishes on the EDT and queues the continuation of the waiting Open.
-        FileSession.until("Save published", () -> editor.files.saves.paths().isEmpty());
+        editor.awaitSaves();
     }
 
     void assertSecondNotebookStillAcceptsInput() throws Exception {
@@ -243,7 +226,7 @@ final class DraftSteps {
         try (NotebookDraft storage = new NotebookDraft(editor.directory); Notebook notebook = Notebook.blank(40, 40)) {
             notebook.append();
             notebook.draw(new Point(5, 5), new Point(7, 7), 3);
-            storage.write(notebook, null);
+            writeCheckpoint(storage, notebook);
         }
     }
 
@@ -251,7 +234,7 @@ final class DraftSteps {
         try (NotebookDraft storage = new NotebookDraft(editor.directory); Notebook restored = storage.restore()) {
             UUID expected = restored.getId();
             restored.draw(new Point(16, 16), new Point(18, 18), 4);
-            storage.write(restored, null);
+            writeCheckpoint(storage, restored);
             try (NotebookDraft other = new NotebookDraft(editor.directory)) {
                 assertThrows(IOException.class, other::restore);
             }

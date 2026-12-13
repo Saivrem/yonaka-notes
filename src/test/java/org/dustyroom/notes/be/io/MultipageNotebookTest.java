@@ -28,11 +28,10 @@ class MultipageNotebookTest extends PageTestBase {
         book.select(1);
         pages.assertPixel("marked");
         assertArrayEquals(original, Files.readAllBytes(file));
-        assertThrows(IOException.class, () -> TiffWriter.save(book, pages.file("missing/out")));
+        assertThrows(IOException.class, () -> pages.save("missing/out", false));
         assertTrue(book.isModified());
         assertTrue(Files.exists(staged));
-        TiffWriter.save(book, file);
-        book.savedTo(file);
+        pages.save("source", false);
         assertFalse(Files.exists(staged));
         assertFalse(book.isModified());
 

@@ -47,11 +47,7 @@ final class TiffSource implements AutoCloseable {
         return NotebookXmp.read(reader.getImageMetadata(0));
     }
 
-    TiffPreview preview(int size) throws IOException {
-        return new TiffPreview(read(size), reader.getWidth(0), reader.getHeight(0));
-    }
-
-    private BufferedImage read(int previewSize) throws IOException {
+    BufferedImage read(int previewSize) throws IOException {
         TIFFImageReadParam params = (TIFFImageReadParam) reader.getDefaultReadParam();
         if (previewSize > 0) {
             int longest = Math.max(reader.getWidth(0), reader.getHeight(0));

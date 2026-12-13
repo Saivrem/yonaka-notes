@@ -4,7 +4,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import org.dustyroom.notes.be.i18n.I18n;
 import org.dustyroom.notes.fe.i18n.UiText;
-import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.util.EnumMap;
 import org.dustyroom.notes.be.models.DrawingTool;
@@ -14,20 +13,15 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.geom.Point2D;
 import java.awt.Rectangle;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
-import java.awt.event.ActionEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.KeyStroke;
 import javax.swing.JComponent;
-import javax.swing.SwingUtilities;
 import org.dustyroom.notes.be.models.Notebook;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
@@ -373,7 +367,7 @@ final class PageCanvas extends JComponent {
             strokeBounds.add(dirty);
         }
         if (inkDisplay != null && inkSource == page()) {
-            updateDisplay(inkSource, inkDisplay, dirty);
+            RasterImages.updateDisplay(inkSource, inkDisplay, dirty);
         }
         double scale = scale();
         int left = (int) Math.floor(dirty.x * scale);
@@ -383,20 +377,6 @@ final class PageCanvas extends JComponent {
         previous = next;
         previousWidth = width;
         previousPressure = pressure;
-    }
-
-    private static void updateDisplay(BufferedImage source, BufferedImage display, Rectangle region) {
-        Rectangle area = region.intersection(source.getRaster().getBounds());
-        if (area.isEmpty()) {
-            return;
-        }
-        Graphics2D graphics = display.createGraphics();
-        try {
-            graphics.setComposite(AlphaComposite.Src);
-            graphics.drawImage(source.getSubimage(area.x, area.y, area.width, area.height), area.x, area.y, null);
-        } finally {
-            graphics.dispose();
-        }
     }
 
     @Override

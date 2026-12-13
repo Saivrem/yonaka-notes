@@ -33,7 +33,7 @@ public final class TiffReader {
     public static Notebook open(Path path, PaperStore store) throws IOException {
         List<TiffPage> layout = TiffLayers.read(path);
         TiffPage first = layout.getFirst();
-        Notebook notebook = new Notebook(path, layout.size(), readDirectory(path, first.getInk(), 0).getImage());
+        Notebook notebook = new Notebook(path, layout.size(), readDirectory(path, first.getInk(), 0));
         try (TiffSource source = new TiffSource(path, first.getImage())) {
             // Read only metadata from the primary IFD. XMP tag 700 is an extension tag.
             NotebookInfo info = source.readInfo();
@@ -82,7 +82,7 @@ public final class TiffReader {
 
     public static BufferedImage cover(Path path, int size) throws IOException {
         try (FileImageInputStream input = new FileImageInputStream(path.toFile())) {
-            return readDirectory(path, TiffLayers.first(input), size).getImage();
+            return readDirectory(path, TiffLayers.first(input), size);
         }
     }
 
@@ -90,19 +90,15 @@ public final class TiffReader {
         return TiffLayers.read(path).size();
     }
 
-    public static BufferedImage read(Path path, int index, int previewSize) throws IOException {
-        return readDirectory(path, TiffLayers.read(path).get(index).getInk(), previewSize).getImage();
-    }
-
-    public static TiffPreview readDirectory(StoredPage page, int size) throws IOException {
+    public static BufferedImage readDirectory(StoredPage page, int size) throws IOException {
         try (TiffSource source = new TiffSource(page.open(page.getOffset()))) {
-            return source.preview(size);
+            return source.read(size);
         }
     }
 
-    public static TiffPreview readDirectory(Path path, long offset, int size) throws IOException {
+    public static BufferedImage readDirectory(Path path, long offset, int size) throws IOException {
         try (TiffSource source = new TiffSource(path, offset)) {
-            return source.preview(size);
+            return source.read(size);
         }
     }
 }

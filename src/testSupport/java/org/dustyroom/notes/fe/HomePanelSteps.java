@@ -4,13 +4,10 @@ import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -38,15 +35,11 @@ final class HomePanelSteps {
     private final Map<String, String> text;
     private HomePanel home;
     private Notebook existing;
-    private boolean queueDrained;
-    HomePanelSteps(FileSession editor) {
+
+    HomePanelSteps(FileSession editor, Map<String, String> text) {
         this.editor = editor;
         path = editor.path("notebook.tiff");
-        try {
-            text = ROOT.jsonMap("editor/home/cards.json", String.class);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
+        this.text = text;
     }
 
     void launch() throws Exception {
@@ -203,8 +196,6 @@ final class HomePanelSteps {
     void saveToUnavailableFolderAndReturn() throws Exception {
         editor.chooseDestination("absent/first.tiff");
         editor.decision = SaveDecision.SAVE;
-        Edt.run(() -> editor.files.addPropertyChangeListener("pendingSaves", event ->
-                queueDrained = ((Set<?>) event.getNewValue()).isEmpty()));
         tryReturnHome();
     }
 
@@ -245,7 +236,7 @@ final class HomePanelSteps {
     void restoreFolderAndRetry() throws Exception {
         Files.createDirectories(editor.destination.getParent());
         Edt.run(() -> button(editor.root, "Retry save").doClick(0));
-        FileSession.until("Retried save published", () -> queueDrained);
+        editor.awaitSaves();
         assertEquals(1, TiffReader.details(editor.destination).getPages());
     }
 

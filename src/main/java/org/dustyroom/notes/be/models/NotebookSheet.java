@@ -46,6 +46,11 @@ final class NotebookSheet {
         original.reset();
     }
 
+    void stagePaper() throws IOException {
+        background.stagePaper();
+        original.stagePaper();
+    }
+
     void unload() throws IOException {
         ink.stage(false);
         background.stage(false);

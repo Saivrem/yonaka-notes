@@ -137,6 +137,10 @@ class FileSession implements AutoCloseable {
         until("Open settled", () -> files.isEnabled() && (page.getNotebook() != original || errors > before));
     }
 
+    void awaitSaves() throws Exception {
+        until("All saves published", () -> files.getPendingPaths().isEmpty());
+    }
+
     void save() throws Exception {
         saving(() -> clickFile(2, "Save"));
     }

@@ -1,20 +1,18 @@
 package org.dustyroom.notes.be.models;
 
-import org.dustyroom.notes.be.io.TiffPage;
-import org.dustyroom.notes.be.io.JpegPaper;
-
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.awt.image.IndexColorModel;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -26,8 +24,9 @@ import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import lombok.Getter;
 import org.dustyroom.notes.be.i18n.I18n;
-import org.dustyroom.notes.be.io.TiffLayers;
+import org.dustyroom.notes.be.io.JpegPaper;
 import org.dustyroom.notes.be.io.TiffGeneration;
+import org.dustyroom.notes.be.io.TiffPage;
 import org.dustyroom.notes.be.services.InkPen;
 import org.dustyroom.notes.be.services.PaperRenderer;
 import org.dustyroom.notes.be.utils.RasterImages;
@@ -68,9 +67,7 @@ public final class Notebook implements AutoCloseable {
             snapshot.current = current;
             snapshot.documentRevision = documentRevision;
             snapshot.savedDocumentRevision = documentRevision;
-            if (source != null) {
-                snapshot.source = source.retain();
-            }
+            snapshot.replaceSource(source);
             for (NotebookSheet sheet : sheets) {
                 NotebookSheet copy = new NotebookSheet(sheet.getIdentity());
                 snapshot.sheets.add(copy);
@@ -161,7 +158,7 @@ public final class Notebook implements AutoCloseable {
             sheet.setPaperName(layer.getPaperName());
             sheet.setResolution(layer.getResolution());
             sheet.setDensity(layer.getDensity() == NEW_PAGE_DENSITY ? NEW_PAGE_DENSITY : 1);
-            sheet.getInk().setStored(new StoredPage(source, index, layer.getInk()));
+            sheet.getInk().setStored(directory(index, layer.getInk()));
             sheet.getBackground().setStored(directory(index, layer.getBackground()));
             sheet.getOriginal().setStored(directory(index, layer.getOriginal()));
             sheet.setPlacement(Objects.requireNonNullElse(layer.getPlacement(), ImagePlacement.FIT));
@@ -216,29 +213,25 @@ public final class Notebook implements AutoCloseable {
 
     private void installImage(BufferedImage original, boolean append, String name) throws IOException {
         // TIFF palettes have no per-entry alpha. Expand transparent palettes before storing the source.
-        if (original.getColorModel() instanceof java.awt.image.IndexColorModel palette && palette.hasAlpha()) {
+        if (original.getColorModel() instanceof IndexColorModel palette && palette.hasAlpha()) {
             original = palette.convertToIntDiscrete(original.getRaster(), false);
         }
         int width = append ? original.getWidth() : page.getWidth();
         int height = append ? original.getHeight() : page.getHeight();
         BufferedImage paper = PaperRenderer.fitImage(original, width, height);
-        NotebookSheet sheet = append ? new NotebookSheet() : active();
         if (append) {
-            appendImageSheet(sheet, original, paper, NEW_PAGE_DENSITY, null, ImagePlacement.FIT);
+            appendImageSheet(new NotebookSheet(), original, paper, NEW_PAGE_DENSITY, null, ImagePlacement.FIT);
         } else {
             changeImagePaper(paper, original, name);
         }
     }
 
     private void appendImageSheet(NotebookSheet sheet, BufferedImage original, BufferedImage paper,
-                              int density, PrintResolution resolution, ImagePlacement placement) throws IOException {
-        SheetLayer prepared = sheet.getOriginal();
-        prepared.change(original);
+                                  int density, PrintResolution resolution, ImagePlacement placement) throws IOException {
         BufferedImage display;
         try {
-            prepared.stage(true);
-            prepared.setImage(null);
-            sheet.getBackground().changeBackground(paper, original, prepared);
+            sheet.getOriginal().stageOriginal(original);
+            sheet.getBackground().changeBackground(paper, original, sheet.getOriginal());
             display = sheet.getBackground().prepareBackground();
             appendBlank(sheet, paper.getWidth(), paper.getHeight(), density, resolution);
         } catch (IOException | RuntimeException failure) {
@@ -261,9 +254,7 @@ public final class Notebook implements AutoCloseable {
         BufferedImage rendered = PaperRenderer.renderImage(original, page.getWidth(), page.getHeight(), placement);
         NotebookSheet sheet = active();
         if (sheet.getOriginal().getStored() == null) {
-            sheet.getOriginal().change(original);
-            sheet.getOriginal().stage(true);
-            sheet.getOriginal().setImage(null);
+            sheet.getOriginal().stageOriginal(original);
         }
         SheetLayer background = new SheetLayer();
         background.changeBackground(rendered, original, sheet.getOriginal());
@@ -604,8 +595,7 @@ public final class Notebook implements AutoCloseable {
         NotebookSheet sheet = sheets.get(index);
         Paper preset = paper(index);
         sheet.getInk().stage(true);
-        sheet.getBackground().stagePaper();
-        sheet.getOriginal().stagePaper();
+        sheet.stagePaper();
         int neighbor = index + 1 < sheets.size() ? index + 1 : index - 1;
         select(neighbor);
         sheets.remove(index);
@@ -816,16 +806,6 @@ public final class Notebook implements AutoCloseable {
         }
         if (!retired.isEmpty()) {
             cleanup.execute(() -> retired.forEach(Runnable::run));
-        }
-    }
-
-    public void savedTo(Path target) throws IOException {
-        savedTo(target, TiffLayers.read(target));
-    }
-
-    public void savedTo(Path target, List<TiffPage> pages) {
-        try (TiffGeneration generation = new TiffGeneration(target)) {
-            savedTo(generation, pages);
         }
     }
 

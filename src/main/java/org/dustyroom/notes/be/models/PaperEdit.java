@@ -19,17 +19,14 @@ final class PaperEdit {
 
     void image(BufferedImage rendered, BufferedImage source, String name) throws IOException {
         this.name = name;
-        original.change(source);
-        original.stage(true);
-        original.setImage(null);
+        original.stageOriginal(source);
         background.changeBackground(rendered, source, original);
     }
 
     /** Complete all file I/O before transferring ownership or changing the active page. */
     BufferedImage prepare(NotebookSheet sheet) throws IOException {
         if (sheet.getPaper() == Paper.IMAGE) {
-            sheet.getBackground().stagePaper();
-            sheet.getOriginal().stagePaper();
+            sheet.stagePaper();
         }
         return background.prepareBackground();
     }

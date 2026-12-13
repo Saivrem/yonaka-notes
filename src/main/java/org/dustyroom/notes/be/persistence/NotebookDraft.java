@@ -1,7 +1,6 @@
 package org.dustyroom.notes.be.persistence;
 
 import java.io.IOException;
-import java.awt.image.BufferedImage;
 import java.nio.channels.FileChannel;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
@@ -17,18 +16,18 @@ import org.dustyroom.notes.be.utils.DocumentPaths;
 public final class NotebookDraft implements AutoCloseable {
     @Getter
     private final Path file;
-    private final Path source;
+    private final Path legacySource;
     private FileChannel owner;
     private volatile Notebook document;
 
     public NotebookDraft(Path directory) {
         file = directory.resolve("draft.tif");
-        source = directory.resolve("draft-source.tif");
+        legacySource = directory.resolve("draft-source.tif");
     }
 
     public boolean reserved(Path target) throws IOException {
         Path path = target.toAbsolutePath().normalize();
-        for (Path internal : new Path[]{file, source, file.resolveSibling("draft.lock")}) {
+        for (Path internal : new Path[]{file, legacySource, file.resolveSibling("draft.lock")}) {
             if (DocumentPaths.readsDestination(internal, path)
                     || Files.exists(path) && Files.exists(internal) && Files.isSameFile(path, internal)) {
                 return true;
@@ -85,19 +84,11 @@ public final class NotebookDraft implements AutoCloseable {
         }
     }
 
-    public void write(Notebook notebook, BufferedImage activeInk) throws IOException {
-        write(notebook, notebook, activeInk);
-    }
-
     public boolean owns(Notebook notebook) {
         return notebook != null && document == notebook;
     }
 
     public void writeSnapshot(Notebook notebook, Notebook snapshot) throws IOException {
-        write(notebook, snapshot, null);
-    }
-
-    private void write(Notebook notebook, Notebook snapshot, BufferedImage activeInk) throws IOException {
         if (document != null && !owns(notebook)) {
             throw new IOException(I18n.text("draft.busy"));
         }
@@ -110,7 +101,7 @@ public final class NotebookDraft implements AutoCloseable {
             }
         }
         try {
-            TiffWriter.save(snapshot, file, snapshot.getId(), activeInk);
+            TiffWriter.save(snapshot, file);
             document = notebook;
         } catch (IOException | RuntimeException failure) {
             if (firstWrite) {
@@ -118,10 +109,6 @@ public final class NotebookDraft implements AutoCloseable {
             }
             throw failure;
         }
-    }
-
-    public void discard() throws IOException {
-        discard(document);
     }
 
     public void discard(Notebook notebook) throws IOException {
@@ -136,7 +123,7 @@ public final class NotebookDraft implements AutoCloseable {
     public void close() throws IOException {
         if (owner != null) {
             try {
-                Files.deleteIfExists(source);
+                Files.deleteIfExists(legacySource);
             } finally {
                 owner.close();
                 owner = null;

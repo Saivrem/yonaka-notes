@@ -37,49 +37,39 @@ public final class TiffWriter {
         if (Files.exists(destination) && TiffReader.pageCount(destination) > 1) {
             throw new IOException(I18n.text("error.singleRaster"));
         }
-        save(new Notebook(page), destination);
+        try (Notebook notebook = new Notebook(page)) {
+            save(notebook, destination);
+        }
     }
 
     public static void save(Notebook notebook, Path destination) throws IOException {
-        save(notebook, destination, notebook.getId());
-    }
-
-    public static List<TiffPage> save(Notebook notebook, Path destination, UUID id) throws IOException {
-        return save(notebook, destination, id, null);
-    }
-
-    public static List<TiffPage> save(Notebook notebook, Path destination, UUID id, BufferedImage activeInk) throws IOException {
-        return write(notebook, destination, id, activeInk, false);
+        write(notebook, destination, notebook.getId(), false);
     }
 
     public static void saveDocument(Notebook notebook, Path destination, UUID id) throws IOException {
         notebook.pinSource();
-        write(notebook, destination, id, null, true);
+        write(notebook, destination, id, true);
     }
 
-    private static List<TiffPage> write(Notebook notebook, Path destination, UUID id, BufferedImage activeInk,
-                                        boolean attach) throws IOException {
+    private static void write(Notebook notebook, Path destination, UUID id, boolean attach) throws IOException {
         Path target = destination.toAbsolutePath();
         Path staging = Files.createTempFile(target.getParent(), ".yonaka-", ".tif");
         try {
-            List<JpegPaper> papers = encode(notebook, staging, id, activeInk);
+            List<JpegPaper> papers = encode(notebook, staging, id);
             TiffLayers.link(staging, papers);
             List<TiffPage> layout = TiffLayers.read(staging);
-            if (attach) {
-                try (TiffGeneration generation = TiffGeneration.published(target, staging)) {
-                    Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+            try (TiffGeneration generation = attach ? TiffGeneration.published(target, staging) : null) {
+                Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
+                if (generation != null) {
                     notebook.savedTo(generation, layout);
                 }
-            } else {
-                Files.move(staging, target, ATOMIC_MOVE, REPLACE_EXISTING);
             }
-            return layout;
         } finally {
             Files.deleteIfExists(staging);
         }
     }
 
-    private static List<JpegPaper> encode(Notebook notebook, Path staging, UUID id, BufferedImage activeInk) throws IOException {
+    private static List<JpegPaper> encode(Notebook notebook, Path staging, UUID id) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("TIFF").next();
         try (FileImageOutputStream output = new FileImageOutputStream(staging.toFile())) {
             writer.setOutput(output);
@@ -95,7 +85,7 @@ public final class TiffWriter {
             writer.prepareWriteSequence(null);
             for (int index = 0; index < notebook.pageCount(); index++) {
                 int density = notebook.density(index);
-                BufferedImage ink = activeInk != null && index == notebook.currentIndex() ? activeInk : notebook.readPage(index);
+                BufferedImage ink = notebook.readPage(index);
                 BufferedImage paper = notebook.readBackground(index);
                 if (paper == null) {
                     paper = PaperRenderer.render(notebook.paper(index), ink.getWidth(), ink.getHeight(), density);

@@ -45,6 +45,12 @@ final class SheetLayer {
         return RasterImages.displayCopy(raster);
     }
 
+    void stageOriginal(BufferedImage source) throws IOException {
+        change(source);
+        stage(true);
+        image = null;
+    }
+
     void changeBackground(BufferedImage rendered, BufferedImage source, SheetLayer original) {
         change(rendered);
         if (rendered == source) {
@@ -122,11 +128,11 @@ final class SheetLayer {
     void acceptSavedLayer(SheetLayer saved, Executor cleanup) {
         if (version == saved.version) {
             setStored(saved.stored, cleanup);
-            releaseOn(cleanup);
+            releaseTemporary(cleanup);
         }
     }
 
-    private void releaseOn(Executor executor) {
+    private void releaseTemporary(Executor executor) {
         if (temporary != null) {
             executor.execute(temporary::release);
             temporary = null;
@@ -139,9 +145,6 @@ final class SheetLayer {
     }
 
     void releaseTemporary() {
-        if (temporary != null) {
-            temporary.release();
-            temporary = null;
-        }
+        releaseTemporary(Runnable::run);
     }
 }

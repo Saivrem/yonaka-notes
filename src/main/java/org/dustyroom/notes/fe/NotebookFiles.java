@@ -259,7 +259,7 @@ final class NotebookFiles extends JMenu {
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, shortcut));
         addItem("file.save", this::saveCurrent)
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcut));
-        addItem("file.saveAs", () -> save(null, null, true))
+        addItem("file.saveAs", () -> save(true, null))
                 .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, shortcut | InputEvent.SHIFT_DOWN_MASK));
         addSeparator();
         addItem("file.quit", this::confirmQuit);
@@ -267,7 +267,7 @@ final class NotebookFiles extends JMenu {
 
     private void saveCurrent() {
         if (!onHome) {
-            save(destination(), null);
+            save(false, null);
         }
     }
 
@@ -375,7 +375,7 @@ final class NotebookFiles extends JMenu {
         if (saves.hasFailures()) {
             retryQuit = true;
             restoreWindow();
-        } else if (saves.paths().isEmpty() && !closing) {
+        } else if (pendingPaths.isEmpty() && !closing) {
             closing = true;
             release(page.getNotebook());
             saves.writer.execute(() -> {
@@ -429,7 +429,7 @@ final class NotebookFiles extends JMenu {
             return;
         }
         switch (confirm.get()) {
-            case SAVE -> save(destination(), () -> action.accept(true));
+            case SAVE -> save(false, () -> action.accept(true));
             case DISCARD -> action.accept(false);
             case CANCEL -> { }
         }
@@ -618,7 +618,7 @@ final class NotebookFiles extends JMenu {
             whenDocumentIdle(() -> waitToOpen(path, request, saved));
             return;
         }
-        Set<Path> pending = saves.paths();
+        Set<Path> pending = pendingPaths;
         if (pending.isEmpty()) {
             readDocument(path, saved);
             return;
@@ -635,7 +635,7 @@ final class NotebookFiles extends JMenu {
             if (request != openRequest || quitting || page.gestureActive()) {
                 return;
             }
-            if (editingOnWorker || !saves.paths().equals(pending)) {
+            if (editingOnWorker || !pendingPaths.equals(pending)) {
                 waitToOpen(path, request, saved);
             } else if (target == null) {
                 readDocument(path, saved);
@@ -753,11 +753,8 @@ final class NotebookFiles extends JMenu {
         }
     }
 
-    private void save(Path current, Runnable afterSave) {
-        save(current, afterSave, false);
-    }
-
-    private void save(Path current, Runnable afterSave, boolean copy) {
+    private void save(boolean copy, Runnable afterSave) {
+        Path current = copy ? null : destination();
         if (current == null && chooseSave == null) {
             run("file.save", null, () -> {
                 Path folder = NotebookFolder.selected(profile.getPreferences());

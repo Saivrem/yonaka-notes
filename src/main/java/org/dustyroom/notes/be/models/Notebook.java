@@ -324,7 +324,7 @@ public final class Notebook implements AutoCloseable {
             edit.release();
             throw failure;
         }
-        remember(new NotebookEdit(sheet, null, edit, -1));
+        remember(new NotebookEdit(sheet, edit));
     }
 
     public BufferedImage cachedPage(int index) {
@@ -452,7 +452,7 @@ public final class Notebook implements AutoCloseable {
         NotebookSheet sheet = active();
         sheet.getInk().change(page, historyWorker);
         sheet.setRevision(edit.getAfter());
-        remember(new NotebookEdit(sheet, edit, null, -1));
+        remember(new NotebookEdit(sheet, edit));
     }
 
     private void remember(NotebookEdit step) {
@@ -508,7 +508,7 @@ public final class Notebook implements AutoCloseable {
         return !redo.isEmpty();
     }
 
-    /** Applies an ink step without I/O. Other steps require navigation on the file worker. */
+    /** Applies a resident ink step without I/O, leaving other history steps untouched. */
     public boolean replayActiveInk(boolean forward) {
         Deque<NotebookEdit> from = forward ? redo : undo;
         NotebookEdit step = from.peekLast();
@@ -522,9 +522,32 @@ public final class Notebook implements AutoCloseable {
             return false;
         }
         finishInkReplay(step, forward);
-        from.removeLast();
-        (forward ? undo : redo).addLast(step);
+        transferStep(forward);
         return true;
+    }
+
+    /**
+     * Replays a sheet move without loading any layers. An active stroke or a different step is left untouched.
+     *
+     * @param forward true for Redo, false for Undo
+     * @return the change in sheet positions, or null when no move was applied
+     */
+    public PageMove replayPageMove(boolean forward) {
+        NotebookEdit step = (forward ? redo : undo).peekLast();
+        if (gesture != null || step == null || step.getMove() == null) {
+            return null;
+        }
+
+        PageMove move = forward ? step.getMove() : step.getMove().reversed();
+        moveSheet(move);
+        transferStep(forward);
+        return move;
+    }
+
+    private void transferStep(boolean forward) {
+        Deque<NotebookEdit> from = forward ? redo : undo;
+        Deque<NotebookEdit> to = forward ? undo : redo;
+        to.addLast(from.removeLast());
     }
 
     private void finishInkReplay(NotebookEdit step, boolean forward) {
@@ -542,8 +565,10 @@ public final class Notebook implements AutoCloseable {
 
     private void replay(boolean forward) throws IOException {
         finishGesture();
-        Deque<NotebookEdit> from = forward ? redo : undo;
-        NotebookEdit step = from.peekLast();
+        if (replayPageMove(forward) != null) {
+            return;
+        }
+        NotebookEdit step = (forward ? redo : undo).peekLast();
         if (step == null) {
             return;
         }
@@ -574,8 +599,7 @@ public final class Notebook implements AutoCloseable {
         } else {
             restoreSheet(step);
         }
-        from.removeLast();
-        (forward ? undo : redo).addLast(step);
+        transferStep(forward);
     }
 
     private void restoreSheet(NotebookEdit step) throws IOException {
@@ -586,10 +610,38 @@ public final class Notebook implements AutoCloseable {
         insertSheet(index, sheet, ink, background);
     }
 
+    /**
+     * Moves a sheet in one history step, keeping the same sheet open without reloading its layers.
+     *
+     * @param from current zero-based position
+     * @param to final zero-based position after the move
+     * @return the applied move, or null if positions are equal and the gesture and history stay untouched
+     * @throws IndexOutOfBoundsException if either position is outside the notebook
+     */
+    public PageMove movePage(int from, int to) {
+        NotebookSheet sheet = sheets.get(from);
+        Objects.checkIndex(to, sheets.size());
+        if (from == to) {
+            return null;
+        }
+
+        finishGesture();
+        PageMove move = new PageMove(from, to);
+        moveSheet(move);
+        remember(new NotebookEdit(sheet, move));
+        return move;
+    }
+
+    private void moveSheet(PageMove move) {
+        NotebookSheet moved = sheets.remove(move.getFrom());
+        sheets.add(move.getTo(), moved);
+        current = move.newIndex(current);
+    }
+
     public void deletePage(int index) throws IOException {
         NotebookSheet sheet = sheets.get(index);
         removeSheet(index);
-        remember(new NotebookEdit(sheet, null, null, index));
+        remember(new NotebookEdit(sheet, index));
     }
 
     private void removeSheet(int index) throws IOException {

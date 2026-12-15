@@ -1,0 +1,9 @@
+name,from,to,active,first,middle,last
+Last to first over the open sheet,2,0,1,2,0,1
+First to last over the open sheet,0,2,1,1,2,0
+Move the open sheet earlier,1,0,1,1,0,2
+Move the open sheet later,1,2,1,0,2,1
+Shift the destination sheet earlier,0,1,1,1,0,2
+Shift the destination sheet later,2,1,1,0,2,1
+Leave the first sheet open,2,1,0,0,2,1
+Leave the last sheet open,0,1,2,1,0,2

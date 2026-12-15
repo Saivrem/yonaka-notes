@@ -12,6 +12,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SaveSnapshotTest extends PageTestBase {
     @Test
+    void publishingAnOlderOrderLeavesTheMoveUnsavedUntilUndone() throws Exception {
+        PageFixture pages = pages("multipage/edit");
+        SaveRevisions saves = revisions(pages);
+        Notebook book = pages.getBook();
+        saves.capture("first");
+        book.movePage(2, 0);
+
+        saves.publish(0);
+        saves.assertOnDisk(0);
+        assertTrue(book.isModified());
+        assertFalse(saves.matches(0));
+        pages.assertPixel("first-marked", book.readPage(1));
+
+        assertEquals(new PageMove(0, 2), book.replayPageMove(false));
+        assertTrue(saves.matches(0));
+        assertFalse(book.isModified());
+        assertEquals(new PageMove(2, 0), book.replayPageMove(true));
+        assertTrue(book.isModified());
+    }
+
+    @Test
     void snapshotMatchesOnlyTheSessionThatCreatedIt() throws Exception {
         PageFixture pages = pages("multipage/edit");
         try (Notebook snapshot = pages.getBook().snapshot()) {

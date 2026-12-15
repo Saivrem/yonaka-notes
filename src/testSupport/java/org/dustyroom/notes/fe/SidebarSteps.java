@@ -2,6 +2,8 @@ package org.dustyroom.notes.fe;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -21,6 +23,9 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.KeyStroke;
+import javax.swing.UIManager;
 import lombok.RequiredArgsConstructor;
 import org.dustyroom.notes.be.io.TiffReader;
 import org.dustyroom.notes.be.models.Notebook;
@@ -86,6 +91,18 @@ final class SidebarSteps {
         editor.save();
     }
 
+    void openSavedTrio() throws Exception {
+        openSavedPair();
+        append();
+        select(1);
+        saveAndReopen();
+    }
+
+    void saveAndReopen() throws Exception {
+        editor.save();
+        editor.open();
+    }
+
     void renameAndOpen(String oldName, String newName) throws Exception {
         Files.move(editor.path(oldName), editor.path(newName));
         open(newName);
@@ -102,6 +119,116 @@ final class SidebarSteps {
 
     void select(int index) throws Exception {
         editor.busy(() -> list.setSelectedIndex(index));
+    }
+
+    void clickThumbnail(int row) throws Exception {
+        editor.busy(() -> {
+            Point center = center(row);
+            mouse(MouseEvent.MOUSE_PRESSED, center);
+            mouse(MouseEvent.MOUSE_RELEASED, center);
+        });
+    }
+
+    void moveLastToFront() throws Exception {
+        Edt.run(() -> {
+            Icon first = previews.icon(0);
+            Icon second = previews.icon(1);
+            Icon last = previews.icon(2);
+            int x = center(0).x;
+            int y = list.getCellBounds(0, 0).y;
+            int before = CanvasFixture.painted(list).getRGB(x, y);
+            Point target = drag(2, 0, false);
+            try {
+                assertPage(2, 3);
+                assertFalse(canvas.getNotebook().isModified());
+                int marker = CanvasFixture.painted(list).getRGB(x, y);
+                assertNotEquals(before, marker, "Insertion line above the first thumbnail");
+                assertEquals(UIManager.getColor("List.selectionBackground").getRGB(), marker);
+            } finally {
+                mouse(MouseEvent.MOUSE_RELEASED, target);
+            }
+            assertEquals(before, CanvasFixture.painted(list).getRGB(x, y), "Insertion line removed");
+            assertSame(last, previews.icon(0));
+            assertSame(first, previews.icon(1));
+            assertSame(second, previews.icon(2));
+        });
+    }
+
+    void scrollToTopDuringDrag() throws Exception {
+        previews.paintThenAwait(3);
+        Edt.run(() -> {
+            JViewport viewport = EditorComponents.find(sidebar, JScrollPane.class).getViewport();
+            int height = list.getFixedCellHeight();
+            viewport.setExtentSize(new Dimension(viewport.getWidth(), 2 * height));
+            viewport.setViewPosition(new Point(0, height));
+            // The list can still use its inactive selection color while the pointer is already dragging.
+            list.setSelectionBackground(list.getBackground());
+            Point target = drag(2, 1, false);
+            try {
+                viewport.setViewPosition(new Point());
+                target.translate(0, -height);
+                int marker = CanvasFixture.painted(list).getRGB(target.x, 0);
+                assertEquals(UIManager.getColor("List.selectionBackground").getRGB(), marker, "Insertion line after scrolling");
+            } finally {
+                mouse(MouseEvent.MOUSE_RELEASED, target);
+            }
+        });
+    }
+
+    void moveFirstToEndWhileLoading() throws Exception {
+        previews.changeAfterPaint(() -> {
+            Point target = drag(0, 2, true);
+            mouse(MouseEvent.MOUSE_RELEASED, target);
+        });
+    }
+
+    void dragLastOver(int row, boolean below, String release) throws Exception {
+        Edt.run(() -> {
+            previews.paint();
+            Point target = drag(2, row, below);
+            try {
+                switch (release) {
+                    case "escape" -> {
+                        Object key = list.getInputMap().get(KeyStroke.getKeyStroke("ESCAPE"));
+                        assertNotNull(key, "Escape is bound during the drag");
+                        list.getActionMap().get(key).actionPerformed(null);
+                    }
+                    case "outside" -> target.x = -1;
+                    case "drop" -> { }
+                    default -> throw new IllegalArgumentException(release);
+                }
+            } finally {
+                mouse(MouseEvent.MOUSE_RELEASED, target);
+            }
+        });
+    }
+
+    private Point drag(int from, int row, boolean below) {
+        Point target = center(row);
+        int quarter = list.getFixedCellHeight() / 4;
+        target.translate(0, below ? quarter : -quarter);
+        mouse(MouseEvent.MOUSE_PRESSED, center(from));
+        mouse(MouseEvent.MOUSE_DRAGGED, target);
+        return target;
+    }
+
+    private Point center(int row) {
+        Rectangle cell = list.getCellBounds(row, row);
+        return new Point((int) cell.getCenterX(), (int) cell.getCenterY());
+    }
+
+    private void mouse(int type, Point point) {
+        int button = type == MouseEvent.MOUSE_DRAGGED ? MouseEvent.NOBUTTON : MouseEvent.BUTTON1;
+        int modifiers = type == MouseEvent.MOUSE_RELEASED ? 0 : MouseEvent.BUTTON1_DOWN_MASK;
+        list.dispatchEvent(new MouseEvent(list, type, 0, modifiers, point.x, point.y, 1, false, button));
+    }
+
+    void assertUnchangedTrio() throws Exception {
+        assertView("middleOfThree");
+        Edt.run(() -> {
+            assertFalse(canvas.undo.isEnabled());
+            assertFalse(canvas.redo.isEnabled());
+        });
     }
 
     void mark(int x) throws Exception {
@@ -337,6 +464,14 @@ final class SidebarSteps {
 
     void undo() throws Exception {
         editor.busy(() -> root.getJMenuBar().getMenu(1).getItem(0).doClick());
+    }
+
+    void undoMove() throws Exception {
+        Edt.run(() -> root.getJMenuBar().getMenu(1).getItem(0).doClick(0));
+    }
+
+    void redoMove() throws Exception {
+        Edt.run(() -> root.getJMenuBar().getMenu(1).getItem(1).doClick(0));
     }
 
     void assertDeleteEnabled(boolean enabled) throws Exception {

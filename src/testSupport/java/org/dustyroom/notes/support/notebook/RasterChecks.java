@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RasterChecks {
-    static void assertPages(FixtureFiles resources, List<String> pages, Notebook notebook) throws IOException {
+    public static void assertPages(FixtureFiles resources, List<String> pages, Notebook notebook) throws IOException {
         assertEquals(pages.size(), notebook.pageCount());
         for (int index = 0; index < pages.size(); index++) {
             String name = pages.get(index);

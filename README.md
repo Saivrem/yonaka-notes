@@ -39,6 +39,7 @@ Choose **Help → Report an issue** to open the new issue form for Yonaka Notes 
 | Undo or redo | Click the curved arrows just before the divider leading to the three fit buttons. |
 | Zoom | Choose **Fit Width**, **Fit Height** or **Fit Window** on the toolbar, or enter a percentage in the status bar. Use ⌘+/− (Ctrl+/− on Windows and Linux) to zoom. Hold the same modifier and scroll over the sheet to zoom around the pointer. |
 | Add or switch pages | Click **+** under the thumbnails to add a sheet. Click a thumbnail to select it. |
+| Reorder pages | Drag a thumbnail to the insertion line. Hold it near either end of the list to scroll. Press Esc to cancel. |
 | Write calligraphy | Select **Ink brush** in the tool picker. Ease pressure while moving for a fine ending, or stop under pressure for a full one. |
 | Write music, sketch or take structured notes | Under **Background preset → Worksheets**, choose **Music** for manuscript paper or tablature, or **Other** for isometric dots or Cornell notes. |
 | Practice Japanese handwriting | Open **Background preset → Worksheets → Languages**. Choose a hiragana or katakana row, or use the blank kanji grid. |

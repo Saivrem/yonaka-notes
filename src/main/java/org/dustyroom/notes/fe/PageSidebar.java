@@ -7,10 +7,11 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.PageMove;
 
 final class PageSidebar extends JPanel {
     private final PageCanvas canvas;
-    private final JList<Integer> pages;
+    private final ThumbnailList pages;
     private final JButton append = new JButton("+");
     private final JLabel position;
     private final Map<Integer, PageThumbnail> previews = new HashMap<>();
@@ -47,7 +48,10 @@ final class PageSidebar extends JPanel {
         JScrollPane strip = new JScrollPane(column);
         strip.getVerticalScrollBar().setUnitIncrement(16);
         strip.setPreferredSize(new Dimension(136, 220));
-        strip.getViewport().addChangeListener(event -> loadVisible());
+        strip.getViewport().addChangeListener(event -> {
+            pages.viewportChanged();
+            loadVisible();
+        });
         add(strip);
         UiText.tooltip(append, "page.blank");
         UiText.accessible(append, "page.blank");
@@ -72,6 +76,7 @@ final class PageSidebar extends JPanel {
             generation++;
         });
         canvas.addPropertyChangeListener("ink", event -> inkChanged(event.getNewValue()));
+        files.addPropertyChangeListener("pageMoved", event -> pageMoved((PageMove) event.getNewValue()));
         files.addPropertyChangeListener("quitWaiting", event -> {
             if (Boolean.TRUE.equals(event.getNewValue()) && loader != null) {
                 files.release(loader);
@@ -109,13 +114,29 @@ final class PageSidebar extends JPanel {
         if (refreshPending) {
             return;
         }
+        if (notebook != canvas.getNotebook()) {
+            notebook = canvas.getNotebook();
+            previews.clear();
+            generation++;
+        }
+        syncSelection(notebook.currentIndex());
+    }
+
+    private void pageMoved(PageMove move) {
+        // A worker may still be decoding the previous occupant of a row.
+        generation++;
+        Map<Integer, PageThumbnail> reordered = new HashMap<>();
+        previews.forEach((index, preview) -> reordered.put(move.newIndex(index), preview));
+        previews.clear();
+        previews.putAll(reordered);
+        resizeAppendButton();
+        syncSelection(move.getTo());
+        pages.repaint();
+    }
+
+    private void syncSelection(int reveal) {
         updating = true;
         try {
-            if (notebook != canvas.getNotebook()) {
-                notebook = canvas.getNotebook();
-                previews.clear();
-                generation++;
-            }
             int count = notebook.pageCount();
             if (pages.getModel().getSize() != count) {
                 previews.clear();
@@ -124,7 +145,7 @@ final class PageSidebar extends JPanel {
             }
             int index = notebook.currentIndex();
             pages.setSelectedIndex(index);
-            pages.ensureIndexIsVisible(index);
+            pages.ensureIndexIsVisible(reveal);
             UiText.text(position, "page.position", index + 1, count);
         } finally {
             updating = false;
@@ -168,8 +189,14 @@ final class PageSidebar extends JPanel {
     private void setPreview(int index, PageThumbnail preview) {
         previews.put(index, preview);
         if (index == notebook.pageCount() - 1) {
-            append.setPreferredSize(new Dimension(Math.max(44, preview.getIconWidth()), 32));
+            resizeAppendButton();
         }
+    }
+
+    private void resizeAppendButton() {
+        PageThumbnail last = previews.get(notebook.pageCount() - 1);
+        int width = last == null ? PageThumbnail.SIZE : Math.max(44, last.getIconWidth());
+        append.setPreferredSize(new Dimension(width, 32));
     }
 
     private void loadVisible() {

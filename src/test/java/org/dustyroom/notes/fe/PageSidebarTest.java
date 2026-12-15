@@ -4,6 +4,7 @@ import java.util.UUID;
 import javax.swing.Icon;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.support.editor.Edt;
+import org.dustyroom.notes.support.scenario.Scenario;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,8 +39,50 @@ class PageSidebarTest extends FileWorkflowBase {
         SidebarSteps pages = sidebar();
         pages.openSavedPair();
         Icon first = pages.readyFirstThumbnail();
-        pages.select(0);
+        pages.clickThumbnail(0);
         pages.assertFirstThumbnailReused(first);
+    }
+
+    @Test
+    void movingTheLastThumbnailPreservesTheOpenSheetThroughHistoryAndSave() throws Exception {
+        Scenario.start(this::sidebar)
+                .then(SidebarSteps::openSavedTrio)
+                .thenAssert(pages -> pages.assertView("middleOfThree"))
+                .then(SidebarSteps::moveLastToFront)
+                .thenAssert(pages -> pages.assertView("lastMovedFirst"))
+                .then(SidebarSteps::undoMove)
+                .thenAssert(pages -> pages.assertView("middleOfThree"))
+                .then(SidebarSteps::redoMove)
+                .thenAssert(pages -> pages.assertView("lastMovedFirst"))
+                .then(SidebarSteps::saveAndReopen)
+                .thenAssert(pages -> pages.assertView("reopenedInNewOrder"))
+                .execute();
+    }
+
+    @Test
+    void scrollingUnderAStationaryPointerKeepsTheInsertionLineAtTheDropPosition() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openSavedTrio();
+        pages.scrollToTopDuringDrag();
+        pages.assertView("lastMovedFirst");
+    }
+
+    @Test
+    void movingTheFirstThumbnailToTheEndIgnoresPreviewsFromThePreviousOrder() throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openSavedTrio();
+        pages.moveFirstToEndWhileLoading();
+        pages.assertView("firstMovedLast");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvFileSource(resources = "/editor/sidebar/cancel-drag.csv", numLinesToSkip = 1)
+    void cancelledOrUnchangedDragPreservesSelectionOrderAndHistory(String scenario, int row, boolean below,
+                                                                  String release) throws Exception {
+        SidebarSteps pages = sidebar();
+        pages.openSavedTrio();
+        pages.dragLastOver(row, below, release);
+        pages.assertUnchangedTrio();
     }
 
     @Test

@@ -35,6 +35,7 @@ import org.dustyroom.notes.be.io.Publication;
 import org.dustyroom.notes.be.io.Worksheet;
 import org.dustyroom.notes.be.models.ImagePlacement;
 import org.dustyroom.notes.be.models.Notebook;
+import org.dustyroom.notes.be.models.PageMove;
 import org.dustyroom.notes.be.models.Paper;
 import org.dustyroom.notes.be.models.SheetSize;
 import org.dustyroom.notes.be.persistence.BackgroundEntry;
@@ -255,6 +256,11 @@ final class NotebookFiles extends JMenu {
             }
             boolean forward = Boolean.TRUE.equals(event.getNewValue());
             Notebook notebook = page.getNotebook();
+            PageMove move = notebook.replayPageMove(forward);
+            if (move != null) {
+                pageMoved(move);
+                return;
+            }
             run(forward ? "edit.redo" : "edit.undo", currentPath(), () -> {
                 if (forward) {
                     notebook.redo();
@@ -784,6 +790,21 @@ final class NotebookFiles extends JMenu {
                 return notebook;
             }, selected -> page.showNotebook(selected, false));
         }
+    }
+
+    void movePage(int from, int to) {
+        if (!isEnabled() || !page.isEnabled() || from == to) {
+            return;
+        }
+        page.finishStroke();
+        pageMoved(page.getNotebook().movePage(from, to));
+    }
+
+    private void pageMoved(PageMove move) {
+        edited();
+        page.updateHistory();
+        page.repaint();
+        firePropertyChange("pageMoved", null, move);
     }
 
     void deletePage(int index) {

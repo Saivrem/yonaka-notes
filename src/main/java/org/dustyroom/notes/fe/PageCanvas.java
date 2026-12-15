@@ -135,7 +135,7 @@ final class PageCanvas extends JComponent {
         firePropertyChange("ink", false, true);
     }
 
-    private void updateHistory() {
+    void updateHistory() {
         boolean available = isEnabled() && stroke == null && !selection.dragging();
         undo.setEnabled(available && notebook.canUndo());
         redo.setEnabled(available && notebook.canRedo());

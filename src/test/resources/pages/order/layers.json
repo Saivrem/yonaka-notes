@@ -1,0 +1,12 @@
+{
+  "width": 24,
+  "height": 32,
+  "placements": {
+    "shifted": { "x": 2, "y": 3, "scale": 80, "opacity": 65 }
+  },
+  "strokes": {
+    "first": { "x": 5, "y": 8, "endX": 30, "endY": 8, "width": 2 },
+    "second": { "x": 10, "y": 10, "endX": 10, "endY": 70, "width": 4 },
+    "third": { "x": 10, "y": 10, "endX": 70, "endY": 60, "width": 6 }
+  }
+}

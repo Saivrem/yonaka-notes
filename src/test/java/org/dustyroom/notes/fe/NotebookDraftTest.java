@@ -191,6 +191,15 @@ class NotebookDraftTest extends FileWorkflowBase {
     }
 
     @Test
+    void movingAPageWithoutWritingUpdatesTheRecoveryOrder() throws Exception {
+        DraftSteps drafts = drafts();
+        drafts.launch();
+        saves().openForSaving("pages/multipage/source.tif");
+        drafts.checkpointLastPageMovedToFront();
+        drafts.assertRecoveryOrder("reordered");
+    }
+
+    @Test
     void lateSaveCompletionKeepsNextNotebookRecoveryWithSameId() throws Exception {
         DraftSteps drafts = drafts();
         drafts.prepareDraft("home/red-ink.tif");

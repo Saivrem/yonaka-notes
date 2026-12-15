@@ -5,5 +5,9 @@
   "secondSheet":{"page":2,"count":2,"canvas":[false,true]},
   "reopened":{"page":2,"count":2,"modified":false,"canvas":[false,true],"previews":[[true,false],[false,true]]},
   "savedPosition":{"page":2,"count":2},
+  "middleOfThree":{"page":2,"count":3,"modified":false,"canvas":[false,true],"previews":[[true,false],[false,true],[false,false]]},
+  "lastMovedFirst":{"page":3,"count":3,"modified":true,"canvas":[false,true],"previews":[[false,false],[true,false],[false,true]]},
+  "reopenedInNewOrder":{"page":3,"count":3,"modified":false,"canvas":[false,true],"previews":[[false,false],[true,false],[false,true]]},
+  "firstMovedLast":{"page":1,"count":3,"modified":true,"canvas":[false,true],"previews":[[false,true],[false,false],[true,false]]},
   "copyPosition":{"page":1,"count":2}
 }

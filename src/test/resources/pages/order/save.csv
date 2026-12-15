@@ -1,0 +1,3 @@
+name,destination,saveAs
+Save,source,false
+Save As,copy,true

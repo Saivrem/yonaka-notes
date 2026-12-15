@@ -1,0 +1,6 @@
+scenario,row,below,release
+Escape over the first sheet,0,false,escape
+Release outside the list,0,false,outside
+Insert above the source,2,false,drop
+Insert below the source,2,true,drop
+Insert after the preceding page,1,true,drop

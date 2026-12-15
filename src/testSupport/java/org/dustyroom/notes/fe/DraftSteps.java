@@ -139,6 +139,20 @@ final class DraftSteps {
         assertEquals(written, Files.getLastModifiedTime(draft()));
     }
 
+    void checkpointLastPageMovedToFront() throws Exception {
+        assertDraft(false);
+        Edt.run(() -> editor.files.movePage(editor.page.getNotebook().pageCount() - 1, 0));
+        minuteElapsed();
+        assertDraft(true);
+    }
+
+    void assertRecoveryOrder(String name) throws IOException {
+        List<String> pages = ROOT.jsonList("editor/drafts/" + name + ".json", String.class);
+        try (Notebook recovered = TiffReader.open(draft())) {
+            RasterChecks.assertPages(ROOT, pages, recovered);
+        }
+    }
+
     void cancelHome() throws Exception {
         Edt.run(() -> editor.files.goHome(() -> fail("Cancel left the editor")));
     }

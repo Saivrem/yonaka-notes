@@ -1,0 +1,19 @@
+{
+  "tiff": "multipage/source.tif",
+  "strokes": {
+    "dot": { "x": 5, "y": 5, "endX": 5, "endY": 5, "width": 4 }
+  },
+  "history": {
+    "removed": { "pages": 2, "current": 1, "modified": true, "undo": true, "redo": false },
+    "restored": { "pages": 3, "current": 1, "modified": true, "undo": true, "redo": true },
+    "moved-back": { "pages": 3, "current": 0, "modified": true, "undo": true, "redo": true },
+    "original": { "pages": 3, "current": 0, "modified": false, "undo": false, "redo": true }
+  },
+  "samples": {
+    "ink": { "x": 5, "y": 5, "argb": -16777216 }
+  },
+  "checkpointSamples": {
+    "restored": ["ink"],
+    "moved-back": ["ink"]
+  }
+}

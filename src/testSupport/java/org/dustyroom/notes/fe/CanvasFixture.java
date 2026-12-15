@@ -214,7 +214,7 @@ final class CanvasFixture {
         assertPixels(state, painted(page));
     }
 
-    static BufferedImage painted(PageCanvas canvas) {
+    static BufferedImage painted(JComponent canvas) {
         BufferedImage image = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
         try {
